@@ -2,7 +2,7 @@
  "1": {
   "status": "Lulus",
   "evidence": "Base 1300 MHz (12th Gen Intel(R) Core(TM) i5-1235U); spesifikasi resmi i5-1235U 1300 MHz",
-  "seconds": 0.11
+  "seconds": 0.19
  },
  "2": {
   "status": "Lulus",
@@ -10,39 +10,39 @@
   "seconds": 0.0
  },
  "3": {
-  "status": "Lulus",
-  "evidence": "Idle 1.54-1.73 GHz, beban 12 proses 2.25-4.18 GHz. Rumus memakai counter `% Processor Performance` yang sama dengan Task Manager; perbandingan berdampingan dengan Task Manager tidak dilakukan",
-  "seconds": 5.59
+  "status": "Gagal",
+  "evidence": "Idle 3.05-3.50 GHz, beban 12 proses 2.58-2.67 GHz. Rumus memakai counter `% Processor Performance` yang sama dengan Task Manager; perbandingan berdampingan dengan Task Manager tidak dilakukan",
+  "seconds": 5.62
  },
  "4": {
   "status": "Lulus",
-  "evidence": "Stress 15 detik: baseline frekuensi 2.4 GHz, frekuensi 2.34 s/d 2.58 GHz; putusan terakhir: \"✓ Lolos Uji Stabilitas (Puncak: 57.9°C)\". Putusan throttling muncul 0x, penurunan frekuensi nyata tidak (putusan kini dari frekuensi, bukan Ops/s). Laptop memakai charger.",
-  "seconds": 14.27
+  "evidence": "Stress 15 detik: baseline frekuensi 2.72 GHz, frekuensi 2.6 s/d 2.76 GHz; putusan terakhir: \"✓ Lolos Uji Stabilitas (Puncak: 65.9°C)\". Putusan throttling muncul 0x, penurunan frekuensi nyata tidak (putusan kini dari frekuensi, bukan Ops/s). Laptop memakai charger.",
+  "seconds": 14.24
  },
  "5": {
   "status": "Lulus",
   "evidence": "`CrashDumpEnabled=3` (Small Memory Dump (Minidump 256KB)), `C:\\WINDOWS\\Minidump` ada, status \"Windows Crash Dump Siap (Small Memory Dump (Minidump 256KB)). Direktori: C:\\WINDOWS\\Minidump\", pill \"AKTIF / SIAP\"",
-  "seconds": 0.04
+  "seconds": 0.06
  },
  "6": {
   "status": "Lulus",
   "evidence": "Status tiruan nonaktif: label \"NONAKTIF\", \"Perekaman Crash Dump Dinonaktifkan di Windows\", tombol \"⚙️ Aktifkan Minidump\" tampil dan aktif",
-  "seconds": 0.24
+  "seconds": 0.26
  },
  "7": {
   "status": "Belum diuji",
-  "evidence": "Dump sintetis: Small Memory Dump (MDMP) 0xC000021A STATUS_SYSTEM_PROCESS_TERMINATED, driver storport.sys. Dump nyata (non-admin): 2 berkas - 100626-13468-01.dmp: 0x00000000 UNKNOWN, 100626-13406-01.dmp: 0x00000000 UNKNOWN. Pembacaan dump nyata sebagai Administrator menunggu checklist manual",
-  "seconds": 0.01
+  "evidence": "Dump sintetis: Small Memory Dump (MDMP) 0xC000021A STATUS_SYSTEM_PROCESS_TERMINATED, driver storport.sys. Dump nyata (non-admin): 2 berkas - 100626-13468-01.dmp: 0x00000000 Akses ditolak (butuh Administrator), 100626-13406-01.dmp: 0x00000000 Akses ditolak (butuh Administrator). Pembacaan dump nyata sebagai Administrator menunggu checklist manual",
+  "seconds": 0.02
  },
  "8": {
   "status": "Lulus",
   "evidence": "Folder kosong: 0 rekaman, ringkasan \"✅ Tidak ditemukan berkas crash dump (.dmp) maupun rekaman BSOD fatal di sistem ini.\"",
-  "seconds": 0.03
+  "seconds": 0.05
  },
  "9": {
   "status": "Lulus",
   "evidence": "Event 41 nyata (2026-09-17 09:01:30) tercatat sebagai \"Kernel-Power (Mati Mendadak / Daya Putus)\"",
-  "seconds": 0.73
+  "seconds": 0.75
  },
  "10": {
   "status": "Lulus",
@@ -57,32 +57,32 @@
  "12": {
   "status": "Lulus",
   "evidence": "Tombol ke-11 \"Crash Analyzer\" membuka indeks 10, aktif=True",
-  "seconds": 3.21
+  "seconds": 3.86
  },
  "13": {
   "status": "Lulus",
-  "evidence": "Logo base64 ada, \"LAPORAN LAPTOP\", timestamp \"12 Oct 2026 • 20:24 WIB\"; tanpa nomor audit atau nama pemeriksa",
-  "seconds": 0.25
+  "evidence": "Logo base64 ada, \"LAPORAN LAPTOP\", timestamp \"13 Oct 2026 • 03:03 WIB\"; tanpa nomor audit atau nama pemeriksa",
+  "seconds": 0.24
  },
  "14": {
   "status": "Lulus",
   "evidence": "Field lengkap, Processor \"12th Gen Intel Core i5-1235U\", Model \"IdeaPad Flex 5 14IAU7 (82R7)\", Storage \"INTEL SSDPEKNW512GZL (477 GB)\"",
-  "seconds": 0.2
+  "seconds": 0.23
  },
  "15": {
   "status": "Lulus",
-  "evidence": "Dua kolom (Komponen 25%, Keterangan 75%) ya, tanpa kolom status; 8 komponen; storage \"761 MB/s (Baca) / 775 MB/s (Tulis)\"",
-  "seconds": 0.39
+  "evidence": "Dua kolom (Komponen 25%, Keterangan 75%) ya, tanpa kolom status; 8 komponen; storage \"974 MB/s (Baca) / 239 MB/s (Tulis)\"",
+  "seconds": 0.46
  },
  "16": {
   "status": "Lulus",
-  "evidence": "Data WMI nyata: health 87.5%, 45,930 / 52,500 mWh, degradasi 12.5%, 411 siklus; laporan cocok",
-  "seconds": 0.26
+  "evidence": "Data WMI nyata: health 87.5%, 45,920 / 52,500 mWh, degradasi 12.5%, 412 siklus; laporan cocok",
+  "seconds": 0.28
  },
  "17": {
   "status": "Lulus",
   "evidence": "Puncak 91°C: semua unsur (status throttling, suhu standar, puncak, fan, pasta termal) ada",
-  "seconds": 0.16
+  "seconds": 0.17
  },
  "18": {
   "status": "Lulus",
@@ -92,32 +92,32 @@
  "19": {
   "status": "Lulus",
   "evidence": "Tangkapan layar tetap disertakan walau tanpa tuts rusak",
-  "seconds": 0.49
+  "seconds": 0.7
  },
  "20": {
   "status": "Lulus",
   "evidence": "Kamera tiruan Code 45: \"Kamera Terputus (Code 45 / Fleksibel Putus)\"; tanpa kamera: \"Kamera Tidak Terdeteksi (Kabel / Modul Rusak)\"; kamera nyata: \"Integrated Camera\" (Terdeteksi Normal). Pemutusan lewat Device Manager tidak dilakukan",
-  "seconds": 8.46
+  "seconds": 10.5
  },
  "21": {
   "status": "Belum diuji",
-  "evidence": "Tombol header ['📄 Cetak Laporan (PDF)'], tombol About ada; PDF tersimpan (75,925 byte). Dialog simpan dan pembukaan di viewer default menunggu checklist manual",
-  "seconds": 0.48
+  "evidence": "Tombol header ['📄 Cetak Laporan (PDF)'], tombol About ada; PDF tersimpan (75,948 byte). Dialog simpan dan pembukaan di viewer default menunggu checklist manual",
+  "seconds": 0.58
  },
  "22": {
   "status": "Lulus",
   "evidence": "Preset default \"24 Jam (Standar QC Mesin)\", animasi interval 16 ms, wake-lock \"Display Wake-Lock: Active (Screen ON & AwayMode)\", tombol \"Stop Test\", \"Pause Test\" aktif=True",
-  "seconds": 0.24
+  "seconds": 0.26
  },
  "23": {
   "status": "Lulus",
   "evidence": "Dialog konfirmasi muncul; \"No\" tetap berjalan, \"Yes\" berhenti dan wake-lock \"Display Wake-Lock: Inactive\"",
-  "seconds": 0.03
+  "seconds": 0.04
  },
  "24": {
   "status": "Lulus",
   "evidence": "Pause: timer berhenti, checkpoint \"PAUSED\", detik tetap 3 selama 2 detik (=3); resume lanjut ke 4",
-  "seconds": 6.67
+  "seconds": 6.68
  },
  "25": {
   "status": "Lulus",
@@ -142,32 +142,32 @@
  "29": {
   "status": "Lulus",
   "evidence": "Interval 5000 ms, field ['elapsed_seconds', 'last_cpu_temp', 'last_gpu_temp', 'last_heartbeat_str', 'last_heartbeat_timestamp', 'remaining_seconds', 'session_start_time', 'status', 'target_duration_sec']. Sisa durasi ditulis (86395 s); suhu GPU \"--\" (nilai hub: tidak ada sensor suhu GPU di perangkat ini)",
-  "seconds": 5.55
+  "seconds": 5.57
  },
  "30": {
   "status": "Lulus",
   "evidence": "Checkpoint \"STOPPED_NORMAL\" setelah stop manual",
-  "seconds": 0.05
+  "seconds": 0.06
  },
  "31": {
   "status": "Lulus",
   "evidence": "Checkpoint \"RUNNING\" sebelum waktu boot: banner \"CRASH DETECTED\", waktu 01:02:03 ada, kode 0XC000021A. Mematikan paksa sungguhan tidak dilakukan",
-  "seconds": 0.7
+  "seconds": 1.03
  },
  "32": {
   "status": "Lulus",
   "evidence": "\"STOPPED_NORMAL\", \"COMPLETED_PASSED\", dan tanpa checkpoint: banner tidak muncul",
-  "seconds": 0.09
+  "seconds": 0.17
  },
  "33": {
   "status": "Lulus",
-  "evidence": "52.9 °C dari \"Thermal Zone (TZS0)\"",
-  "seconds": 0.03
+  "evidence": "67.9 °C dari \"Thermal Zone (TZS0)\"",
+  "seconds": 0.04
  },
  "34": {
   "status": "Lulus",
-  "evidence": "5/5 warna brand ada di `MODERN_STYLE`; latar sidebar/jendela #F4F4F4; latar kartu Thermal #FFFFFF (`docs/parity-evidence/v6/thermal-standby.png`, `docs/parity-evidence/v6/about-laptop.png`)",
-  "seconds": 6.15
+  "evidence": "5/5 warna brand ada di stylesheet global; latar sidebar/jendela #F4F4F4; latar kartu Thermal #FFFFFF (`docs/parity-evidence/v6/thermal-standby.png`, `docs/parity-evidence/v6/about-laptop.png`)",
+  "seconds": 2.54
  },
  "35": {
   "status": "Lulus",
@@ -182,12 +182,12 @@
  "37": {
   "status": "Lulus",
   "evidence": "Nilai Thermal 26px (bold=True); warna per status {'success': '#000000', 'warning': '#B45309', 'danger': '#B91C1C'}; kontras terhadap kartu (#FFFFFF): success 21.00:1, warning 5.02:1, danger 6.47:1; Battery Health 28px. Nilai normal Jet Black 21:1",
-  "seconds": 0.32
+  "seconds": 0.31
  },
  "38": {
   "status": "Lulus",
-  "evidence": "`pytest`: 95 passed in 45.34s",
-  "seconds": 46.28
+  "evidence": "`pytest`: 241 passed in 222.50s (0:03:42)",
+  "seconds": 223.76
  },
  "39": {
   "status": "Lulus",
@@ -197,42 +197,42 @@
  "40": {
   "status": "Lulus",
   "evidence": "Thermal \"● Siap Diuji\", GPU \"● Siap Diuji\", badge \"Status: Standby\", tanpa kalimat instruksi",
-  "seconds": 0.15
+  "seconds": 0.1
  },
  "41": {
   "status": "Lulus",
   "evidence": "Suhu tiruan 96°C saat stress: stress berhenti, banner \"⚠️ PROTEKSI DARURAT: S...\" bergaya bahaya tebal (state=danger, emphasis=strong)",
-  "seconds": 0.05
+  "seconds": 0.06
  },
  "42": {
   "status": "Lulus",
   "evidence": "Kartu berisi teks ['Laporan Laptop Resmi FixNow (PDF A4)'] dan tombol ['📄 Cetak Laporan (PDF)']. Catatan: em dash masih ada di judul \"TEST 24 JAM — ENDURANCE & BURN-IN STABILITY\"",
-  "seconds": 0.05
+  "seconds": 0.07
  },
  "43": {
   "status": "Lulus",
   "evidence": "LENOVO IdeaPad Flex 5 14IAU7 (82R7) | Model: 82R7 • PC Laptop | S/N PW03X3FA; UUID ada; serial motherboard ada",
-  "seconds": 6.06
+  "seconds": 6.09
  },
  "44": {
   "status": "Lulus",
   "evidence": "BIOS tiruan \"Default String\": kartu menampilkan \"Model tidak tercantum di BIOS / Tidak tercantum di BIOS\"",
-  "seconds": 0.11
+  "seconds": 0.06
  },
  "45": {
   "status": "N/A",
   "evidence": "Laptop uji hanya punya 1 GPU (Intel(R) Iris(R) Xe Graphics); uji di perangkat matriks D9",
-  "seconds": 0.14
+  "seconds": 0.18
  },
  "46": {
   "status": "Lulus",
   "evidence": "Kartu GPU: {'name': 'Intel(R) Iris(R) Xe Graphics', 'type': 'Integrated Graphics (iGPU)', 'is_dedicated': False, 'vram_mb': 2047, 'vram_str': '2.0 GB', 'driver_version': '32.0.101.7085', 'driver_date': '3-3-2026', 'resolution': '1920 x 1200 @ 60Hz'}",
-  "seconds": 0.14
+  "seconds": 0.17
  },
  "47": {
   "status": "Lulus",
   "evidence": "CPU (10 core, 12 thread, base 1300 MHz). Semua bagian ada",
-  "seconds": 0.31
+  "seconds": 0.18
  },
  "48": {
   "status": "Lulus",
@@ -246,23 +246,23 @@
  },
  "50": {
   "status": "Lulus",
-  "evidence": "Clipboard 1,256 karakter terstruktur; tombol berubah menjadi \"✓ Spesifikasi Disalin!\"",
-  "seconds": 0.18
+  "evidence": "Clipboard 1,346 karakter terstruktur; umpan balik toast ['✓  Spesifikasi disalin'], tanpa dialog OK",
+  "seconds": 1.08
  },
  "51": {
   "status": "Lulus",
-  "evidence": "Tier 1 0.001 detik; tier 2 (WMI) 0.15 detik di worker; jeda GUI terpanjang 6 ms",
-  "seconds": 0.19
+  "evidence": "Tier 1 0.008 detik; tier 2 (WMI) 0.19 detik di worker; jeda GUI terpanjang 7 ms",
+  "seconds": 0.28
  },
  "52": {
   "status": "Belum diuji",
   "evidence": "1 drive: [Disk 0] INTEL SSDPEKNW512GZL (NVMe SSD - 477 GB) [G:, C:]. Flashdisk USB tidak terpasang; menunggu checklist manual",
-  "seconds": 1.44
+  "seconds": 1.99
  },
  "53": {
   "status": "Lulus",
-  "evidence": "`on_drive_selected` 0.001 detik",
-  "seconds": 1.72
+  "evidence": "`on_drive_selected` 0.000 detik",
+  "seconds": 2.21
  },
  "54": {
   "status": "N/A",
@@ -271,8 +271,8 @@
  },
  "55": {
   "status": "Lulus",
-  "evidence": "Suhu 47°C, health 96% (wear 4%), Percentage Used 4 %, Available Spare 100 %, Total Host Writes \"15,924 GB  (15.55 TB)\", Media & Data Errors 0 (`docs/parity-evidence/v6/storage.png`)",
-  "seconds": 5.08
+  "evidence": "Suhu 47°C, health 96% (wear 4%), Percentage Used 4 %, Available Spare 100 %, Total Host Writes \"15,927 GB  (15.55 TB)\", Media & Data Errors 0 (`docs/parity-evidence/v6/storage.png`)",
+  "seconds": 2.47
  },
  "56": {
   "status": "Lulus",
@@ -282,22 +282,22 @@
  "57": {
   "status": "Lulus",
   "evidence": "Reallocated 4, pending 1: CRITICAL, badge \"Bad\"",
-  "seconds": 0.09
+  "seconds": 0.13
  },
  "58": {
   "status": "Lulus",
   "evidence": "Banner bahaya tampil dan `MessageBeep(MB_ICONHAND)` dipanggil 1x; bunyi tidak didengar langsung",
-  "seconds": 1.92
+  "seconds": 2.4
  },
  "59": {
   "status": "Lulus",
-  "evidence": "Time-bounded 2 detik per uji: SEQ1M Q1T1 2373 MB/s baca / 2012 MB/s tulis, RND4K Q1T1 72 / 179 MB/s; berkas sementara bersih",
-  "seconds": 8.18
+  "evidence": "Time-bounded 2 detik per uji: SEQ1M Q1T1 2109 MB/s baca / 120 MB/s tulis, RND4K Q1T1 66 / 48 MB/s; berkas sementara bersih",
+  "seconds": 8.19
  },
  "60": {
   "status": "Lulus",
   "evidence": "Stop di tengah uji: berkas sementara tidak terlihat saat berjalan, terhapus setelah stop; `switch_tab` memanggil dan `closeEvent` memanggil `stop_benchmark`",
-  "seconds": 1.51
+  "seconds": 3.25
  },
  "61": {
   "status": "Lulus",
@@ -307,6 +307,6 @@
  "_meta": {
   "python": "3.14.7",
   "admin": false,
-  "when": "2026-10-13 02:50"
+  "when": "2026-10-13 03:09"
  }
 }

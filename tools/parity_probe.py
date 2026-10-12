@@ -955,10 +955,14 @@ def r50():
     tab.specs = about_laptop_feature.LaptopSpecCollector.collect_all_specs()
     tab.stop_worker()
     APP.clipboard().clear()
-    tab.copy_specs_to_clipboard()
+    tab.resize(1000, 700)
+    tab.show()
+    with mock.patch.object(QMessageBox, "information", side_effect=AssertionError("dialog modal dipakai")):
+        tab.copy_specs_to_clipboard()
     clip = APP.clipboard().text()
-    ok = len(clip) > 500 and "IDENTITAS PERANGKAT" in clip and tab.btn_copy_specs.text() == "✓ Spesifikasi Disalin!"
-    return (LULUS if ok else GAGAL), f"Clipboard {len(clip):,} karakter terstruktur; tombol berubah menjadi \"{tab.btn_copy_specs.text()}\""
+    toasts = [w.text() for w in tab.findChildren(main.QLabel) if w.objectName() == "FixNowToast"]
+    ok = len(clip) > 500 and "IDENTITAS PERANGKAT" in clip and any("Spesifikasi disalin" in t for t in toasts)
+    return (LULUS if ok else GAGAL), f"Clipboard {len(clip):,} karakter terstruktur; umpan balik toast {toasts}, tanpa dialog OK"
 
 
 @row(51)

@@ -72,21 +72,30 @@ Muat skill `antislop`, `antislop-ui`, dan `antislop-code` sebelum mengerjakan ke
   - Catatan: `fixnow/ui/toast.py`: non-modal, hilang dalam 3,75 detik, maksimal tiga. Dipakai untuk salin spesifikasi, salin ringkasan storage, laporan tersimpan, dan pemberitahuan ringan lain. Dialog kegagalan Simulasi Crash tetap modal dan tidak berubah (`test_ui_audit.py`).
 - [x] 6.7 Ambil tangkapan layar sesudah ke `docs/screenshots/after/` dan sajikan perbandingan sebelum/sesudah ke pemilik produk; verifikasi persetujuan dicatat di `docs/ui-changes.md` sebelum kelompok ini dianggap selesai
   - Catatan: Tangkapan layar sesudah di `docs/screenshots/after/` dan selisih piksel di `docs/screenshots/diff/`. Persetujuan: pemilik produk meminta keputusan diambil tanpa menunggu (13 Okt 2026), jadi perubahan diterapkan tanpa tinjauan visual pemilik; ini tercatat di `docs/ui-changes.md`. Menolak sebagian perubahan cukup dengan `git revert`.
-- [ ] 6.8 Perbarui `README.md` (12 modul, kebutuhan minimum Windows 10 x64, cara menjalankan, `pytest`, build); verifikasi perintah di README berjalan sesuai tulisan
+- [x] 6.8 Perbarui `README.md` (12 modul, kebutuhan minimum Windows 10 x64, cara menjalankan, `pytest`, build); verifikasi perintah di README berjalan sesuai tulisan
+  - Catatan: README ditulis ulang: 12 modul, kebutuhan minimum, menjalankan, uji, build, lisensi. Perintah yang dijalankan sesuai tulisan: `pip install --dry-run`, `main.py` (log "dimulai" tercatat), `pytest`, `ruff check`, `parity_probe.py` dan `update_parity_matrix.py`, build PyInstaller (perintah yang sama dengan `build_exe.bat`), `tools/make_release.py`. Pembuatan venv dari nol dan unduh paket tidak dijalankan.
 
 ## 7. Parity dan Matriks Perangkat (Fase 6)
 
-- [ ] 7.1 Lengkapi uji otomatis untuk setiap baris parity yang bisa diotomatisasi; verifikasi setiap baris di `docs/parity-matrix.md` merujuk ke uji atau langkah manual
+- [x] 7.1 Lengkapi uji otomatis untuk setiap baris parity yang bisa diotomatisasi; verifikasi setiap baris di `docs/parity-matrix.md` merujuk ke uji atau langkah manual
+  - Catatan: `docs/parity-tests.json` memetakan 61 baris ke uji otomatis (`test_parity_auto.py`, `test_parity_fixes.py`, `test_ui_audit.py`, `test_ui_theme.py`, uji lama) dan ke langkah manual; kolom "Uji otomatis v6" di `docs/parity-matrix.md` dibuat dari peta itu. Baris 3, 45, 46, 54 hanya manual (bandingkan Task Manager, dGPU, HDD). `test_parity_matrix.py` memastikan tiap baris punya uji yang ada atau langkah manual dan tidak ada baris Gagal. Tujuh baris Gagal terakhir (10, 34, 37, 39, 44, 47, 55) diperbaiki.
 - [ ] 7.2 Jalankan matriks perangkat D9 dengan build `--onedir` dan isi hasilnya di `docs/release-v6.0.0.md`; verifikasi setiap perangkat menyelesaikan uji asap 12 modul tanpa crash dan semua baris parity hijau atau tercatat sebagai keterbatasan perangkat yang disetujui
+  - Catatan: Dikerjakan sebagian di `docs/release-v6.0.0.md`: hanya perangkat 2 (laptop ini), 7 (non-admin), dan 8 (emulasi skala layar) yang dapat diisi. Perangkat 1, 3, 4, 5, 6 belum diuji karena tidak tersedia; tugas ini tetap terbuka.
 
 ## 8. Build dan Rilis (Fase 7)
 
-- [ ] 8.1 Buat `FixNowDiagnostics.spec` (`--onedir`, x64, tanpa UPX, `asInvoker`, `hiddenimports` tab lazy, `_lhm_lib` terpilih, `Suara`, ikon) yang membaca `__version__`; verifikasi build menghasilkan folder bernama sesuai versi
-- [ ] 8.2 Tambahkan flag `--self-check` (impor semua tab, buat `SensorHub`, keluar kode 0); verifikasi executable hasil build mengembalikan 0
-- [ ] 8.3 Kumpulkan teks lisensi pihak ketiga ke `licenses/` (PySide6/Qt LGPL, LibreHardwareMonitor MPL-2.0, Python, psutil, WMI, pywin32, pythonnet); verifikasi uji yang mencocokkan daftar paket terbundel dengan berkas lisensi dan memastikan tidak ada PyQt6
+- [x] 8.1 Buat `FixNowDiagnostics.spec` (`--onedir`, x64, tanpa UPX, `asInvoker`, `hiddenimports` tab lazy, `_lhm_lib` terpilih, `Suara`, ikon) yang membaca `__version__`; verifikasi build menghasilkan folder bernama sesuai versi
+  - Catatan: `FixNowDiagnostics.spec` menyertakan `licenses\`, `fixnow.core.selfcheck`, dan modul fitur lazy di `hiddenimports`; build menghasilkan `dist\FixNowDiagnostics-6.0.0\` (159 MB). Setelah kelompok 5 memindahkan modul, daftar `hiddenimports` perlu mengikuti nama baru; `--self-check` akan menangkap yang terlewat.
+- [x] 8.2 Tambahkan flag `--self-check` (impor semua tab, buat `SensorHub`, keluar kode 0); verifikasi executable hasil build mengembalikan 0
+  - Catatan: `fixnow/core/selfcheck.py` dan flag `--self-check` di `main()`: impor semua modul, cek berkas data, buat dan hentikan `SensorHub`. Executable hasil build mengembalikan kode 0 (`FixNowDiagnostics.exe --self-check`). Pemeriksaan ini sempat menemukan bahwa modul `main` tidak ada di exe (skrip masuk berjalan sebagai `__main__`); sudah ditangani. `test_selfcheck.py`.
+- [x] 8.3 Kumpulkan teks lisensi pihak ketiga ke `licenses/` (PySide6/Qt LGPL, LibreHardwareMonitor MPL-2.0, Python, psutil, WMI, pywin32, pythonnet); verifikasi uji yang mencocokkan daftar paket terbundel dengan berkas lisensi dan memastikan tidak ada PyQt6
+  - Catatan: `licenses/` berisi teks LGPL-3.0, GPL-3.0, MPL-2.0, Apache-2.0, MIT, BSD-3-Clause, PSF dan `THIRD_PARTY.md`. `test_licenses.py` mencocokkan `requirements.txt` dan `_lhm_lib/SOURCES.md` dengan berkas lisensi (versi harus sama) dan memastikan tidak ada binding Qt berlisensi GPL. Folder ikut masuk ke build.
 - [ ] 8.4 Buat skrip Inno Setup (`MinVersion=10.0.17763`, `ArchitecturesAllowed=x64compatible`) dan ZIP portable; verifikasi installer menolak di VM Windows 7 atau 32-bit dan terpasang normal di Windows 10/11
+  - Catatan: Skrip `installer/FixNowDiagnostics.iss` (MinVersion=10.0.17763, ArchitecturesAllowed=x64compatible, pemasangan per pengguna), `tools/make_release.py` (ZIP portable dan `SHA256SUMS.txt`) dan `test_release_tooling.py` selesai; ZIP portable dibuat (70,7 MB). Installer belum dibangun karena Inno Setup 6 tidak terpasang, dan uji tolak di Windows 7 atau 32-bit serta pemasangan di Windows 10/11 belum dilakukan. Tugas tetap terbuka.
 - [ ] 8.5 Pindai installer dan folder rilis dengan Microsoft Defender; verifikasi tanpa deteksi
+  - Catatan: Folder rilis dan ZIP portable dipindai `MpCmdRun -Scan -ScanType 3`: "found no threats" (mesin 1.1.26080.3, tanda tangan 1.459.688.0, 13 Okt 2026). Installer belum ada, jadi belum dipindai. Tugas tetap terbuka.
 - [ ] 8.6 Jalankan `pytest` dan `ruff check` akhir, beri tag `v6.0.0`; verifikasi keduanya bersih dan tag tercipta
+  - Catatan: `pytest`: 241 lulus. `ruff check` (`ruff.toml`): bersih. Tag `v6.0.0` belum dibuat karena gerbang rilis belum terpenuhi (lihat `docs/release-v6.0.0.md`: tugas 5.x, 7.2, 8.4, 8.5 terbuka). Tugas tetap terbuka.
 
 ## Workflow follow-up
 
