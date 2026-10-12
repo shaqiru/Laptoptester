@@ -4,3 +4,4 @@ __pycache__/
 *.tmp
 .venv/
 .pytest_cache/
+tools/sde/

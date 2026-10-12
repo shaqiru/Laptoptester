@@ -16,6 +16,16 @@ Lingkungan: Lenovo IdeaPad Flex 5 14IAU7, Intel Core i5-1235U, Windows 11 build 
 - `FixNowTest.exe` menampilkan jendela utama ("FixNow Diagnostics v4.6 - Hardware Diagnostic Suite") dalam sekitar 3 detik.
 - Working set saat jendela muncul: 329 MB, di atas target spec 300 MB untuk memori siaga. Belum ada lazy-loading tab (tugas 5.2); diukur ulang di tugas 4.6.
 
-### (c) Instruction set tanpa SSE4.1/4.2: Belum diuji
+### (c) Instruction set tanpa SSE4.1/4.2: Tidak dapat dibuktikan dengan SDE
 
-- Butuh Intel SDE (unduhan dari intel.com) dan, bila ada, laptop AMD E1. Keduanya belum tersedia.
+Intel SDE 10.13.1 (`tools/sde/`, tidak masuk git) dijalankan dengan `.venv\Scripts\python.exe` pada Windows 11 build 26300.
+
+| Profil CPU | Hasil |
+|---|---|
+| `-mrm` (Merom, tanpa SSE4.1) dan `-nhm` (Nehalem, SSE4.2 tanpa AVX) | Gagal sebelum kode aplikasi berjalan: `VCRUNTIME140.dll` mengeksekusi `vmovdqu ymm0` (AVX). Runtime Visual C++ menentukan fitur CPU lewat Windows (`IsProcessorFeaturePresent`) yang membaca CPU asli, bukan CPUID tiruan SDE, jadi uji ini tidak bermakna untuk CPU tanpa AVX. Gagal yang sama terjadi pada `python.exe -c "print(1)"` polos |
+| `-snb` (Sandy Bridge, AVX tanpa AVX2) | Impor `PySide6`, `import main`, dan pembuatan `KeyboardTesterTab`, `BatteryHealthTab`, `StorageDiagnosticTab` berhasil. Qt saja (jendela + `grab()`) berhasil |
+| `-snb`, `MainWindow` utuh | Pin berhenti sendiri (`signal_dispatcher_windows.cpp: NtContinue failed`) tanpa pesan error aplikasi. Dugaan: pembaca sensor .NET (`BackgroundHardwareMonitor`) tidak cocok dengan Pin; belum dipisahkan |
+
+Kesimpulan: aplikasi tidak memakai AVX2 sendiri, tetapi kompatibilitas CPU tanpa AVX (AMD E1 Bobcat) **belum terbukti**. Cara yang valid: laptop E1 asli, atau VM (VMware/VirtualBox) dengan CPUID AVX dimatikan sehingga Windows tamu melaporkan fitur yang benar. Tugas 2.3(c) tetap terbuka; rencana cadangan di design (Risks) belum diperlukan karena belum ada kegagalan di aplikasi.
+
+Uji tutup aplikasi saat worker berjalan (`startup`, `storage-rescan`, `crash-scan`, `about-refresh`): keluar bersih (kode 0) pada PySide6 setelah perbaikan `closeEvent`, sama dengan v4.6/PyQt6.
