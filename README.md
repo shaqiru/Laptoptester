@@ -1,79 +1,86 @@
-# Laptop Hardware Tester (Diagnostic Suite)
+# FixNow Diagnostics
 
-Aplikasi desktop Windows modern berbasis Python dan PyQt6 untuk menguji kondisi hardware laptop secara komprehensif.
+Aplikasi desktop Windows untuk menguji kondisi hardware laptop dan PC: 12 modul diagnostik dalam satu jendela, ditambah laporan PDF A4 untuk pelanggan. Dibuat dengan Python dan PySide6 (Qt, LGPL).
 
----
+## Kebutuhan minimum
 
-## 🎯 5 Fitur Utama
+| | |
+|---|---|
+| Windows | 10 versi 1809 atau lebih baru, atau Windows 11. 64-bit saja (Windows 7, 8, 8.1, dan 32-bit tidak didukung) |
+| Layar | 1366x768 atau lebih besar. Konten tab yang lebih tinggi dari jendela dapat digulir |
+| Hak akses | Pengguna biasa. Modul yang butuh Administrator menampilkan penanda "Butuh Administrator" dan tombol untuk menjalankan ulang |
+| Prosesor | Intel Core generasi 1 sampai terbaru (termasuk hybrid P-core/E-core), AMD E1 sampai Ryzen terbaru. Aplikasi tidak memakai instruksi SSE4 atau AVX sendiri |
+| RAM | 2 GB atau lebih |
 
-1. **Keyboard & Ghosting Tester**
-   - Mendeteksi penekanan tombol secara real-time.
-   - Layout keyboard visual interaktif yang menandai tombol yang sudah diuji (hijau) dan tombol yang sedang ditekan (cyan).
-   - Mendeteksi input simultan (ghosting), scan code, dan virtual key code.
-   - Tombol reset pengujian.
+Hasil uji di perangkat nyata tercatat di [docs/release-v6.0.0.md](docs/release-v6.0.0.md).
 
-2. **Speaker Tester (Left & Right Channel)**
-   - Menguji output suara kanal Kiri (Left) dan Kanan (Right) secara terpisah menggunakan generator gelombang suara PCM stereo in-memory bawaan Windows (`winsound`).
-   - Fitur pengujian kedua speaker (stereo) dan tombol hentikan suara seketika.
+## 12 modul
 
-3. **LCD / Dead Pixel Tester**
-   - Mode layar penuh (Fullscreen) tanpa bingkai (borderless) yang menutupi seluruh layar dan taskbar Windows.
-   - Siklus warna berurutan: **Merah ➜ Hijau ➜ Biru ➜ Putih ➜ Hitam ➜ Kembali ke Menu**.
-   - Navigasi mudah: Klik kiri / Spasi untuk ganti warna, ESC / Klik kanan untuk keluar kapan saja.
+| Modul | Fungsi |
+|---|---|
+| Keyboard Tester | Menandai tombol yang sudah ditekan (warna dan tanda centang), ghosting, scan code, touchpad |
+| Speaker Tester | Nada uji kanal kiri, kanan, dan stereo |
+| LCD / Dead Pixel | Layar penuh merah, hijau, biru, putih, hitam |
+| Webcam Tester | Pratinjau kamera, pilih perangkat |
+| Microphone Tester | VU meter real-time, rekam 5 detik dan putar ulang |
+| Battery Health | Persentase, kesehatan (kapasitas penuh dibanding desain), siklus, tingkat degradasi |
+| Suhu & Thermal (CPU) | Suhu, beban, clock, RAM, stress test CPU dengan deteksi throttling |
+| GPU Stress Test | Suhu, beban, FPS, VRAM, uji 3D (dinonaktifkan dengan penjelasan bila OpenGL tidak memadai) |
+| Storage Diagnostic | Status S.M.A.R.T., Percentage Used, Available Spare, benchmark baca/tulis |
+| TEST 24 JAM | Uji ketahanan dengan checkpoint tiap 5 detik dan deteksi penghentian abnormal |
+| Crash Analyzer | Membaca minidump dan Event Log, rekomendasi perbaikan, simulasi BSOD |
+| About Laptop | Identitas, serial number, CPU, RAM, GPU, storage, BIOS, OS, jaringan, cetak laporan PDF |
 
-4. **Battery Health Diagnostic**
-   - Membaca persentase baterai real-time dan status pengisian daya (Plugged in / Discharging) via `psutil`.
-   - Menghitung **Kesehatan Baterai (Health %)** dari perbandingan `Full Charge Capacity` vs `Design Capacity` via Windows WMI (`root\wmi: BatteryStaticData` & `BatteryFullChargedCapacity`).
-   - Estimasi sisa waktu baterai dan indikator wear level.
+## Menjalankan dari kode sumber
 
-5. **Suhu & Thermal Monitor**
-   - Membaca temperatur CPU laptop dalam derajat Celcius (°C) via sensor ACPI Windows (`MSAcpi_ThermalZoneTemperature`) di WMI.
-   - Dilengkapi indikator beban CPU (%), frekuensi clock (GHz), dan utilisasi RAM (GB).
-   - Indikator status suhu dinamis: Dingin, Optimal, Panas, hingga Peringatan Throttling.
-
----
-
-## 🚀 Panduan Instalasi & Menjalankan
-
-### 1. Install Dependencies
-Buka Terminal / Command Prompt / PowerShell di folder proyek ini:
+Perlu Python 3.14 x64.
 
 ```bash
-pip install -r requirements.txt
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe main.py
 ```
 
-Atau instalasi manual:
-```bash
-pip install PyQt6 psutil WMI pyinstaller
-```
+Log tersimpan di `%LOCALAPPDATA%\FixNow\logs\`. Dialog About punya tombol "Buka Folder Log".
 
-### 2. Jalankan Program
-```bash
-python main.py
-```
-
-> **Tips:** Untuk membaca sensor suhu ACPI dan data WMI baterai secara maksimal pada laptop OEM tertentu, jalankan terminal atau shortcut dengan **"Run as Administrator"**.
-
----
-
-## 📦 Panduan Build Menjadi File .EXE Portable (PyInstaller)
-
-Gunakan perintah PyInstaller berikut untuk membuat **1 file .exe portable mandiri**:
+## Menjalankan uji
 
 ```bash
-pyinstaller --onefile --noconsole --name "LaptopHardwareTester" main.py
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.venv\Scripts\python.exe -m pytest
+.venv\Scripts\python.exe -m ruff check
 ```
 
-### Penjelasan Flag:
-- `--onefile`: Mengemas seluruh aplikasi dan dependensinya menjadi satu file `.exe` tunggal.
-- `--noconsole`: Menyembunyikan jendela command prompt hitam di latar belakang saat aplikasi dibuka.
-- `--name "LaptopHardwareTester"`: Memberi nama file output menjadi `LaptopHardwareTester.exe`.
+Uji berjalan offscreen tanpa hardware khusus dan memakai sumber sensor tiruan. Probe kesetaraan fitur terhadap 7 spec utama (`docs/parity-matrix.md`):
 
-### Opsi Tambahan (Hak Akses Administrator Otomatis):
-Jika ingin file `.exe` langsung meminta hak akses Administrator saat dibuka (agar sensor suhu ACPI dan WMI baterai selalu terbaca tanpa perlu klik kanan Run as Admin):
 ```bash
-pyinstaller --onefile --noconsole --uac-admin --name "LaptopHardwareTester" main.py
+.venv\Scripts\python.exe tools\parity_probe.py
+.venv\Scripts\python.exe tools\update_parity_matrix.py
 ```
 
-File executable hasil build akan berada di dalam folder:
-`dist\LaptopHardwareTester.exe`
+## Build
+
+Build `--onedir` tanpa UPX; hasilnya folder `dist\FixNowDiagnostics-<versi>\` berisi `FixNowDiagnostics.exe`.
+
+```bash
+build_exe.bat
+```
+
+Paket rilis (ZIP portable, installer Inno Setup, dan `SHA256SUMS.txt`) dibuat dari folder itu:
+
+```bash
+.venv\Scripts\python.exe tools\make_release.py
+```
+
+Installer memerlukan [Inno Setup 6](https://jrsoftware.org/isinfo.php); tanpanya hanya ZIP dan checksum yang dibuat. Versi hanya didefinisikan di `fixnow/__version__.py`.
+
+## Lisensi pihak ketiga
+
+Teks lisensi semua komponen yang dibundel ada di [licenses/](licenses/THIRD_PARTY.md): Qt dan PySide6 (LGPL-3.0, dipakai sebagai DLL terpisah tanpa modifikasi), LibreHardwareMonitor (MPL-2.0), Python, psutil, WMI, pywin32, pythonnet, dan pustaka .NET pendukung. Aplikasi tidak membundel atau memuat driver kernel.
+
+## Dokumen proyek
+
+- [docs/ui-changes.md](docs/ui-changes.md): perubahan tampilan dan bukti tangkapan layar
+- [docs/parity-matrix.md](docs/parity-matrix.md): kesetaraan fitur terhadap spec
+- [docs/sensor-driver.md](docs/sensor-driver.md): keputusan driver sensor
+- [docs/compat-notes.md](docs/compat-notes.md): catatan kompatibilitas platform
