@@ -1,0 +1,81 @@
+# Tasks
+
+Aturan kerja untuk semua kelompok: semua penulisan hanya di `FixNowDiagnostic-V5\`, folder induk `..\` dibaca saja. Setiap tugas yang memindahkan atau mengubah kode diakhiri `pytest` hijau.
+
+## 1. Folder Baru dan Baseline (Fase 0)
+
+- [x] 1.1 Salin berkas aktif dari `..\` sesuai daftar di design D1 (tanpa `storage_feature.py`, `main_v*.py`, `.spec` lama, PDF, mockup, `build\`, `dist\`, `*.tmp`, `Ninite.exe`); verifikasi daftar berkas di folder baru sesuai D1 dan `Get-FileHash` berkas induk tidak berubah dibanding sebelum penyalinan
+- [x] 1.2 Buat venv Python 3.12 x64, `requirements.txt` sementara (PyQt6 + psutil, WMI, pywin32, pythonnet, clr_loader) dan `requirements-dev.txt` (pytest, pytest-qt, ruff, pyinstaller); verifikasi `python main.py` membuka aplikasi dari folder baru
+  - Catatan: venv memakai Python 3.14.7 x64 atas keputusan pemilik produk (3.12 tidak terpasang); D2 perlu diperbarui.
+- [x] 1.3 Tambahkan `conftest.py` (offscreen QPA, satu `QApplication`) dan `pytest.ini`; verifikasi `pytest` menjalankan lima suite warisan dan semuanya lulus, catat jumlah tes baseline
+- [ ] 1.4 Jalankan `git init`, buat `.gitignore` (`build/`, `dist/`, `__pycache__/`, `*.tmp`, `.venv/`), commit, beri tag `baseline-v4.6`; verifikasi `git status` bersih dan tag ada
+- [ ] 1.5 Buat `docs/parity-matrix.md` berisi setiap requirement dan scenario dari 7 spec utama, dengan kolom cara verifikasi dan status v4.6; isi status v4.6 lewat uji manual satu kali di laptop pengembang; verifikasi jumlah baris sama dengan jumlah scenario di `openspec/specs/`
+
+## 2. Migrasi PySide6 (Fase 1)
+
+- [ ] 2.1 Ganti semua impor `PyQt6.*` ke `PySide6.*`, `pyqtSignal`/`pyqtSlot` ke `Signal`/`Slot`, sesuaikan API yang berbeda; ganti `PyQt6` di `requirements.txt` dengan PySide6 seri 6.8; verifikasi `pytest` hijau dan uji lint yang gagal bila string `PyQt6` muncul di kode
+- [ ] 2.2 Uji asap manual 12 modul di bawah PySide6 dan perbarui kolom status di `docs/parity-matrix.md`; verifikasi tidak ada baris yang turun dari hijau ke merah dibanding v4.6
+- [ ] 2.3 Verifikasi instruction set: jalankan uji asap impor dan pembuatan jendela di bawah Intel SDE dengan profil CPU tanpa SSE4.1/4.2, dan bila tersedia di laptop AMD E1; catat hasil di `docs/compat-notes.md`; bila gagal, terapkan rencana cadangan di design (Risks) dan catat batas dukungan baru
+- [ ] 2.4 Commit dan tag `phase1-pyside6`; verifikasi tag ada
+
+## 3. Runtime: Versi, Logging, SensorHub (Fase 2)
+
+- [ ] 3.1 Buat `fixnow/__version__.py` (`6.0.0`, `APP_ID`) dan ganti enam literal "v4.6"; verifikasi `test_version.py` memastikan tidak ada literal versi lain dan judul jendela memuat `__version__`
+- [ ] 3.2 Buat `fixnow/core/paths.py` dan `fixnow/core/logging_setup.py` (RotatingFileHandler 2 MB x 5, filter dedup, `sys.excepthook`, `threading.excepthook`); verifikasi uji dedup dan uji pytest-qt yang memicu exception di `QThread` lalu memeriksa traceback di log dan aplikasi tetap hidup
+- [ ] 3.3 Ganti `except Exception: pass` di jalur sensor dan worker dengan logging bertingkat tanpa mengubah urutan fallback; tambahkan tombol "Buka Folder Log" di `AboutFixNowDialog`; verifikasi `ruff check --select BLE001,S110` bersih untuk berkas yang disentuh
+- [ ] 3.4 Buat `fixnow/sensors/pdh.py` berbasis `AddEnglishCounter` dan ganti delapan pemanggilan `AddCounter`; verifikasi uji yang mem-patch `AddCounter` agar gagal tetap mendapat nilai, dan uji manual di VM Windows non-Inggris dicatat di `docs/compat-notes.md`
+- [ ] 3.5 Pindahkan pembaca thermal, frekuensi, baterai, dan GPU ke `fixnow/sensors/`, lalu implementasikan `SensorHub` + `SensorSnapshot` (`stale` setelah 5 s) dan `wmi_pool.py`; verifikasi uji yang gagal bila `wmi.WMI` dipanggil dari thread GUI, dan uji snapshot `stale`
+- [ ] 3.6 Injeksi `SensorHub` ke semua tab dan `TopSystemInfoBar`, hapus `from main import` dan WMI di `report_generator.py`; verifikasi uji bahwa tab Thermal dan TEST 24 JAM menerima nilai dan sumber identik, serta `grep "from main import"` kosong
+- [ ] 3.7 Perbarui `docs/parity-matrix.md` untuk baris sensor, baterai, endurance, dan laporan PDF; verifikasi semua baris terkait hijau
+
+## 4. Kompatibilitas Platform (Fase 3)
+
+- [ ] 4.1 Implementasikan probe OpenGL (D6) dan nonaktifkan GPU Stress dengan penjelasan bila tidak memadai; verifikasi uji dengan fake probe gagal (tombol nonaktif, tanpa crash) dan uji manual dengan `QT_OPENGL=software` atau driver dasar
+- [ ] 4.2 Ganti `uac_admin` dengan manifest `asInvoker`; tambahkan `availability().needs_admin` dan penanda "Butuh Administrator" pada tab terkait; verifikasi uji manual dari akun non-admin bahwa modul non-admin berfungsi penuh dan tombol jalankan ulang bekerja
+- [ ] 4.3 Evaluasi driver sensor: pindai rilis LibreHardwareMonitor terbaru dan konfigurasi tanpa driver kernel dengan Microsoft Defender; pilih opsi (a) atau (b) dari D6 dan dokumentasikan di `docs/sensor-driver.md`; verifikasi pemindaian Defender atas folder `_lhm_lib` terpilih tanpa deteksi
+- [ ] 4.4 Tambahkan `core/platform_info.py` yang mencatat versi/bahasa Windows, CPU, GPU, RAM ke log saat start; verifikasi baris log muncul sekali per start
+- [ ] 4.5 Turunkan ukuran minimum jendela, bungkus konten tab dengan `QScrollArea`, padatkan tinggi item sidebar; verifikasi screenshot pada 1366x768 @100% dan @125% (via `QT_SCALE_FACTOR`) tersimpan di `docs/screenshots/` dengan jendela utuh di area kerja
+- [ ] 4.6 Ukur waktu start dan memori siaga pada build `--onedir` di perangkat paling lemah yang tersedia; verifikasi hasil memenuhi target spec (10 detik, 300 MB) atau selisihnya dicatat beserta rencana perbaikan di `docs/compat-notes.md`
+
+## 5. Struktur: Protokol Tab, Lazy-Loading, Degradasi Anggun (Fase 4)
+
+- [ ] 5.1 Definisikan `DiagnosticTab` (`module_id`, `on_activated`, `on_deactivated`, `is_busy`, `shutdown`, `availability`) dan refaktor `switch_tab`, `closeEvent`, serta jeda saat minimize; verifikasi uji timer Thermal berhenti saat tab disembunyikan dan berlanjut dalam 1 detik, dan uji penutupan saat benchmark + stress berjalan selesai < 3 detik tanpa `.fixnow_cdm_speedtest.tmp` tersisa
+- [ ] 5.2 Terapkan factory tab lazy dengan panel "Modul tidak dapat dibuka" saat konstruksi gagal; verifikasi uji yang memaksa konstruktor tab melempar exception dan aplikasi tetap berjalan
+- [ ] 5.3 Buat `tests/fakes/` (baterai ada/tidak, suhu tersedia/tidak, WMI lambat, PDH gagal, tanpa kamera/mikrofon, tanpa OpenGL) dan uji asap setiap tab pada tiap kombinasi; verifikasi seluruh kombinasi lulus tanpa exception tak tertangani di log
+- [ ] 5.4 Ekstrak tab ringan (Keyboard, Speaker, LCD, Webcam, Mic, Battery) ke `fixnow/tabs/` dengan re-export di `main.py`; verifikasi `pytest` hijau setelah setiap tab
+- [ ] 5.5 Ekstrak tab berat (Thermal, GPU, Storage + worker) dan modul `*_feature.py` serta `report_generator.py` ke `fixnow/tabs/` dan `fixnow/reporting/`; verifikasi `pytest` hijau dan uji asap manual 12 modul
+- [ ] 5.6 Pindahkan `MainWindow` dan `main()` ke `fixnow/app.py`, jadikan `main.py` pemanggil tipis, arahkan semua uji ke `fixnow.*`; verifikasi `pytest` hijau dan `python main.py` berjalan
+
+## 6. Tampilan Simpel (Fase 5)
+
+Muat skill `antislop`, `antislop-ui`, dan `antislop-code` sebelum mengerjakan kelompok ini.
+
+- [ ] 6.1 Ambil tangkapan layar setiap tab sebelum perubahan ke `docs/screenshots/before/`; verifikasi 12 berkas ada
+- [ ] 6.2 Buat `fixnow/ui/theme.py` dan `fixnow/ui/qss.py` menggantikan `MODERN_STYLE`; verifikasi uji bahwa QSS memuat lima warna brand dan tangkapan layar tidak berubah secara visual
+- [ ] 6.3 Tambahkan `set_state()` dan selector status; migrasikan badge, nilai metrik, progress bar, lalu sisa `setStyleSheet` inline; verifikasi uji suhu di atas ambang memberi `state="warning"` yang sama di tab Thermal, GPU, dan TEST 24 JAM, serta uji lint literal `#RRGGBB` lulus
+- [ ] 6.4 Audit per kartu: satu aksi utama, istilah teknis ke teks sekunder, hapus kalimat yang mengulang label; verifikasi daftar perubahan label tercatat di `docs/ui-changes.md` dan tidak ada modul yang berpindah posisi
+- [ ] 6.5 Tambahkan ikon/teks status non-warna, tanda centang pada `VirtualKeyBadge`, dan indikator fokus `:focus`; verifikasi uji bahwa setiap status punya teks/ikon dan token teks status berkontras >= 4.5:1
+- [ ] 6.6 Implementasikan `fixnow/ui/toast.py` dan ganti `QMessageBox` untuk konfirmasi ringan; verifikasi uji toast tidak modal dan hilang dalam 4 detik, serta dialog Simulasi Crash tetap modal dan tidak berubah
+- [ ] 6.7 Ambil tangkapan layar sesudah ke `docs/screenshots/after/` dan sajikan perbandingan sebelum/sesudah ke pemilik produk; verifikasi persetujuan dicatat di `docs/ui-changes.md` sebelum kelompok ini dianggap selesai
+- [ ] 6.8 Perbarui `README.md` (12 modul, kebutuhan minimum Windows 10 x64, cara menjalankan, `pytest`, build); verifikasi perintah di README berjalan sesuai tulisan
+
+## 7. Parity dan Matriks Perangkat (Fase 6)
+
+- [ ] 7.1 Lengkapi uji otomatis untuk setiap baris parity yang bisa diotomatisasi; verifikasi setiap baris di `docs/parity-matrix.md` merujuk ke uji atau langkah manual
+- [ ] 7.2 Jalankan matriks perangkat D9 dengan build `--onedir` dan isi hasilnya di `docs/release-v6.0.0.md`; verifikasi setiap perangkat menyelesaikan uji asap 12 modul tanpa crash dan semua baris parity hijau atau tercatat sebagai keterbatasan perangkat yang disetujui
+
+## 8. Build dan Rilis (Fase 7)
+
+- [ ] 8.1 Buat `FixNowDiagnostics.spec` (`--onedir`, x64, tanpa UPX, `asInvoker`, `hiddenimports` tab lazy, `_lhm_lib` terpilih, `Suara`, ikon) yang membaca `__version__`; verifikasi build menghasilkan folder bernama sesuai versi
+- [ ] 8.2 Tambahkan flag `--self-check` (impor semua tab, buat `SensorHub`, keluar kode 0); verifikasi executable hasil build mengembalikan 0
+- [ ] 8.3 Kumpulkan teks lisensi pihak ketiga ke `licenses/` (PySide6/Qt LGPL, LibreHardwareMonitor MPL-2.0, Python, psutil, WMI, pywin32, pythonnet); verifikasi uji yang mencocokkan daftar paket terbundel dengan berkas lisensi dan memastikan tidak ada PyQt6
+- [ ] 8.4 Buat skrip Inno Setup (`MinVersion=10.0.17763`, `ArchitecturesAllowed=x64compatible`) dan ZIP portable; verifikasi installer menolak di VM Windows 7 atau 32-bit dan terpasang normal di Windows 10/11
+- [ ] 8.5 Pindai installer dan folder rilis dengan Microsoft Defender; verifikasi tanpa deteksi
+- [ ] 8.6 Jalankan `pytest` dan `ruff check` akhir, beri tag `v6.0.0`; verifikasi keduanya bersih dan tag tercipta
+
+## Workflow follow-up
+
+- Hapus `openspec\changes\holistic-quality-uplift\` di folder induk `LaptopTester\` secara manual (salinan lama yang telanjur dibuat sebelum proyek dipindah).
+- Putuskan nasib `fast-startup-beta-02` di folder baru: arsipkan sebagai digantikan oleh tugas 5.2.
+- Rencanakan change terpisah setelah v6 untuk Sesi QC dan laporan PDF berbasis sesi.
+- Arsipkan change ini setelah rilis v6.0.0 dan verifikasi spec utama `app-runtime-lifecycle`, `platform-compatibility`, dan `fluent-light-ui` terbarui.
