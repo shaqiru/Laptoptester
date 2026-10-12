@@ -9,13 +9,13 @@ Aturan kerja untuk semua kelompok: semua penulisan hanya di `FixNowDiagnostic-V5
   - Catatan: venv memakai Python 3.14.7 x64 atas keputusan pemilik produk (3.12 tidak terpasang); D2 perlu diperbarui.
 - [x] 1.3 Tambahkan `conftest.py` (offscreen QPA, satu `QApplication`) dan `pytest.ini`; verifikasi `pytest` menjalankan lima suite warisan dan semuanya lulus, catat jumlah tes baseline
 - [x] 1.4 Jalankan `git init`, buat `.gitignore` (`build/`, `dist/`, `__pycache__/`, `*.tmp`, `.venv/`), commit, beri tag `baseline-v4.6`; verifikasi `git status` bersih dan tag ada
-- [ ] 1.5 Buat `docs/parity-matrix.md` berisi setiap requirement dan scenario dari 7 spec utama, dengan kolom cara verifikasi dan status v4.6; isi status v4.6 lewat uji manual satu kali di laptop pengembang; verifikasi jumlah baris sama dengan jumlah scenario di `openspec/specs/`
+- [x] 1.5 Buat `docs/parity-matrix.md` berisi setiap requirement dan scenario dari 7 spec utama, dengan kolom cara verifikasi dan status v4.6; isi status v4.6 lewat uji manual satu kali di laptop pengembang; verifikasi jumlah baris sama dengan jumlah scenario di `openspec/specs/`
 
 ## 2. Migrasi PySide6 (Fase 1)
 
-- [ ] 2.1 Ganti semua impor `PyQt6.*` ke `PySide6.*`, `pyqtSignal`/`pyqtSlot` ke `Signal`/`Slot`, sesuaikan API yang berbeda; ganti `PyQt6` di `requirements.txt` dengan PySide6 seri 6.8; verifikasi `pytest` hijau dan uji lint yang gagal bila string `PyQt6` muncul di kode
+- [ ] 2.1 Ganti semua impor `PyQt6.*` ke `PySide6.*`, `pyqtSignal`/`pyqtSlot` ke `Signal`/`Slot`, sesuaikan API yang berbeda; ganti `PyQt6`/`PyQt6-Qt6` di `requirements.txt` dengan PySide6 6.11.x (seri Qt yang sama dengan baseline); verifikasi `pytest` hijau dan uji lint yang gagal bila string `PyQt6` muncul di kode
 - [ ] 2.2 Uji asap manual 12 modul di bawah PySide6 dan perbarui kolom status di `docs/parity-matrix.md`; verifikasi tidak ada baris yang turun dari hijau ke merah dibanding v4.6
-- [ ] 2.3 Verifikasi instruction set: jalankan uji asap impor dan pembuatan jendela di bawah Intel SDE dengan profil CPU tanpa SSE4.1/4.2, dan bila tersedia di laptop AMD E1; catat hasil di `docs/compat-notes.md`; bila gagal, terapkan rencana cadangan di design (Risks) dan catat batas dukungan baru
+- [ ] 2.3 Verifikasi toolchain Python 3.14: (a) `BackgroundHardwareMonitor` berhasil memuat `LibreHardwareMonitorLib.dll` lewat `pythonnet` dan membaca minimal satu sensor; (b) build PyInstaller uji `--onedir` dari PySide6 terbuka; (c) uji asap impor dan pembuatan jendela di bawah Intel SDE dengan profil CPU tanpa SSE4.1/4.2, serta di laptop AMD E1 bila tersedia; catat hasil di `docs/compat-notes.md`; bila (a) atau (b) gagal, buat ulang venv dengan Python 3.13; bila (c) gagal, terapkan rencana cadangan di design (Risks) dan catat batas dukungan baru
 - [ ] 2.4 Commit dan tag `phase1-pyside6`; verifikasi tag ada
 
 ## 3. Runtime: Versi, Logging, SensorHub (Fase 2)

@@ -46,7 +46,9 @@ Motivasi ada di `proposal.md` (Why). Bagian ini mencatat temuan review yang memb
 Berkas aktif disalin dari `..\` ke `FixNowDiagnostic-V5\`: `main.py`, `*_feature.py` (kecuali `storage_feature.py`), `report_generator.py`, `experimental_thermal.py`, `_lhm_helper.py`, `_lhm_lib\`, `Suara\`, `app_icon.*`, `fixnow_cat_final.png`, `test_*.py`, `requirements.txt`, `README.md`. Tidak disalin: `main_v*.py`, `.spec` lama, PDF, mockup, `build\`, `dist\`, `*.tmp`, `Ninite.exe`. Git diinisialisasi di folder baru; commit pertama adalah salinan v4.6 apa adanya (tag `baseline-v4.6`) setelah suite warisan lulus di sana. Tidak ada perintah yang menulis ke `..\`.
 
 ### D2. Migrasi PySide6 dilakukan pertama, terpisah dari refactor
-Migrasi dilakukan sebelum restrukturisasi agar regresi akibat binding dan akibat refactor tidak tercampur. Perubahan mekanis: impor `PyQt6.*` ke `PySide6.*`, `pyqtSignal`/`pyqtSlot` ke `Signal`/`Slot`, enum tetap berbentuk lengkap (sudah dipakai di kode), `QOpenGLWidget` dari `PySide6.QtOpenGLWidgets`. Versi dikunci ke Python 3.12 x64 dan PySide6 seri Qt 6.8 LTS (mendukung Windows 10 1809+).
+Migrasi dilakukan sebelum restrukturisasi agar regresi akibat binding dan akibat refactor tidak tercampur. Perubahan mekanis: impor `PyQt6.*` ke `PySide6.*`, `pyqtSignal`/`pyqtSlot` ke `Signal`/`Slot`, enum tetap berbentuk lengkap (sudah dipakai di kode), `QOpenGLWidget` dari `PySide6.QtOpenGLWidgets`. Versi dikunci ke Python 3.14 x64 (venv proyek: 3.14.7, keputusan pemilik produk karena 3.12 tidak terpasang) dan PySide6 6.11.x, seri Qt yang sama dengan baseline PyQt6 6.11. Dengan seri Qt yang sama, perbedaan perilaku setelah migrasi hanya berasal dari binding, bukan dari versi Qt.
+- *Trade-off*: Qt 6.11 bukan rilis LTS; pembaruan keamanan Qt mengikuti seri berikutnya, bukan patch LTS. Dapat diterima karena aplikasi tidak memproses konten jaringan.
+- *Alternatif*: Python 3.12/3.13 + Qt 6.8 LTS. Ditolak: tidak terpasang, dan baseline v4.6 di folder baru sudah lulus uji di 3.14 + Qt 6.11. Tetap menjadi rencana cadangan (lihat Risks).
 - *Alternatif*: lapisan kompatibilitas `qtpy`. Ditolak: menambah dependensi untuk migrasi satu kali.
 - *Alternatif*: tetap PyQt6 dengan GPL atau lisensi komersial. Ditolak oleh pemilik produk.
 
@@ -109,7 +111,8 @@ Minimum sebelum rilis: (1) Intel Core generasi 1-3, (2) Intel generasi 12+ hybri
 ## Risks / Trade-offs
 
 - [Regresi saat migrasi binding dan memecah berkas] → PySide6 dimigrasi terpisah dulu; ekstraksi per kelas dengan shim re-export; `pytest` hijau setiap langkah; matriks parity; tag git per fase.
-- [Biner Python 3.12/Qt 6.8 mungkin memakai instruksi yang tidak ada di AMD E1 Bobcat (tanpa SSE4.1/4.2)] → Verifikasi awal di fase migrasi dengan Intel SDE dan perangkat nyata. Bila gagal: coba versi PySide6/Python lain yang lolos; bila tetap gagal, batas dukungan dinaikkan ke E1 Jaguar (E1-2100 ke atas) dan didokumentasikan.
+- [`pythonnet` 3.2.1 dan PyInstaller 6.22.3 sudah terpasang di Python 3.14, tetapi pemuatan `LibreHardwareMonitorLib.dll` lewat .NET dan executable hasil build belum terbukti di 3.14] → Diverifikasi di tugas 2.3. Bila gagal, venv dibuat ulang dengan Python 3.13 dan seri PySide6 yang sama; keputusan dicatat di `docs/compat-notes.md`.
+- [Biner Python 3.14/Qt 6.11 mungkin memakai instruksi yang tidak ada di AMD E1 Bobcat (tanpa SSE4.1/4.2)] → Verifikasi awal di fase migrasi dengan Intel SDE dan perangkat nyata. Bila gagal: coba versi PySide6/Python lain yang lolos; bila tetap gagal, batas dukungan dinaikkan ke E1 Jaguar (E1-2100 ke atas) dan didokumentasikan.
 - [Data sensor berkurang tanpa WinRing0] → Sumber tingkat pengguna diprioritaskan; perbedaan cakupan sensor dicatat di `docs/sensor-driver.md` dan ditampilkan sebagai "Tidak tersedia", bukan nilai palsu.
 - [COM apartment] → Objek WMI hanya hidup di thread `SensorHub`; uji memverifikasi tidak ada WMI dari thread GUI.
 - [PyInstaller tidak menemukan modul tab lazy] → `hiddenimports` eksplisit dan flag `--self-check` pada executable hasil build.
