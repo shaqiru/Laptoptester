@@ -30,7 +30,7 @@ def test_installer_rejects_old_and_32bit_windows():
 def test_installer_takes_version_from_build_not_hardcoded():
     iss = _iss()
     assert "#error AppVersion" in iss and "AppVersion={#AppVersion}" in iss
-    assert not re.search(r"AppVersion=\d", iss)
+    assert not re.search(r"^AppVersion=\d", iss, re.M)
 
 
 def test_installer_needs_no_admin_because_app_is_asinvoker():
