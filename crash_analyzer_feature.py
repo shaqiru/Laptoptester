@@ -20,9 +20,9 @@ try:
 except ImportError:
     winreg = None
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QThread
-from PyQt6.QtGui import QColor, QFont
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QTimer, Signal, QThread
+from PySide6.QtGui import QColor, QFont
+from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QFrame,
     QTableWidget, QTableWidgetItem, QHeaderView, QScrollArea,
     QProgressBar, QMessageBox, QTextEdit, QSplitter
@@ -1483,7 +1483,7 @@ class CrashSimulator:
 
 class CrashScanWorker(QThread):
     """Worker thread untuk memindai berkas minidump dan Event Log secara asinkron."""
-    finished_signal = pyqtSignal(list, dict)
+    finished_signal = Signal(list, dict)
 
     def __init__(self, minidump_dir: Optional[str] = None):
         super().__init__()

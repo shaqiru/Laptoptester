@@ -34,9 +34,9 @@ try:
 except ImportError:
     wmi = None
 
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize, QTimer
-from PyQt6.QtGui import QColor, QFont
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QThread, Signal, QSize, QTimer
+from PySide6.QtGui import QColor, QFont
+from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QFrame,
     QScrollArea, QGridLayout, QLineEdit, QMessageBox, QApplication
 )
@@ -898,7 +898,7 @@ Pusat Servis Laptop & Komputer Cikutra Bandung
 # ============================================================================
 class SpecInspectionWorker(QThread):
     """Worker QThread ringan yang memverifikasi data di background thread."""
-    specs_ready = pyqtSignal(dict)
+    specs_ready = Signal(dict)
 
     def run(self):
         t0 = time.perf_counter()

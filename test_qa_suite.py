@@ -11,7 +11,7 @@ import tempfile
 import threading
 import unittest
 
-# Pastikan PyQt6 berjalan dalam mode offscreen (headless) untuk testing otomatis
+# Pastikan PySide6 berjalan dalam mode offscreen (headless) untuk testing otomatis
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 # Tambahkan direktori LaptopTester ke sys.path
@@ -19,9 +19,9 @@ TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 if TEST_DIR not in sys.path:
     sys.path.insert(0, TEST_DIR)
 
-from PyQt6.QtWidgets import QApplication
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QCloseEvent
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QCloseEvent
 
 # Import komponen dari main.py
 import main
@@ -105,7 +105,7 @@ class TestFunctionalQA(unittest.TestCase):
         print(f"  [PASS] GPU Metrics Reader: Device={gpu_reader.gpu_name} | VRAM={gpu_reader.gpu_vram_total_mb} MB")
 
     def test_08_tab_widgets_instantiation(self):
-        """Memastikan seluruh 10 tab pengujian dapat diinisialisasi dalam antarmuka PyQt6."""
+        """Memastikan seluruh 10 tab pengujian dapat diinisialisasi dalam antarmuka PySide6."""
         tabs = [
             ("Keyboard", main.KeyboardTesterTab),
             ("Speaker", main.SpeakerTesterTab),

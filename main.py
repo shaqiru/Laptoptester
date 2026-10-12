@@ -1,6 +1,6 @@
 """
 Laptop Hardware Tester - Desktop Application
-Tech Stack: Python, PyQt6, psutil, wmi, winsound
+Tech Stack: Python, PySide6, psutil, wmi, winsound
 Designed for Windows 10/11 with Modern Dark Fluent UI.
 """
 
@@ -26,21 +26,21 @@ import platform
 import winreg
 from datetime import datetime
 
-# GUI Framework: PyQt6
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QSize, QEvent, QThread, QByteArray, QBuffer, QIODevice
-from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QBrush, QPen, QKeyEvent, QMouseEvent, QPixmap, QSurfaceFormat
-from PyQt6.QtWidgets import (
+# GUI Framework: PySide6
+from PySide6.QtCore import Qt, QTimer, Signal, QSize, QEvent, QThread, QByteArray, QBuffer, QIODevice
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QBrush, QPen, QKeyEvent, QMouseEvent, QPixmap, QSurfaceFormat
+from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QStackedWidget, QPushButton, QLabel, QFrame, QProgressBar,
     QGridLayout, QScrollArea, QSizePolicy, QDialog, QMessageBox,
     QComboBox, QGraphicsDropShadowEffect, QCheckBox
 )
-from PyQt6.QtSvg import QSvgRenderer
-from PyQt6.QtMultimedia import (
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtMultimedia import (
     QMediaDevices, QCamera, QMediaCaptureSession, QAudioFormat, QAudioSource
 )
-from PyQt6.QtMultimediaWidgets import QVideoWidget
-from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+from PySide6.QtMultimediaWidgets import QVideoWidget
+from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
 # System Monitoring Libraries
 try:
@@ -5285,10 +5285,10 @@ class CdmBenchmarkWorker(QThread):
     - True Queue Depth Direct I/O via multi-worker threading (Q8 = 8 thread, Q32 = 8 thread IOPS).
     - Win32 Kernel Direct I/O (FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH).
     """
-    test_update = pyqtSignal(str, str, float) # test_key, 'read' or 'write', speed_mb_s
-    progress_msg = pyqtSignal(int, str)
-    finished_all = pyqtSignal()
-    error_msg = pyqtSignal(str)
+    test_update = Signal(str, str, float) # test_key, 'read' or 'write', speed_mb_s
+    progress_msg = Signal(int, str)
+    finished_all = Signal()
+    error_msg = Signal(str)
 
     def __init__(self, target_volume: str, test_size_mb: int = 1024, passes: int = 3, tests_to_run: list = None, target_duration_s: float = 10.0):
         super().__init__()
@@ -6795,7 +6795,7 @@ class StorageDiagnosticTab(QWidget):
         self.btn_refresh.setText("Memindai...")
 
         class ScanWorker(QThread):
-            done_signal = pyqtSignal(list)
+            done_signal = Signal(list)
             def run(self):
                 d = StorageDetector.get_all_drives()
                 self.done_signal.emit(d)

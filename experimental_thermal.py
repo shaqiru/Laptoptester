@@ -12,11 +12,11 @@ import time
 import ctypes
 from typing import Tuple, Optional, Dict, List
 
-# PyQt6 imports for background worker integration
+# PySide6 imports for background worker integration
 try:
-    from PyQt6.QtCore import QThread
+    from PySide6.QtCore import QThread
 except ImportError:
-    # Minimal dummy QThread jika dijalankan standalone tanpa PyQt6
+    # Minimal dummy QThread jika dijalankan standalone tanpa PySide6
     class QThread:
         def __init__(self):
             pass

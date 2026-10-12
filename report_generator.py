@@ -10,13 +10,13 @@ import base64
 import platform
 from datetime import datetime
 
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QFrame, QTextEdit, QMessageBox, QFileDialog, QScrollArea, QWidget
 )
-from PyQt6.QtGui import QTextDocument, QPageSize, QPageLayout, QIcon, QPixmap
-from PyQt6.QtCore import Qt, QMarginsF
-from PyQt6.QtPrintSupport import QPrinter
+from PySide6.QtGui import QTextDocument, QPageSize, QPageLayout, QIcon, QPixmap
+from PySide6.QtCore import Qt, QMarginsF
+from PySide6.QtPrintSupport import QPrinter
 
 try:
     import psutil
@@ -652,7 +652,7 @@ def export_pdf_file(html_content: str, output_path: str) -> bool:
         printer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
         printer.setPageMargins(QMarginsF(8, 8, 8, 8), QPageLayout.Unit.Millimeter)
 
-        doc.print(printer)
+        doc.print_(printer)
         return True
     except Exception as e:
         print(f"Error rendering PDF: {e}")

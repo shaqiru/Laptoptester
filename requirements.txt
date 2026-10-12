@@ -1,6 +1,7 @@
-# Temporary: PyQt6 is replaced by PySide6 in task 2.1.
-PyQt6==6.11.0
-PyQt6-Qt6==6.11.2
+PySide6==6.11.2
+PySide6_Essentials==6.11.2
+PySide6_Addons==6.11.2
+shiboken6==6.11.2
 psutil==7.2.2
 WMI==1.5.1
 pywin32==312

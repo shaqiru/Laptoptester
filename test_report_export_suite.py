@@ -6,7 +6,7 @@ dan integrasi tombol UI di TopSystemInfoBar serta AboutLaptopTab.
 import os
 import sys
 import unittest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication
 
 # Ensure QApplication instance
 app = QApplication.instance()

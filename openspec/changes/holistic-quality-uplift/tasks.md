@@ -13,7 +13,7 @@ Aturan kerja untuk semua kelompok: semua penulisan hanya di `FixNowDiagnostic-V5
 
 ## 2. Migrasi PySide6 (Fase 1)
 
-- [ ] 2.1 Ganti semua impor `PyQt6.*` ke `PySide6.*`, `pyqtSignal`/`pyqtSlot` ke `Signal`/`Slot`, sesuaikan API yang berbeda; ganti `PyQt6`/`PyQt6-Qt6` di `requirements.txt` dengan PySide6 6.11.x (seri Qt yang sama dengan baseline); verifikasi `pytest` hijau dan uji lint yang gagal bila string `PyQt6` muncul di kode
+- [x] 2.1 Ganti semua impor `PyQt6.*` ke `PySide6.*`, `pyqtSignal`/`pyqtSlot` ke `Signal`/`Slot`, sesuaikan API yang berbeda; ganti `PyQt6`/`PyQt6-Qt6` di `requirements.txt` dengan PySide6 6.11.x (seri Qt yang sama dengan baseline); verifikasi `pytest` hijau dan uji lint yang gagal bila string `PyQt6` muncul di kode
 - [ ] 2.2 Uji asap manual 12 modul di bawah PySide6 dan perbarui kolom status di `docs/parity-matrix.md`; verifikasi tidak ada baris yang turun dari hijau ke merah dibanding v4.6
 - [ ] 2.3 Verifikasi toolchain Python 3.14: (a) `BackgroundHardwareMonitor` berhasil memuat `LibreHardwareMonitorLib.dll` lewat `pythonnet` dan membaca minimal satu sensor; (b) build PyInstaller uji `--onedir` dari PySide6 terbuka; (c) uji asap impor dan pembuatan jendela di bawah Intel SDE dengan profil CPU tanpa SSE4.1/4.2, serta di laptop AMD E1 bila tersedia; catat hasil di `docs/compat-notes.md`; bila (a) atau (b) gagal, buat ulang venv dengan Python 3.13; bila (c) gagal, terapkan rencana cadangan di design (Risks) dan catat batas dukungan baru
 - [ ] 2.4 Commit dan tag `phase1-pyside6`; verifikasi tag ada

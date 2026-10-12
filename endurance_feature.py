@@ -11,9 +11,9 @@ import subprocess
 from datetime import datetime
 from typing import Optional, Dict, Any
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QPointF
-from PyQt6.QtGui import QColor, QPainter, QBrush, QPen, QRadialGradient, QLinearGradient, QFont
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QTimer, Signal, QPointF
+from PySide6.QtGui import QColor, QPainter, QBrush, QPen, QRadialGradient, QLinearGradient, QFont
+from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QFrame,
     QProgressBar, QScrollArea, QComboBox, QMessageBox
 )

@@ -172,7 +172,7 @@ class TestExperimentalThermalEngine(unittest.TestCase):
 
     def test_06_thread_lifecycle_and_stop(self):
         """Memverifikasi siklus hidup thread worker non-blocking UserModeThermalEngine."""
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
         app = QApplication.instance()
         if app is None:
             app = QApplication(["--platform", "offscreen"])

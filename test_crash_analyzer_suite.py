@@ -1,7 +1,7 @@
 """
 FixNow Diagnostics - Crash Analyzer Test Suite
 Memverifikasi fungsionalitas BugCheckDatabase, MinidumpDecoder biner sintetis,
-Event Log reader fallback, dan inisialisasi antarmuka CrashAnalyzerTab (PyQt6).
+Event Log reader fallback, dan inisialisasi antarmuka CrashAnalyzerTab (PySide6).
 """
 
 import os
@@ -9,15 +9,15 @@ import sys
 import tempfile
 import unittest
 
-# Pastikan PyQt6 berjalan dalam mode headless/offscreen
+# Pastikan PySide6 berjalan dalam mode headless/offscreen
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 if TEST_DIR not in sys.path:
     sys.path.insert(0, TEST_DIR)
 
-from PyQt6.QtWidgets import QApplication
-from PyQt6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import Qt
 
 import crash_analyzer_feature
 from crash_analyzer_feature import (
