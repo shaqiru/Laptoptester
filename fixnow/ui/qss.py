@@ -1,6 +1,6 @@
 """Stylesheet global aplikasi, dibangun dari token desain (``theme.py``).
 
-``build_stylesheet()`` menggantikan literal ``MODERN_STYLE`` v4.6. ``_BASE`` mereproduksi stylesheet v4.6 apa
+``build_stylesheet()`` menggantikan literal ``MODERN_STYLE`` versi lama. ``_BASE`` mereproduksi stylesheet lama apa
 adanya (uji ``test_ui_theme.py`` membandingkannya dengan salinan emas); blok sesudahnya menambah cincin fokus
 keyboard, varian metrik/badge/banner, selector status ``[state=...]``, pil gradien, dan toast.
 """
@@ -560,5 +560,5 @@ def build_stylesheet() -> str:
 
 
 def build_base_stylesheet() -> str:
-    """Hanya blok yang setara dengan ``MODERN_STYLE`` v4.6 (untuk uji kesetaraan visual)."""
+    """Hanya blok yang setara dengan ``MODERN_STYLE`` versi lama (untuk uji kesetaraan visual)."""
     return tq(_BASE)
