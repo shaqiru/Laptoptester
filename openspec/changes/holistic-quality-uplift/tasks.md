@@ -29,6 +29,7 @@ Aturan kerja untuk semua kelompok: semua penulisan hanya di `FixNowDiagnostic-V5
 - [x] 3.5 Pindahkan pembaca thermal, frekuensi, baterai, dan GPU ke `fixnow/sensors/`, lalu implementasikan `SensorHub` + `SensorSnapshot` (`stale` setelah 5 s) dan `wmi_pool.py`; verifikasi uji yang gagal bila `wmi.WMI` dipanggil dari thread GUI, dan uji snapshot `stale`
 - [x] 3.6 Injeksi `SensorHub` ke semua tab dan `TopSystemInfoBar`, hapus `from main import` dan WMI di `report_generator.py`; verifikasi uji bahwa tab Thermal dan TEST 24 JAM menerima nilai dan sumber identik, serta `grep "from main import"` kosong
 - [ ] 3.7 Perbarui `docs/parity-matrix.md` untuk baris sensor, baterai, endurance, dan laporan PDF; verifikasi semua baris terkait hijau
+  - Catatan: matriks diperbarui (46 Lulus, tanpa baris yang turun dari v4.6). Belum hijau penuh: baris 4 (throttling dihitung dari Ops/s, bukan frekuensi), 14 (Processor dan Model di PDF tidak informatif), dan 29 (heartbeat tanpa sisa durasi dan suhu GPU) Gagal di v4.6 dan masih sama. Butuh keputusan pemilik produk: diperbaiki di fase ini atau dicatat sebagai pengecualian.
 
 ## 4. Kompatibilitas Platform (Fase 3)
 
