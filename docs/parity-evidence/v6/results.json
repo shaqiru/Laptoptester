@@ -45,8 +45,8 @@
   "seconds": 0.73
  },
  "10": {
-  "status": "Gagal",
-  "evidence": "Kategori \"GPU / Display (NVIDIA Corporation)\"; 5 rekomendasi. Tidak disebut: VRM",
+  "status": "Lulus",
+  "evidence": "Kategori \"GPU / Display (NVIDIA Corporation)\"; 6 rekomendasi. Semua unsur ada",
   "seconds": 0.0
  },
  "11": {
@@ -165,9 +165,9 @@
   "seconds": 0.03
  },
  "34": {
-  "status": "Gagal",
-  "evidence": "5/5 warna brand ada di `MODERN_STYLE`; latar sidebar/jendela #F4F4F4; latar kartu Thermal #F4F4F4 (`docs/parity-evidence/v6/thermal-standby.png`, `docs/parity-evidence/v6/about-laptop.png`)",
-  "seconds": 2.51
+  "status": "Lulus",
+  "evidence": "5/5 warna brand ada di `MODERN_STYLE`; latar sidebar/jendela #F4F4F4; latar kartu Thermal #FFFFFF (`docs/parity-evidence/v6/thermal-standby.png`, `docs/parity-evidence/v6/about-laptop.png`)",
+  "seconds": 6.15
  },
  "35": {
   "status": "Lulus",
@@ -180,8 +180,8 @@
   "seconds": 0.63
  },
  "37": {
-  "status": "Gagal",
-  "evidence": "Nilai Thermal 20px; kontras terhadap kartu (#F4F4F4): #059669 3.43:1, #F59E0B 1.95:1, #F97316 2.55:1; Battery Health 28px dengan #059669 3.77:1 terhadap putih. Nilai hitam #0F172A 18:1",
+  "status": "Lulus",
+  "evidence": "Nilai Thermal 26px (bold=True); warna per status {'success': '#000000', 'warning': '#B45309', 'danger': '#B91C1C'}; kontras terhadap kartu (#FFFFFF): success 21.00:1, warning 5.02:1, danger 6.47:1; Battery Health 28px. Nilai normal Jet Black 21:1",
   "seconds": 0.32
  },
  "38": {
@@ -190,8 +190,8 @@
   "seconds": 46.28
  },
  "39": {
-  "status": "Gagal",
-  "evidence": "Subtitle benar, judul kartu Thermal benar, tanpa \"Beta Tester\"=True. Tombol nav ['Suhu & Thermal (CPU)']: `&` dibaca Qt sebagai penanda mnemonic sehingga hilang",
+  "status": "Lulus",
+  "evidence": "Subtitle benar, judul kartu Thermal benar, tanpa \"Beta Tester\"=True.",
   "seconds": 0.0
  },
  "40": {
@@ -215,9 +215,9 @@
   "seconds": 6.06
  },
  "44": {
-  "status": "Gagal",
-  "evidence": "BIOS tiruan \"Default String\": kartu menampilkan \"Default String Default String / Default String\" apa adanya, bukan fallback informatif",
-  "seconds": 0.04
+  "status": "Lulus",
+  "evidence": "BIOS tiruan \"Default String\": kartu menampilkan \"Model tidak tercantum di BIOS / Tidak tercantum di BIOS\"",
+  "seconds": 0.11
  },
  "45": {
   "status": "N/A",
@@ -230,9 +230,9 @@
   "seconds": 0.14
  },
  "47": {
-  "status": "Gagal",
-  "evidence": "CPU (10 core, 12 thread, base 1300 MHz). Tidak ada: jaringan",
-  "seconds": 0.14
+  "status": "Lulus",
+  "evidence": "CPU (10 core, 12 thread, base 1300 MHz). Semua bagian ada",
+  "seconds": 0.31
  },
  "48": {
   "status": "Lulus",
@@ -270,9 +270,9 @@
   "seconds": 0.0
  },
  "55": {
-  "status": "Gagal",
-  "evidence": "Suhu 44°C, health 96% (wear 4%), Total Host Writes \"15,876 GB  (15.50 TB)\", Media & Data Errors 0. Available Spare tidak ditampilkan (`docs/parity-evidence/v6/storage.png`)",
-  "seconds": 2.04
+  "status": "Lulus",
+  "evidence": "Suhu 47°C, health 96% (wear 4%), Percentage Used 4 %, Available Spare 100 %, Total Host Writes \"15,924 GB  (15.55 TB)\", Media & Data Errors 0 (`docs/parity-evidence/v6/storage.png`)",
+  "seconds": 5.08
  },
  "56": {
   "status": "Lulus",
@@ -307,6 +307,6 @@
  "_meta": {
   "python": "3.14.7",
   "admin": false,
-  "when": "2026-10-12 20:25"
+  "when": "2026-10-13 02:37"
  }
 }

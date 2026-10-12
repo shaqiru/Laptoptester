@@ -1670,7 +1670,7 @@ class CrashAnalyzerTab(QWidget):
         btn_row = QHBoxLayout()
         btn_row.setSpacing(10)
 
-        self.btn_scan = QPushButton("🔍 Scan & Analisis Dump")
+        self.btn_scan = QPushButton("🔍 Scan && Analisis Dump")
         self.btn_scan.setProperty("class", "PrimaryBtn")
         self.btn_scan.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_scan.setStyleSheet(tq("""
@@ -1919,7 +1919,7 @@ class CrashAnalyzerTab(QWidget):
     def on_scan_finished(self, records: List[Dict[str, Any]], status: Dict[str, Any]) -> None:
         """Dipanggil setelah worker selesai membaca dump dan event log."""
         self.btn_scan.setEnabled(True)
-        self.btn_scan.setText("🔍 Scan & Analisis Dump")
+        self.btn_scan.setText("🔍 Scan && Analisis Dump")
         self.progress_bar.hide()
 
         self.crash_records = records

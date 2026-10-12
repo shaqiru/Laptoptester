@@ -1896,7 +1896,7 @@ class MicrophoneTesterTab(QWidget):
 
 
         action_row = QHBoxLayout()
-        self.btn_rec_test = QPushButton("Mulai Rekam 5 Detik & Putar Ulang")
+        self.btn_rec_test = QPushButton("Mulai Rekam 5 Detik && Putar Ulang")
         self.btn_rec_test.setProperty("class", "PrimaryBtn")
         self.btn_rec_test.setFixedHeight(40)
         self.btn_rec_test.clicked.connect(self.start_loopback_test)
@@ -5387,7 +5387,8 @@ class StorageDiagnosticTab(QWidget):
         scroll.setStyleSheet(tq("QScrollArea { border: none; background-color: $idle_bg; }"))
 
         content = QWidget()
-        content.setStyleSheet(tq("background-color: $idle_bg;"))
+        content.setObjectName("TabContent")
+        content.setStyleSheet(tq("QWidget#TabContent { background-color: $idle_bg; }"))
         layout = QVBoxLayout(content)
         layout.setContentsMargins(20, 16, 20, 20)
         layout.setSpacing(14)

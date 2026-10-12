@@ -789,7 +789,7 @@ class DiagnosticReportExportDialog(QDialog):
         btn_cancel.clicked.connect(self.reject)
         btn_row.addWidget(btn_cancel)
 
-        self.btn_export = QPushButton("📄 Simpan & Buka PDF")
+        self.btn_export = QPushButton("📄 Simpan && Buka PDF")
         self.btn_export.setStyleSheet(tq("""
             QPushButton {
                 background-color: $primary;

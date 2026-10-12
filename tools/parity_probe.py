@@ -734,7 +734,7 @@ def r34():
     t_bg = sorted({_card_bg(f) for f in thermal_cards if f.isVisible() and f.width() > 40}) or ["(kartu tidak ditemukan)"]
     ok = len(present) == 5 and all(c == "#FFFFFF" for c in t_bg)
     return (LULUS if ok else GAGAL), (
-        f"{len(present)}/5 warna brand ada di `MODERN_STYLE`; latar sidebar/jendela {win_bg}; latar kartu Thermal {', '.join(t_bg)} "
+        f"{len(present)}/5 warna brand ada di stylesheet global; latar sidebar/jendela {win_bg}; latar kartu Thermal {', '.join(t_bg)} "
         f"(`{p1}`, `{p2}`)")
 
 
@@ -765,23 +765,30 @@ def r36():
 
 @row(37)
 def r37():
-    src = inspect.getsource(main.ThermalCpuStressTab._on_dynamic_tick)
-    size = re.search(r"val_temp\.setStyleSheet\(f\"font-size: (\d+)px", src)
     w = main_window()
     w.switch_tab(6)
     pump(0.3)
     t = w.tab_thermal_stress
     card = t.val_temp.parentWidget()
     card_bg = _card_bg(card)
-    colors = {c: contrast(c, card_bg) for c in ("#059669", "#F59E0B", "#F97316")}
-    bat_src = inspect.getsource(main.BatteryHealthTab)
-    bat_size = re.findall(r"font-size: (\d+)px[^\"]*color: #059669", bat_src)
-    px = int(size.group(1)) if size else 0
-    ok = px >= 24 and all(v >= 4.5 for v in colors.values())
+    # Nilai normal: Jet Black; peringatan dan bahaya: warna status. Diukur dari palet widget setelah QSS diterapkan.
+    measured = {}
+    for state in ("success", "warning", "danger"):
+        main.set_state(t.val_temp, state, variant="metric")
+        t.val_temp.ensurePolished()
+        measured[state] = t.val_temp.palette().color(t.val_temp.foregroundRole()).name().upper()
+    main.set_state(t.val_temp, "idle", variant="metric")
+    px = t.val_temp.font().pixelSize()
+    bold = t.val_temp.font().weight() >= 700
+    normal_black = measured["success"] == "#000000"
+    contrasts = {state: contrast(color, card_bg) for state, color in measured.items()}
+    bat = w.tab_battery
+    bat_px = bat.val_health.font().pixelSize()
+    ok = px >= 24 and bold and normal_black and all(v >= 4.5 for v in contrasts.values()) and bat_px >= 24
     return (LULUS if ok else GAGAL), (
-        f"Nilai Thermal {px}px; kontras terhadap kartu ({card_bg}): "
-        + ", ".join(f"{c} {v:.2f}:1" for c, v in colors.items())
-        + f"; Battery Health {'/'.join(sorted(set(bat_size))) or '-'}px dengan #059669 {contrast('#059669', '#FFFFFF'):.2f}:1 terhadap putih. Nilai hitam #0F172A {contrast('#0F172A', '#FFFFFF'):.0f}:1")
+        f"Nilai Thermal {px}px (bold={bold}); warna per status {measured}; kontras terhadap kartu ({card_bg}): "
+        + ", ".join(f"{k} {v:.2f}:1" for k, v in contrasts.items())
+        + f"; Battery Health {bat_px}px. Nilai normal Jet Black {contrast('#000000', card_bg):.0f}:1")
 
 
 @row(38)
@@ -1046,12 +1053,13 @@ def r55():
     tab.resize(1180, 900)
     p = shot(tab, "storage.png")
     labels = " ".join(lbl.text() for lbl in tab.findChildren(main.QLabel))
-    spare = "Available Spare" in labels or any("spare" in k.lower() for k in d)
+    spare_text, used_text = tab.val_available_spare.text(), tab.val_pct_used.text()
+    shown = "Available Spare" in labels and "Percentage Used" in labels and spare_text != "--" and used_text != "--"
     tab.stop_benchmark()
     ev = (f"Suhu {d.get('temperature')}°C, health {d.get('health_pct')}% (wear {d.get('wear_percent')}%), "
-          f"Total Host Writes \"{tab.val_total_writes.text()}\", Media & Data Errors {tab.val_media_errors.text()}. "
-          f"Available Spare {'ditampilkan' if spare else 'tidak ditampilkan'} (`{p}`)")
-    return (LULUS if spare else GAGAL), ev
+          f"Percentage Used {used_text}, Available Spare {spare_text}, "
+          f"Total Host Writes \"{tab.val_total_writes.text()}\", Media & Data Errors {tab.val_media_errors.text()} (`{p}`)")
+    return (LULUS if shown else GAGAL), ev
 
 
 def _eval(**kw):
