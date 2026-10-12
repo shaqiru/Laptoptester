@@ -23,6 +23,8 @@ from fixnow.core.platform_info import clean_cpu_name, read_cpu_name  # noqa: F40
 from fixnow.sensors import wmi_pool
 from fixnow.sensors.battery import read_battery_wmi
 from fixnow.sensors.hub import default_hub
+from fixnow.ui.toast import show_toast
+from fixnow.ui.theme import tq
 
 log = logging.getLogger("fixnow.report")
 
@@ -341,7 +343,7 @@ def generate_report_html(
             if broken_keys:
                 k_desc += build_keyboard_evidence_html(broken_keys)
             if keyboard_screenshot_b64:
-                k_desc += '<div style="margin-top: 4px; font-size: 7.8pt; color: #4B5563;"><i>&bull; Denah bukti visual tangkapan layar keyboard terlampir di bawah tabel.</i></div>'
+                k_desc += tq('<div style="margin-top: 4px; font-size: 7.8pt; color: $gray_600;"><i>&bull; Denah bukti visual tangkapan layar keyboard terlampir di bawah tabel.</i></div>')
 
         table_rows.append(f"""
     <tr>
@@ -355,42 +357,42 @@ def generate_report_html(
     # Bukti Fisik Tangkapan Layar Keyboard (ditempatkan sebagai section tersendiri di luar tabel)
     keyboard_evidence_section = ""
     if keyboard_screenshot_b64:
-        keyboard_evidence_section = f"""
+        keyboard_evidence_section = tq(f"""
 <!-- Bukti Fisik Tangkapan Layar Keyboard (di luar tabel) -->
 <div class="section-label" style="margin-top: 10px;">Bukti Fisik Pengujian Keyboard &amp; Trackpad</div>
-<div class="card" style="background-color: #0F172A; border: 1px solid #1E293B; border-radius: 9px; padding: 10px 12px; margin-bottom: 12px; text-align: center;">
-  <div class="evidence-title" style="color: #38BDF8; font-size: 7.8pt; font-weight: 700; margin-bottom: 6px; text-align: left; letter-spacing: 0.3px;">
+<div class="card" style="background-color: $slate_900; border: 1px solid $slate_800; border-radius: 9px; padding: 10px 12px; margin-bottom: 12px; text-align: center;">
+  <div class="evidence-title" style="color: $sky_400; font-size: 7.8pt; font-weight: 700; margin-bottom: 6px; text-align: left; letter-spacing: 0.3px;">
     BUKTI FISIK TANGKAPAN LAYAR KEYBOARD TESTER:
   </div>
   <div style="text-align: center; margin: 4px 0;">
-    <img src="{keyboard_screenshot_b64}" style="width: 100%; max-width: 680px; height: auto; border-radius: 6px; border: 1px solid #334155; display: block; margin: 0 auto;" />
+    <img src="{keyboard_screenshot_b64}" style="width: 100%; max-width: 680px; height: auto; border-radius: 6px; border: 1px solid $slate_700; display: block; margin: 0 auto;" />
   </div>
-  <div class="evidence-legend" style="color: #94A3B8; font-size: 7.2pt; margin-top: 6px; text-align: left; line-height: 1.35;">
-    Keterangan Bukti: <span style="color: #5EEAD4; font-weight: bold;">&#x25CF; Tuts Hijau</span> = Aktif Normal &bull; <span style="color: #CBD5E1; font-weight: bold;">&#x25CF; Tuts Gelap</span> = Tidak Merespons / Mati Fisik / Belum Teruji
+  <div class="evidence-legend" style="color: $slate_400; font-size: 7.2pt; margin-top: 6px; text-align: left; line-height: 1.35;">
+    Keterangan Bukti: <span style="color: $teal_300; font-weight: bold;">&#x25CF; Tuts Hijau</span> = Aktif Normal &bull; <span style="color: $border_strong; font-weight: bold;">&#x25CF; Tuts Gelap</span> = Tidak Merespons / Mati Fisik / Belum Teruji
   </div>
 </div>
-"""
+""")
 
     # Callout style
     callout_cls = "status-callout-danger" if is_danger else "status-callout-normal"
-    callout_title_color = "#D70015" if is_danger else "#007AFF"
+    callout_title_color = tq("$c_d70015") if is_danger else tq("$c_007aff")
 
     # Logo HTML
-    logo_img_html = f'<img src="{logo_uri}" width="76" height="76" style="border-radius: 38px; display: block;" />' if logo_uri else '<div style="width:76px; height:76px; background:#007AFF; border-radius:38px; color:#FFF; font-weight:bold; text-align:center; line-height:76px;">FIXNOW</div>'
+    logo_img_html = f'<img src="{logo_uri}" width="76" height="76" style="border-radius: 38px; display: block;" />' if logo_uri else tq('<div style="width:76px; height:76px; background:$c_007aff; border-radius:38px; color:$surface; font-weight:bold; text-align:center; line-height:76px;">FIXNOW</div>')
 
     # Rekomendasi / Catatan Teknisi
     notes_section = ""
     if technician_notes.strip():
-        notes_section = f"""
+        notes_section = tq(f"""
 <div class="section-label">Catatan &amp; Rekomendasi Teknisi</div>
-<div class="card" style="background-color: #FFF9F9; border: 1px solid #FFE5E5; margin-bottom: 0px;">
-  <div style="font-size: 8.5pt; line-height: 1.45; color: #1C1C1E;">
+<div class="card" style="background-color: $c_fff9f9; border: 1px solid $c_ffe5e5; margin-bottom: 0px;">
+  <div style="font-size: 8.5pt; line-height: 1.45; color: $c_1c1c1e;">
     {technician_notes.strip()}
   </div>
 </div>
-"""
+""")
 
-    return f"""<!DOCTYPE html>
+    return tq(f"""<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
@@ -401,8 +403,8 @@ def generate_report_html(
   }}
   body {{
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    color: #1C1C1E;
-    background-color: #FFFFFF;
+    color: $c_1c1c1e;
+    background-color: $surface;
     margin: 0;
     padding: 0;
     font-size: 8.9pt;
@@ -413,27 +415,27 @@ def generate_report_html(
   .header-card {{
     width: 100%;
     margin-bottom: 12px;
-    border-bottom: 1.5px solid #E5E5EA;
+    border-bottom: 1.5px solid $c_e5e5ea;
     padding-bottom: 10px;
   }}
   .header-tagline {{
     font-size: 16pt;
-    color: #1C1C1E;
+    color: $c_1c1c1e;
     font-weight: 800;
     line-height: 1.2;
     letter-spacing: -0.4px;
   }}
   .header-subtext {{
     font-size: 8.3pt;
-    color: #8E8E93;
+    color: $c_8e8e93;
     font-weight: 500;
     margin-top: 3px;
   }}
   .time-badge {{
     font-size: 8.6pt;
-    color: #1C1C1E;
-    background-color: #F2F2F7;
-    border: 1px solid #D1D1D6;
+    color: $c_1c1c1e;
+    background-color: $c_f2f2f7;
+    border: 1px solid $c_d1d1d6;
     padding: 5px 12px;
     border-radius: 8px;
     font-weight: 700;
@@ -442,17 +444,17 @@ def generate_report_html(
   
   /* Status Banner Callout */
   .status-callout-danger {{
-    background-color: #FFF5F5;
-    border: 1px solid #FFD8D8;
-    border-left: 5px solid #FF3B30;
+    background-color: $c_fff5f5;
+    border: 1px solid $c_ffd8d8;
+    border-left: 5px solid $c_ff3b30;
     border-radius: 8px;
     padding: 8px 12px;
     margin-bottom: 12px;
   }}
   .status-callout-normal {{
-    background-color: #F0FDF4;
-    border: 1px solid #BBF7D0;
-    border-left: 5px solid #22C55E;
+    background-color: $green_50;
+    border: 1px solid $green_200;
+    border-left: 5px solid $green_500;
     border-radius: 8px;
     padding: 8px 12px;
     margin-bottom: 12px;
@@ -464,7 +466,7 @@ def generate_report_html(
   }}
   .status-desc {{
     font-size: 8.4pt;
-    color: #636366;
+    color: $c_636366;
     margin-top: 2px;
   }}
   
@@ -474,12 +476,12 @@ def generate_report_html(
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: #636366;
+    color: $c_636366;
     margin-bottom: 4px;
     margin-left: 2px;
   }}
   .card {{
-    background-color: #F2F2F7;
+    background-color: $c_f2f2f7;
     border-radius: 10px;
     padding: 8px 12px;
     margin-bottom: 12px;
@@ -495,12 +497,12 @@ def generate_report_html(
     vertical-align: middle;
   }}
   .spec-k {{
-    color: #8E8E93;
+    color: $c_8e8e93;
     font-weight: 500;
     width: 16%;
   }}
   .spec-v {{
-    color: #1C1C1E;
+    color: $c_1c1c1e;
     font-weight: 600;
     width: 34%;
   }}
@@ -514,25 +516,25 @@ def generate_report_html(
     font-size: 8.3pt;
     border-radius: 9px;
     overflow: hidden;
-    border: 1px solid #E5E5EA;
+    border: 1px solid $c_e5e5ea;
     table-layout: fixed;
   }}
   .audit-table th {{
-    background-color: #F2F2F7;
-    color: #48484A;
+    background-color: $c_f2f2f7;
+    color: $c_48484a;
     text-align: left;
     padding: 6px 12px;
     font-weight: 700;
     font-size: 8pt;
     text-transform: uppercase;
     letter-spacing: 0.3px;
-    border-bottom: 1px solid #D1D1D6;
+    border-bottom: 1px solid $c_d1d1d6;
   }}
   .audit-table td {{
     padding: 6px 12px;
-    border-bottom: 1px solid #E5E5EA;
+    border-bottom: 1px solid $c_e5e5ea;
     vertical-align: top;
-    background-color: #FFFFFF;
+    background-color: $surface;
   }}
   .audit-table th.col-component,
   .audit-table td.col-component {{
@@ -547,41 +549,41 @@ def generate_report_html(
   }}
   
   .tag-danger {{
-    color: #D70015;
+    color: $c_d70015;
     font-weight: 700;
   }}
   .tag-success {{
-    color: #15803D;
+    color: $green_700;
     font-weight: 700;
   }}
   
   /* Keyboard Evidence Map Container */
   .evidence-container {{
-    background-color: #1C1C1E;
+    background-color: $c_1c1c1e;
     border-radius: 7px;
     padding: 7px 10px;
     margin-top: 5px;
   }}
   .evidence-title {{
-    color: #FF453A;
+    color: $c_ff453a;
     font-size: 7.6pt;
     font-weight: 700;
     margin-bottom: 3px;
   }}
   .evidence-legend {{
-    color: #8E8E93;
+    color: $c_8e8e93;
     font-size: 7pt;
     margin-bottom: 5px;
   }}
   .kb-row {{
     font-family: SFMono-Regular, Consolas, Monaco, monospace;
     font-size: 6.8pt;
-    color: #30D158;
+    color: $c_30d158;
     line-height: 1.38;
   }}
   .kb-dead {{
-    background-color: #FF453A;
-    color: #FFFFFF;
+    background-color: $c_ff453a;
+    color: $surface;
     font-weight: 800;
     padding: 1px 3px;
     border-radius: 2px;
@@ -667,7 +669,7 @@ def generate_report_html(
 
 </body>
 </html>
-"""
+""")
 
 
 def export_pdf_file(html_content: str, output_path: str) -> bool:
@@ -720,9 +722,9 @@ class DiagnosticReportExportDialog(QDialog):
 
         v_head = QVBoxLayout()
         t_lbl = QLabel("Ekspor Laporan Laptop Resmi (PDF)")
-        t_lbl.setStyleSheet("font-size: 15px; font-weight: 800; color: #0F172A;")
+        t_lbl.setStyleSheet(tq("font-size: 15px; font-weight: 800; color: $slate_900;"))
         s_lbl = QLabel("Generator PDF A4 berlogo FixNow.id Bandung untuk bukti kondisi fisik unit.")
-        s_lbl.setStyleSheet("font-size: 11px; color: #64748B;")
+        s_lbl.setStyleSheet(tq("font-size: 11px; color: $idle;"))
         v_head.addWidget(t_lbl)
         v_head.addWidget(s_lbl)
         h_row.addLayout(v_head)
@@ -735,45 +737,45 @@ class DiagnosticReportExportDialog(QDialog):
 
         # Preview Ringkasan Card
         summary_card = QFrame()
-        summary_card.setStyleSheet("background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px;")
+        summary_card.setStyleSheet(tq("background-color: $idle_bg; border: 1px solid $border; border-radius: 8px; padding: 10px;"))
         sum_layout = QVBoxLayout(summary_card)
         sum_layout.setSpacing(6)
 
         self.lbl_unit = QLabel()
-        self.lbl_unit.setStyleSheet("font-size: 12px; color: #1E293B;")
+        self.lbl_unit.setStyleSheet(tq("font-size: 12px; color: $slate_800;"))
         sum_layout.addWidget(self.lbl_unit)
 
         self.lbl_count = QLabel()
-        self.lbl_count.setStyleSheet("font-size: 11px; color: #475569;")
+        self.lbl_count.setStyleSheet(tq("font-size: 11px; color: $slate_600;"))
         sum_layout.addWidget(self.lbl_count)
 
         self.lbl_device_wait = QLabel("Membaca data perangkat (sekitar 10 detik pertama setelah aplikasi dibuka)...")
-        self.lbl_device_wait.setStyleSheet("font-size: 11px; color: #B45309;")
+        self.lbl_device_wait.setStyleSheet(tq("font-size: 11px; color: $warning_text;"))
         sum_layout.addWidget(self.lbl_device_wait)
         self._refresh_summary()
         layout.addWidget(summary_card)
 
         # Input Catatan Tambahan Teknisi (Opsional)
         lbl_notes = QLabel("Catatan / Rekomendasi Teknisi (Opsional):")
-        lbl_notes.setStyleSheet("font-size: 12px; font-weight: 700; color: #334155;")
+        lbl_notes.setStyleSheet(tq("font-size: 12px; font-weight: 700; color: $slate_700;"))
         layout.addWidget(lbl_notes)
 
         self.txt_notes = QTextEdit()
         self.txt_notes.setPlaceholderText("Misal: Unit perlu pembersihan debu kipas pendingin & repaste pasta termal berkala.")
         self.txt_notes.setFixedHeight(80)
-        self.txt_notes.setStyleSheet("""
+        self.txt_notes.setStyleSheet(tq("""
             QTextEdit {
-                background-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                border: 1px solid $border_strong;
                 border-radius: 6px;
                 padding: 8px;
                 font-size: 12px;
-                color: #0F172A;
+                color: $slate_900;
             }
             QTextEdit:focus {
-                border-color: #0169E9;
+                border-color: $primary;
             }
-        """)
+        """))
         layout.addWidget(self.txt_notes)
 
         layout.addStretch()
@@ -783,15 +785,15 @@ class DiagnosticReportExportDialog(QDialog):
         btn_row.addStretch()
 
         btn_cancel = QPushButton("Batal")
-        btn_cancel.setStyleSheet("padding: 8px 18px; font-size: 12px; font-weight: 600; background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; border-radius: 6px;")
+        btn_cancel.setStyleSheet(tq("padding: 8px 18px; font-size: 12px; font-weight: 600; background: $slate_100; color: $slate_600; border: 1px solid $border_strong; border-radius: 6px;"))
         btn_cancel.clicked.connect(self.reject)
         btn_row.addWidget(btn_cancel)
 
         self.btn_export = QPushButton("📄 Simpan & Buka PDF")
-        self.btn_export.setStyleSheet("""
+        self.btn_export.setStyleSheet(tq("""
             QPushButton {
-                background-color: #0169E9;
-                color: #FFFFFF;
+                background-color: $primary;
+                color: $surface;
                 font-size: 13px;
                 font-weight: 700;
                 padding: 9px 22px;
@@ -799,9 +801,9 @@ class DiagnosticReportExportDialog(QDialog):
                 border: none;
             }
             QPushButton:hover {
-                background-color: #0056C2;
+                background-color: $c_0056c2;
             }
-        """)
+        """))
         self.btn_export.clicked.connect(self.do_export)
         btn_row.addWidget(self.btn_export)
 
@@ -1106,7 +1108,9 @@ class DiagnosticReportExportDialog(QDialog):
 
         success = export_pdf_file(html, file_path)
         if success:
-            QMessageBox.information(self, "Berhasil", f"Laporan laptop berhasil disimpan ke:\n{file_path}")
+            # Toast di jendela utama (dialog ini ditutup di bawah), bukan dialog modal yang menunggu klik OK.
+            owner = self.parentWidget()
+            show_toast(owner if owner is not None else self, f"Laporan tersimpan: {os.path.basename(file_path)}", "success")
             # Buka otomatis di viewer PDF Windows
             try:
                 os.startfile(file_path)

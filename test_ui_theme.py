@@ -85,7 +85,10 @@ def test_set_state_applies_stylesheet_color(qtbot):
         qtbot.addWidget(lbl)
         set_state(lbl, "success", variant="metric")
         lbl.ensurePolished()
-        assert lbl.palette().color(lbl.foregroundRole()).name().upper() == SEMANTIC["success_text"]
+        assert lbl.palette().color(lbl.foregroundRole()).name().upper() == SEMANTIC["text"]  # normal = Jet Black
+        set_state(lbl, "warning")
+        lbl.ensurePolished()
+        assert lbl.palette().color(lbl.foregroundRole()).name().upper() == SEMANTIC["warning_text"]
         set_state(lbl, "danger")
         lbl.ensurePolished()
         assert lbl.palette().color(lbl.foregroundRole()).name().upper() == SEMANTIC["danger_text"]

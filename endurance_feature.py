@@ -19,6 +19,9 @@ from PySide6.QtWidgets import (
 )
 import logging
 from fixnow.sensors.hub import default_hub
+from fixnow.ui.status import temp_state
+from fixnow.ui.widgets import set_state
+from fixnow.ui.theme import tq
 
 log = logging.getLogger("fixnow.endurance")
 
@@ -260,10 +263,10 @@ class SyntheticVideoCanvas(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         w, h = self.width(), self.height()
-        painter.fillRect(0, 0, w, h, QColor("#0A0D14"))
+        painter.fillRect(0, 0, w, h, QColor(tq("$c_0a0d14")))
 
         if not self._is_running:
-            painter.setPen(QPen(QColor("#64748B"), 1))
+            painter.setPen(QPen(QColor(tq("$idle")), 1))
             painter.setFont(QFont("Segoe UI", 11, QFont.Weight.Medium))
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Workload Standby — Klik [Start Test 24 Jam] untuk memulai")
             return
@@ -289,7 +292,7 @@ class SyntheticVideoCanvas(QWidget):
             py = cy + ring_radius * math.sin(cur_angle)
 
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QBrush(QColor("#0169E9" if ring_idx % 2 == 0 else "#25D366")))
+            painter.setBrush(QBrush(QColor(tq("$primary") if ring_idx % 2 == 0 else tq("$success"))))
             painter.drawEllipse(QPointF(px, py), 4.5, 4.5)
 
         bar_count = 28
@@ -305,14 +308,14 @@ class SyntheticVideoCanvas(QWidget):
             by = bottom_y - bar_h
 
             lin_grad = QLinearGradient(bx, by, bx, bottom_y)
-            lin_grad.setColorAt(0.0, QColor("#0169E9"))
+            lin_grad.setColorAt(0.0, QColor(tq("$primary")))
             lin_grad.setColorAt(1.0, QColor(1, 105, 233, 70))
 
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(lin_grad)
             painter.drawRoundedRect(bx, by, bar_width, bar_h, 2, 2)
 
-        painter.setPen(QPen(QColor("#F8FAFC"), 1))
+        painter.setPen(QPen(QColor(tq("$idle_bg")), 1))
         painter.setFont(QFont("Segoe UI", 9, QFont.Weight.DemiBold))
         info_text = f"Synthetic Media Workload | 60 FPS Render Loop | Frames: {self.frame_count:,}"
         painter.drawText(16, 24, info_text)
@@ -351,66 +354,66 @@ class EnduranceTestTab(QWidget):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setStyleSheet("QScrollArea { border: none; background-color: #F8FAFC; }")
+        scroll.setStyleSheet(tq("QScrollArea { border: none; background-color: $idle_bg; }"))
 
         content = QWidget()
-        content.setStyleSheet("background-color: #F8FAFC;")
+        content.setStyleSheet(tq("background-color: $idle_bg;"))
         layout = QVBoxLayout(content)
         layout.setContentsMargins(20, 16, 20, 20)
         layout.setSpacing(14)
 
         # Header Bar
         header = QFrame()
-        header.setStyleSheet("background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px;")
+        header.setStyleSheet(tq("background-color: $surface; border: 1px solid $border; border-radius: 8px; padding: 12px;"))
         h_layout = QHBoxLayout(header)
         h_layout.setContentsMargins(8, 4, 8, 4)
 
         title_box = QVBoxLayout()
         title_box.setSpacing(2)
         h_title = QLabel("TEST 24 JAM — ENDURANCE & BURN-IN STABILITY")
-        h_title.setStyleSheet("font-size: 15px; font-weight: 800; color: #000000; letter-spacing: 0.3px;")
+        h_title.setStyleSheet(tq("font-size: 15px; font-weight: 800; color: $text; letter-spacing: 0.3px;"))
         title_box.addWidget(h_title)
         h_layout.addLayout(title_box)
         h_layout.addStretch()
 
         self.lbl_overall_status = QLabel("READY")
         self.lbl_overall_status.setStyleSheet(
-            "background-color: #F1F5F9; color: #475569; font-size: 12px; font-weight: 700; "
-            "padding: 6px 14px; border-radius: 6px; border: 1px solid #CBD5E1;"
+            tq("background-color: $slate_100; color: $slate_600; font-size: 12px; font-weight: 700; "
+            "padding: 6px 14px; border-radius: 6px; border: 1px solid $border_strong;")
         )
         h_layout.addWidget(self.lbl_overall_status)
         layout.addWidget(header)
 
         # Crash Alert Banner
         self.crash_banner = QFrame()
-        self.crash_banner.setStyleSheet("background-color: #FEF2F2; border: 1px solid #F87171; border-radius: 8px; padding: 12px;")
+        self.crash_banner.setStyleSheet(tq("background-color: $danger_bg; border: 1px solid $red_400; border-radius: 8px; padding: 12px;"))
         self.crash_banner.setVisible(False)
         cb_layout = QVBoxLayout(self.crash_banner)
         cb_layout.setSpacing(6)
 
         cb_top = QHBoxLayout()
         self.lbl_crash_title = QLabel("PERINGATAN: PENGUJIAN SEBELUMNYA MATI SEBELUM WAKTU HABIS")
-        self.lbl_crash_title.setStyleSheet("color: #DC2626; font-size: 13px; font-weight: 800;")
+        self.lbl_crash_title.setStyleSheet(tq("color: $danger; font-size: 13px; font-weight: 800;"))
         cb_top.addWidget(self.lbl_crash_title)
         cb_top.addStretch()
 
         btn_dismiss_crash = QPushButton("Tutup Notifikasi")
         btn_dismiss_crash.setStyleSheet(
-            "background-color: #FFFFFF; color: #DC2626; border: 1px solid #FCA5A5; "
-            "border-radius: 4px; padding: 3px 10px; font-size: 11px; font-weight: 600;"
+            tq("background-color: $surface; color: $danger; border: 1px solid $red_300; "
+            "border-radius: 4px; padding: 3px 10px; font-size: 11px; font-weight: 600;")
         )
         btn_dismiss_crash.clicked.connect(self._dismiss_crash_banner)
         cb_top.addWidget(btn_dismiss_crash)
         cb_layout.addLayout(cb_top)
 
         self.lbl_crash_detail = QLabel()
-        self.lbl_crash_detail.setStyleSheet("color: #7F1D1D; font-size: 11px; line-height: 1.4;")
+        self.lbl_crash_detail.setStyleSheet(tq("color: $red_900; font-size: 11px; line-height: 1.4;"))
         cb_layout.addWidget(self.lbl_crash_detail)
         layout.addWidget(self.crash_banner)
 
         # Main Countdown Card
         card_timer = QFrame()
-        card_timer.setStyleSheet("background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 18px;")
+        card_timer.setStyleSheet(tq("background-color: $surface; border: 1px solid $border; border-radius: 8px; padding: 18px;"))
         ct_layout = QVBoxLayout(card_timer)
         ct_layout.setSpacing(12)
 
@@ -419,7 +422,7 @@ class EnduranceTestTab(QWidget):
         ctrl_row.setSpacing(10)
 
         lbl_dur = QLabel("Target Durasi:")
-        lbl_dur.setStyleSheet("font-size: 12px; font-weight: 700; color: #000000;")
+        lbl_dur.setStyleSheet(tq("font-size: 12px; font-weight: 700; color: $text;"))
         ctrl_row.addWidget(lbl_dur)
 
         self.combo_preset = QComboBox()
@@ -433,8 +436,8 @@ class EnduranceTestTab(QWidget):
         self.btn_action = QPushButton("Start Test 24 Jam")
         self.btn_action.setProperty("class", "PrimaryBtn")
         self.btn_action.setStyleSheet(
-            "background-color: #0169E9; color: #FFFFFF; border: none; border-radius: 6px; "
-            "padding: 8px 22px; font-size: 13px; font-weight: 700;"
+            tq("background-color: $primary; color: $surface; border: none; border-radius: 6px; "
+            "padding: 8px 22px; font-size: 13px; font-weight: 700;")
         )
         self.btn_action.clicked.connect(self.toggle_action)
         ctrl_row.addWidget(self.btn_action)
@@ -442,8 +445,8 @@ class EnduranceTestTab(QWidget):
         # Secondary Pause/Resume Button
         self.btn_pause = QPushButton("Pause Test")
         self.btn_pause.setStyleSheet(
-            "background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; border-radius: 6px; "
-            "padding: 8px 18px; font-size: 13px; font-weight: 600;"
+            tq("background-color: $slate_100; color: $slate_600; border: 1px solid $border_strong; border-radius: 6px; "
+            "padding: 8px 18px; font-size: 13px; font-weight: 600;")
         )
         self.btn_pause.setEnabled(False)
         self.btn_pause.clicked.connect(self.toggle_pause)
@@ -457,8 +460,8 @@ class EnduranceTestTab(QWidget):
 
         self.lbl_countdown = QLabel("24:00:00")
         self.lbl_countdown.setStyleSheet(
-            "font-family: 'Consolas', 'Segoe UI', monospace; font-size: 56px; font-weight: 800; "
-            "color: #0169E9; padding: 10px 20px; letter-spacing: 2px;"
+            tq("font-family: 'Consolas', 'Segoe UI', monospace; font-size: 56px; font-weight: 800; "
+            "color: $primary; padding: 10px 20px; letter-spacing: 2px;")
         )
         self.lbl_countdown.setAlignment(Qt.AlignmentFlag.AlignCenter)
         time_container.addWidget(self.lbl_countdown)
@@ -470,8 +473,8 @@ class EnduranceTestTab(QWidget):
         self.pbar.setTextVisible(True)
         self.pbar.setFormat("Progress: 0.0%")
         self.pbar.setStyleSheet(
-            "QProgressBar { background-color: #E2E8F0; border: none; border-radius: 4px; height: 16px; text-align: center; font-size: 10px; font-weight: 700; } "
-            "QProgressBar::chunk { background-color: #0169E9; border-radius: 4px; }"
+            tq("QProgressBar { background-color: $border; border: none; border-radius: 4px; height: 16px; text-align: center; font-size: 10px; font-weight: 700; } "
+            "QProgressBar::chunk { background-color: $primary; border-radius: 4px; }")
         )
         ct_layout.addWidget(self.pbar)
 
@@ -479,18 +482,18 @@ class EnduranceTestTab(QWidget):
 
         # Synthetic Video Canvas
         card_canvas = QFrame()
-        card_canvas.setStyleSheet("background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px;")
+        card_canvas.setStyleSheet(tq("background-color: $surface; border: 1px solid $border; border-radius: 8px; padding: 12px;"))
         cc_layout = QVBoxLayout(card_canvas)
         cc_layout.setSpacing(8)
 
         cc_top = QHBoxLayout()
         lbl_c_title = QLabel("OFFLINE MULTIMEDIA WORKLOAD SIMULATOR")
-        lbl_c_title.setStyleSheet("font-size: 12px; font-weight: 700; color: #000000;")
+        lbl_c_title.setStyleSheet(tq("font-size: 12px; font-weight: 700; color: $text;"))
         cc_top.addWidget(lbl_c_title)
         cc_top.addStretch()
 
         self.lbl_wakelock_status = QLabel("Display Wake-Lock: Inactive")
-        self.lbl_wakelock_status.setStyleSheet("font-size: 11px; color: #5A6578; font-weight: 600;")
+        self.lbl_wakelock_status.setStyleSheet(tq("font-size: 11px; color: $text_muted; font-weight: 600;"))
         cc_top.addWidget(self.lbl_wakelock_status)
         cc_layout.addLayout(cc_top)
 
@@ -500,7 +503,7 @@ class EnduranceTestTab(QWidget):
 
         # Telemetry Metrics Grid
         card_telemetry = QFrame()
-        card_telemetry.setStyleSheet("background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px;")
+        card_telemetry.setStyleSheet(tq("background-color: $surface; border: 1px solid $border; border-radius: 8px; padding: 14px;"))
         t_layout = QHBoxLayout(card_telemetry)
         t_layout.setSpacing(16)
 
@@ -520,15 +523,15 @@ class EnduranceTestTab(QWidget):
         box = QVBoxLayout()
         box.setSpacing(2)
         lbl = QLabel(label)
-        lbl.setStyleSheet("font-size: 11px; color: #5A6578; font-weight: 600;")
+        lbl.setStyleSheet(tq("font-size: 11px; color: $text_muted; font-weight: 600;"))
         val = QLabel(default_val)
-        val.setStyleSheet("font-size: 16px; font-weight: 700; color: #000000;")
+        set_state(val, "success", variant="metric_sm")
         box.addWidget(lbl)
         box.addWidget(val)
         if caption:
             # Keterangan kecil di bawah nilai (mis. sumber sensor)
             val.caption_label = QLabel("")
-            val.caption_label.setStyleSheet("font-size: 10px; color: #5A6578;")
+            val.caption_label.setStyleSheet(tq("font-size: 10px; color: $text_muted;"))
             box.addWidget(val.caption_label)
         parent_layout.addLayout(box)
         return val
@@ -544,11 +547,11 @@ class EnduranceTestTab(QWidget):
         crash_data = CrashDiagnosticService.inspect_prior_session(checkpoint)
         if crash_data:
             msg = (
-                f"<b>Sesi terputus pada:</b> {crash_data.get('elapsed_str')} "
+                tq(f"<b>Sesi terputus pada:</b> {crash_data.get('elapsed_str')} "
                 f"(Heartbeat terakhir tercatat: {crash_data.get('last_heartbeat')})<br>"
                 f"<b>Suhu CPU Terakhir:</b> {crash_data.get('last_cpu_temp')} °C<br>"
-                f"<b>Kode Kerusakan (BSOD):</b> <span style='color: #DC2626; font-weight: bold;'>{crash_data.get('bugcheck_code')}</span> — {crash_data.get('bugcheck_name')}<br>"
-                f"<b>Sumber Informasi:</b> {crash_data.get('event_source')}"
+                f"<b>Kode Kerusakan (BSOD):</b> <span style='color: $danger; font-weight: bold;'>{crash_data.get('bugcheck_code')}</span> — {crash_data.get('bugcheck_name')}<br>"
+                f"<b>Sumber Informasi:</b> {crash_data.get('event_source')}")
             )
             if crash_data.get("dump_file"):
                 msg += f"<br><b>File Dump:</b> {crash_data.get('dump_file')}"
@@ -557,8 +560,8 @@ class EnduranceTestTab(QWidget):
             self.crash_banner.setVisible(True)
             self.lbl_overall_status.setText("CRASH DETECTED")
             self.lbl_overall_status.setStyleSheet(
-                "background-color: #FEF2F2; color: #DC2626; font-size: 12px; font-weight: 800; "
-                "padding: 6px 14px; border-radius: 6px; border: 1px solid #F87171;"
+                tq("background-color: $danger_bg; color: $danger; font-size: 12px; font-weight: 800; "
+                "padding: 6px 14px; border-radius: 6px; border: 1px solid $red_400;")
             )
 
     def _dismiss_crash_banner(self):
@@ -566,8 +569,8 @@ class EnduranceTestTab(QWidget):
         self.session_mgr.clear_checkpoint()
         self.lbl_overall_status.setText("READY")
         self.lbl_overall_status.setStyleSheet(
-            "background-color: #F1F5F9; color: #475569; font-size: 12px; font-weight: 700; "
-            "padding: 6px 14px; border-radius: 6px; border: 1px solid #CBD5E1;"
+            tq("background-color: $slate_100; color: $slate_600; font-size: 12px; font-weight: 700; "
+            "padding: 6px 14px; border-radius: 6px; border: 1px solid $border_strong;")
         )
 
     def toggle_action(self):
@@ -595,13 +598,13 @@ class EnduranceTestTab(QWidget):
             self.canvas.stop_animation()
             self.btn_pause.setText("Resume Test")
             self.btn_pause.setStyleSheet(
-                "background-color: #FEF3C7; color: #B45309; border: 1px solid #FCD34D; border-radius: 6px; "
-                "padding: 8px 18px; font-size: 13px; font-weight: 700;"
+                tq("background-color: $amber_100; color: $warning_text; border: 1px solid $amber_300; border-radius: 6px; "
+                "padding: 8px 18px; font-size: 13px; font-weight: 700;")
             )
             self.lbl_overall_status.setText("TEST PAUSED")
             self.lbl_overall_status.setStyleSheet(
-                "background-color: #FEF3C7; color: #B45309; font-size: 12px; font-weight: 800; "
-                "padding: 6px 14px; border-radius: 6px; border: 1px solid #FCD34D;"
+                tq("background-color: $amber_100; color: $warning_text; font-size: 12px; font-weight: 800; "
+                "padding: 6px 14px; border-radius: 6px; border: 1px solid $amber_300;")
             )
             self._save_heartbeat(status_override="PAUSED")
         else:
@@ -610,13 +613,13 @@ class EnduranceTestTab(QWidget):
             self.canvas.start_animation()
             self.btn_pause.setText("Pause Test")
             self.btn_pause.setStyleSheet(
-                "background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; border-radius: 6px; "
-                "padding: 8px 18px; font-size: 13px; font-weight: 600;"
+                tq("background-color: $slate_100; color: $slate_600; border: 1px solid $border_strong; border-radius: 6px; "
+                "padding: 8px 18px; font-size: 13px; font-weight: 600;")
             )
             self.lbl_overall_status.setText("TESTING RUNNING")
             self.lbl_overall_status.setStyleSheet(
-                "background-color: #EFF6FF; color: #0169E9; font-size: 12px; font-weight: 800; "
-                "padding: 6px 14px; border-radius: 6px; border: 1px solid #93C5FD;"
+                tq("background-color: $info_bg; color: $primary; font-size: 12px; font-weight: 800; "
+                "padding: 6px 14px; border-radius: 6px; border: 1px solid $blue_300;")
             )
             self._save_heartbeat(status_override="RUNNING")
 
@@ -631,30 +634,30 @@ class EnduranceTestTab(QWidget):
 
         WakeLockManager.acquire()
         self.lbl_wakelock_status.setText("Display Wake-Lock: Active (Screen ON & AwayMode)")
-        self.lbl_wakelock_status.setStyleSheet("font-size: 11px; color: #059669; font-weight: 700;")
+        self.lbl_wakelock_status.setStyleSheet(tq("font-size: 11px; color: $success_text; font-weight: 700;"))
 
         self.canvas.start_animation()
 
         # Update action button to STOP style
         self.btn_action.setText("Stop Test")
         self.btn_action.setStyleSheet(
-            "background-color: #DC2626; color: #FFFFFF; border: none; border-radius: 6px; "
-            "padding: 8px 22px; font-size: 13px; font-weight: 700;"
+            tq("background-color: $danger; color: $surface; border: none; border-radius: 6px; "
+            "padding: 8px 22px; font-size: 13px; font-weight: 700;")
         )
 
         self.btn_pause.setEnabled(True)
         self.btn_pause.setText("Pause Test")
         self.btn_pause.setStyleSheet(
-            "background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; border-radius: 6px; "
-            "padding: 8px 18px; font-size: 13px; font-weight: 600;"
+            tq("background-color: $slate_100; color: $slate_600; border: 1px solid $border_strong; border-radius: 6px; "
+            "padding: 8px 18px; font-size: 13px; font-weight: 600;")
         )
 
         self.combo_preset.setEnabled(False)
 
         self.lbl_overall_status.setText("TESTING RUNNING")
         self.lbl_overall_status.setStyleSheet(
-            "background-color: #EFF6FF; color: #0169E9; font-size: 12px; font-weight: 800; "
-            "padding: 6px 14px; border-radius: 6px; border: 1px solid #93C5FD;"
+            tq("background-color: $info_bg; color: $primary; font-size: 12px; font-weight: 800; "
+            "padding: 6px 14px; border-radius: 6px; border: 1px solid $blue_300;")
         )
 
         self._save_heartbeat()
@@ -674,20 +677,20 @@ class EnduranceTestTab(QWidget):
         WakeLockManager.release()
 
         self.lbl_wakelock_status.setText("Display Wake-Lock: Inactive")
-        self.lbl_wakelock_status.setStyleSheet("font-size: 11px; color: #5A6578; font-weight: 600;")
+        self.lbl_wakelock_status.setStyleSheet(tq("font-size: 11px; color: $text_muted; font-weight: 600;"))
 
         # Update action button back to START style
         self.btn_action.setText("Start Test 24 Jam")
         self.btn_action.setStyleSheet(
-            "background-color: #0169E9; color: #FFFFFF; border: none; border-radius: 6px; "
-            "padding: 8px 22px; font-size: 13px; font-weight: 700;"
+            tq("background-color: $primary; color: $surface; border: none; border-radius: 6px; "
+            "padding: 8px 22px; font-size: 13px; font-weight: 700;")
         )
 
         self.btn_pause.setEnabled(False)
         self.btn_pause.setText("Pause Test")
         self.btn_pause.setStyleSheet(
-            "background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; border-radius: 6px; "
-            "padding: 8px 18px; font-size: 13px; font-weight: 600;"
+            tq("background-color: $slate_100; color: $slate_600; border: 1px solid $border_strong; border-radius: 6px; "
+            "padding: 8px 18px; font-size: 13px; font-weight: 600;")
         )
 
         self.combo_preset.setEnabled(True)
@@ -698,14 +701,14 @@ class EnduranceTestTab(QWidget):
         if manual:
             self.lbl_overall_status.setText("STOPPED")
             self.lbl_overall_status.setStyleSheet(
-                "background-color: #FEF3C7; color: #D97706; font-size: 12px; font-weight: 800; "
-                "padding: 6px 14px; border-radius: 6px; border: 1px solid #FCD34D;"
+                tq("background-color: $amber_100; color: $warning; font-size: 12px; font-weight: 800; "
+                "padding: 6px 14px; border-radius: 6px; border: 1px solid $amber_300;")
             )
         else:
             self.lbl_overall_status.setText("PASSED (24 JAM SUKSES)")
             self.lbl_overall_status.setStyleSheet(
-                "background-color: #DCFCE7; color: #15803D; font-size: 12px; font-weight: 800; "
-                "padding: 6px 14px; border-radius: 6px; border: 1px solid #86EFAC;"
+                tq("background-color: $green_100; color: $green_700; font-size: 12px; font-weight: 800; "
+                "padding: 6px 14px; border-radius: 6px; border: 1px solid $green_300;")
             )
             QMessageBox.information(self, "Pengujian Selesai", "Selamat! Laptop berhasil melewati pengujian ketahanan tanpa kendala.")
 
@@ -762,6 +765,7 @@ class EnduranceTestTab(QWidget):
             if temp is not None and temp > 0:
                 self.val_cpu_temp.setText(f"{temp:.1f} °C")
                 self.lbl_cpu_temp_source.setText(f"Sensor: {snap.cpu_temp_label()}")
+                set_state(self.val_cpu_temp, temp_state(temp, "cpu", ambient=snap.is_ambient_only), variant="metric_sm")
         except Exception:
             log.debug("EnduranceTestTab._update_telemetry gagal (2)", exc_info=True)
 

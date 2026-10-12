@@ -138,7 +138,8 @@ def _add_import(src: str) -> str:
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             last = node.end_lineno
     lines = src.splitlines(keepends=True)
-    lines.insert(last, "from fixnow.ui.theme import tq\n")
+    newline = "\r\n" if "\r\n" in src else "\n"
+    lines.insert(last, "from fixnow.ui.theme import tq" + newline)
     return "".join(lines)
 
 

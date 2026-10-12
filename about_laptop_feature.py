@@ -37,6 +37,7 @@ except ImportError:
 from fixnow.__version__ import __version__
 from fixnow.sensors.hub import default_hub
 from fixnow.sensors.pdh import add_counter
+from fixnow.ui.toast import show_toast
 from PySide6.QtCore import Qt, QThread, Signal, QSize, QTimer
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
@@ -44,6 +45,8 @@ from PySide6.QtWidgets import (
     QScrollArea, QGridLayout, QLineEdit, QMessageBox, QApplication
 )
 import logging
+import re
+from fixnow.ui.theme import tq
 
 
 log = logging.getLogger("fixnow.about")
@@ -470,6 +473,82 @@ def detect_cpu_nominal_base_mhz() -> int:
 
 
 # ============================================================================
+# PEMBERSIHAN NILAI BIOS DAN INFORMASI JARINGAN
+# ============================================================================
+# Nilai bawaan pabrik yang tidak diisi OEM; ditampilkan apa adanya hanya membingungkan teknisi.
+BIOS_PLACEHOLDERS = frozenset({
+    "default string", "to be filled by o.e.m.", "to be filled by oem", "system product name", "system manufacturer",
+    "system version", "system serial number", "chassis serial number", "not applicable", "not specified", "n/a",
+    "none", "unknown", "o.e.m.", "oem", "default", "0", "-", "123456789", "0123456789",
+})
+FALLBACK_MODEL = "Model tidak tercantum di BIOS"
+FALLBACK_SERIAL = "Tidak tercantum di BIOS"
+FALLBACK_MFG = "Merek tidak tercantum"
+
+
+def clean_bios_text(value: Any, fallback: str = "") -> str:
+    """Kembalikan ``value`` bila bermakna; nilai kosong atau placeholder pabrik diganti ``fallback``."""
+    text = str(value or "").strip()
+    if not text or text.lower() in BIOS_PLACEHOLDERS or text in ("Memuat...", "Tidak Terdeteksi"):
+        return fallback
+    return text
+
+
+def identity_fields(specs: Dict[str, Any]) -> Dict[str, str]:
+    """Identitas perangkat siap tampil: placeholder BIOS diganti keterangan informatif."""
+    mfg = clean_bios_text(specs.get("manufacturer"))
+    model = clean_bios_text(specs.get("model"))
+    prod = clean_bios_text(specs.get("product_name"))
+    raw_sn = specs.get("serial_number", "Memuat...")
+    sn = "Memuat..." if raw_sn == "Memuat..." else clean_bios_text(raw_sn, FALLBACK_SERIAL)
+    title = " ".join(part for part in (mfg, model) if part) or FALLBACK_MODEL
+    return {"mfg": mfg or FALLBACK_MFG, "model": model or prod, "prod": prod, "serial": sn, "title": title}
+
+
+# Adapter virtual (VPN, VM, Bluetooth, tunnel) tidak dihitung sebagai jaringan fisik laptop.
+_VIRTUAL_NIC_HINTS = (
+    "loopback", "vethernet", "vmware", "virtualbox", "vbox", "bluetooth", "isatap", "teredo", "tunnel", "wan miniport",
+    "hyper-v", "docker", "wsl", "pseudo", "local area connection*", "tap-", "tailscale", "zerotier", "npcap",
+)
+_WIFI_HINTS = re.compile(r"wi-?fi|wlan|wireless|nirkabel", re.IGNORECASE)
+
+
+def get_network_adapters_fast() -> List[Dict[str, Any]]:
+    """Adapter jaringan fisik (Wi-Fi/Ethernet) beserta status dan kecepatan link; tanpa alamat IP atau MAC."""
+    if psutil is None:
+        return []
+    try:
+        stats = psutil.net_if_stats()
+    except Exception:
+        log.debug("get_network_adapters_fast gagal", exc_info=True)
+        return []
+    adapters: List[Dict[str, Any]] = []
+    for name, st in stats.items():
+        if any(hint in name.lower() for hint in _VIRTUAL_NIC_HINTS):
+            continue
+        adapters.append({
+            "name": name,
+            "kind": "Wi-Fi" if _WIFI_HINTS.search(name) else "Ethernet",
+            "connected": bool(st.isup),
+            "speed_mbps": int(st.speed or 0),
+        })
+    adapters.sort(key=lambda a: (a["kind"] != "Wi-Fi", not a["connected"], a["name"]))
+    return adapters
+
+
+def describe_network(adapters: List[Dict[str, Any]], kind: str) -> str:
+    """Satu baris ringkas untuk jenis adapter ``kind``: terhubung dengan kecepatan, tidak terhubung, atau tidak ada."""
+    same = [a for a in adapters if a.get("kind") == kind]
+    if not same:
+        return "Tidak ada adapter"
+    best = next((a for a in same if a.get("connected")), same[0])
+    if not best.get("connected"):
+        return "Tidak terhubung"
+    speed = best.get("speed_mbps") or 0
+    return f"Terhubung \u2022 {speed} Mbps" if speed else "Terhubung"
+
+
+# ============================================================================
 # HARDWARE SPECIFICATION COLLECTOR (HYBRID ULTRA-FAST TIER 1 & DEEP TIER 2)
 # ============================================================================
 class LaptopSpecCollector:
@@ -509,6 +588,7 @@ class LaptopSpecCollector:
             "gpus": [],
             "ram_modules": [],
             "storage_drives": [],
+            "network_adapters": get_network_adapters_fast(),
             "status": "tier1_loaded"
         }
 
@@ -814,9 +894,10 @@ def generate_clipboard_text(specs: Dict[str, Any]) -> str:
     Menyusun teks spesifikasi laptop yang ringkas, bersih, dan rapi
     untuk disalin ke clipboard teknisi (siap dikirim ke WhatsApp / nota servis).
     """
-    mfg = specs.get("manufacturer", "Unknown")
-    model = specs.get("model", "Unknown")
-    sn = specs.get("serial_number", "-")
+    ident = identity_fields(specs)
+    mfg = ident["mfg"]
+    model = ident["model"] or ident["title"]
+    sn = ident["serial"]
     uuid = specs.get("system_uuid", "-")
     mb_sn = specs.get("motherboard_serial", "-")
     mb_mfg = specs.get("motherboard_manufacturer", "-")
@@ -872,6 +953,8 @@ def generate_clipboard_text(specs: Dict[str, Any]) -> str:
     os_name = specs.get("os_name", "Windows")
     os_ver = specs.get("os_display_version", "")
     os_display = f"{os_name} {os_ver}".strip()
+    adapters = specs.get("network_adapters", [])
+    net_line = "; ".join(f"{kind} {describe_network(adapters, kind)}" for kind in ("Wi-Fi", "Ethernet"))
 
     header = "========================================================\n"
     header += " FIXNOW DIAGNOSTICS - LAPORAN SPESIFIKASI PERANGKAT KERAS\n"
@@ -899,6 +982,9 @@ MEDIA PENYIMPANAN (STORAGE):
 BIOS & SISTEM OPERASI:
 • BIOS Vendor & Versi : {bios_vendor} {bios_ver} (Rilis: {bios_date})
 • Sistem Operasi (OS) : {os_display}
+
+JARINGAN:
+• Adapter Fisik       : {net_line}
 ========================================================
 Dihasilkan oleh FixNow Diagnostics v{__version__} Enterprise
 Pusat Servis Laptop & Komputer Cikutra Bandung
@@ -944,7 +1030,7 @@ class AboutLaptopTab(QWidget):
 
     def init_ui(self):
         self.setObjectName("AboutLaptopTab")
-        self.setStyleSheet("QWidget#AboutLaptopTab { background-color: #F8FAFC; }")
+        self.setStyleSheet(tq("QWidget#AboutLaptopTab { background-color: $idle_bg; }"))
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(20, 18, 20, 18)
         main_layout.setSpacing(14)
@@ -958,9 +1044,9 @@ class AboutLaptopTab(QWidget):
         title_col = QVBoxLayout()
         title_col.setSpacing(3)
         lbl_tab_title = QLabel("Spesifikasi & Identitas Laptop")
-        lbl_tab_title.setStyleSheet("font-size: 20px; font-weight: 800; color: #0F172A; letter-spacing: -0.3px;")
+        lbl_tab_title.setStyleSheet(tq("font-size: 20px; font-weight: 800; color: $slate_900; letter-spacing: -0.3px;"))
         lbl_tab_sub = QLabel("Informasi lengkap hardware resmi dan nomor seri unit")
-        lbl_tab_sub.setStyleSheet("font-size: 12px; color: #64748B;")
+        lbl_tab_sub.setStyleSheet(tq("font-size: 12px; color: $idle;"))
         title_col.addWidget(lbl_tab_title)
         title_col.addWidget(lbl_tab_sub)
         header_row.addLayout(title_col)
@@ -971,76 +1057,76 @@ class AboutLaptopTab(QWidget):
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("🔍 Cari spesifikasi...")
         self.search_input.setFixedWidth(220)
-        self.search_input.setStyleSheet("""
+        self.search_input.setStyleSheet(tq("""
             QLineEdit {
-                background-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                border: 1px solid $border_strong;
                 border-radius: 8px;
                 padding: 7px 14px;
                 font-size: 12px;
-                color: #0F172A;
+                color: $slate_900;
             }
             QLineEdit:focus {
-                border: 1px solid #0169E9;
+                border: 1px solid $primary;
             }
-        """)
+        """))
         self.search_input.textChanged.connect(self.filter_cards)
         header_row.addWidget(self.search_input)
 
         # Tombol Salin Spesifikasi (Apple System Blue)
         self.btn_copy_specs = QPushButton("📋 Salin Spesifikasi")
         self.btn_copy_specs.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_copy_specs.setStyleSheet("""
+        self.btn_copy_specs.setStyleSheet(tq("""
             QPushButton {
-                background-color: #0169E9;
-                color: #FFFFFF;
+                background-color: $primary;
+                color: $surface;
                 border: none;
                 border-radius: 8px;
                 padding: 8px 18px;
                 font-size: 12px;
                 font-weight: 700;
             }
-            QPushButton:hover { background-color: #0059C6; }
-            QPushButton:pressed { background-color: #004BB0; }
-        """)
+            QPushButton:hover { background-color: $primary_hover; }
+            QPushButton:pressed { background-color: $primary_pressed; }
+        """))
         self.btn_copy_specs.clicked.connect(self.copy_specs_to_clipboard)
         header_row.addWidget(self.btn_copy_specs)
 
         # Tombol Cetak Laporan PDF (Ocean Blue Accent)
         self.btn_export_pdf = QPushButton("📄 Cetak Laporan (PDF)")
         self.btn_export_pdf.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_export_pdf.setStyleSheet("""
+        self.btn_export_pdf.setStyleSheet(tq("""
             QPushButton {
-                background-color: #059669;
-                color: #FFFFFF;
+                background-color: $success;
+                color: $surface;
                 border: none;
                 border-radius: 8px;
                 padding: 8px 18px;
                 font-size: 12px;
                 font-weight: 700;
             }
-            QPushButton:hover { background-color: #047857; }
-            QPushButton:pressed { background-color: #065F46; }
-        """)
+            QPushButton:hover { background-color: $success_text; }
+            QPushButton:pressed { background-color: $emerald_800; }
+        """))
         self.btn_export_pdf.clicked.connect(self.open_export_report_dialog)
         header_row.addWidget(self.btn_export_pdf)
 
         # Tombol Refresh
         self.btn_refresh = QPushButton("Refresh")
         self.btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_refresh.setStyleSheet("""
+        self.btn_refresh.setStyleSheet(tq("""
             QPushButton {
-                background-color: #FFFFFF;
-                color: #0F172A;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                color: $slate_900;
+                border: 1px solid $border_strong;
                 border-radius: 8px;
                 padding: 8px 16px;
                 font-size: 12px;
                 font-weight: 600;
             }
-            QPushButton:hover { background-color: #F8FAFC; border-color: #94A3B8; }
-            QPushButton:pressed { background-color: #F1F5F9; }
-        """)
+            QPushButton:hover { background-color: $idle_bg; border-color: $slate_400; }
+            QPushButton:pressed { background-color: $slate_100; }
+        """))
         self.btn_refresh.clicked.connect(self.refresh_specs)
         header_row.addWidget(self.btn_refresh)
 
@@ -1082,13 +1168,15 @@ class AboutLaptopTab(QWidget):
         self.card_ram = self.create_ram_card()
         self.card_storage = self.create_storage_card()
         self.card_os_bios = self.create_os_bios_card()
+        self.card_network = self.create_network_card()
 
         self.grid_container.addWidget(self.card_cpu, 0, 0)
         self.grid_container.addWidget(self.card_ram, 0, 1)
         self.grid_container.addWidget(self.card_storage, 1, 0)
         self.grid_container.addWidget(self.card_os_bios, 1, 1)
+        self.grid_container.addWidget(self.card_network, 2, 0, 1, 2)
 
-        self.all_hig_cards.extend([self.card_cpu, self.card_ram, self.card_storage, self.card_os_bios])
+        self.all_hig_cards.extend([self.card_cpu, self.card_ram, self.card_storage, self.card_os_bios, self.card_network])
         self.content_layout.addLayout(self.grid_container)
 
         scroll.setWidget(self.scroll_content)
@@ -1098,10 +1186,10 @@ class AboutLaptopTab(QWidget):
         """Membuat kontainer kartu bergaya iOS Inset Grouped."""
         card = QFrame()
         card.setObjectName("HigCard")
-        card.setStyleSheet("""
+        card.setStyleSheet(tq("""
             QFrame#HigCard {
-                background-color: #FFFFFF;
-                border: 1px solid #E2E8F0;
+                background-color: $surface;
+                border: 1px solid $border;
                 border-radius: 12px;
                 padding: 16px 20px;
             }
@@ -1113,7 +1201,7 @@ class AboutLaptopTab(QWidget):
                 background: transparent;
                 border: none;
             }
-        """)
+        """))
         if search_tag:
             card.setProperty("search_text", search_tag.lower())
         return card
@@ -1123,7 +1211,7 @@ class AboutLaptopTab(QWidget):
         hdr_row = QHBoxLayout()
         hdr_row.setContentsMargins(0, 0, 0, 6)
         lbl = QLabel(title.upper())
-        lbl.setStyleSheet("font-size: 11px; font-weight: 800; color: #64748B; letter-spacing: 0.6px; background: transparent; border: none;")
+        lbl.setStyleSheet(tq("font-size: 11px; font-weight: 800; color: $idle; letter-spacing: 0.6px; background: transparent; border: none;"))
         hdr_row.addWidget(lbl)
         hdr_row.addStretch()
         if trailing_badge:
@@ -1135,7 +1223,7 @@ class AboutLaptopTab(QWidget):
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)
         line.setFixedHeight(1)
-        line.setStyleSheet("background-color: #F1F5F9; border: none; margin: 0px;")
+        line.setStyleSheet(tq("background-color: $slate_100; border: none; margin: 0px;"))
         layout.addWidget(line)
 
     def _add_key_value_row(self, layout: QVBoxLayout, label: str, default_val: str = "-", is_mono: bool = False, trailing_widget: Optional[QWidget] = None, is_last: bool = False) -> QLabel:
@@ -1144,14 +1232,14 @@ class AboutLaptopTab(QWidget):
         row.setContentsMargins(0, 5, 0, 5)
 
         lbl = QLabel(label)
-        lbl.setStyleSheet("font-size: 12px; font-weight: 500; color: #64748B; background: transparent; border: none;")
+        lbl.setStyleSheet(tq("font-size: 12px; font-weight: 500; color: $idle; background: transparent; border: none;"))
         row.addWidget(lbl)
 
         row.addStretch()
 
         val_font = "'Consolas', monospace" if is_mono else "'Segoe UI', -apple-system, sans-serif"
         val = QLabel(default_val)
-        val.setStyleSheet(f"font-size: 12px; font-weight: 600; color: #0F172A; font-family: {val_font}; background: transparent; border: none;")
+        val.setStyleSheet(tq(f"font-size: 12px; font-weight: 600; color: $slate_900; font-family: {val_font}; background: transparent; border: none;"))
         row.addWidget(val)
 
         if trailing_widget:
@@ -1180,20 +1268,20 @@ class AboutLaptopTab(QWidget):
         icon_box = QLabel("💻")
         icon_box.setFixedSize(44, 44)
         icon_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon_box.setStyleSheet("""
-            background-color: #EFF6FF;
-            border: 1px solid #DBEAFE;
+        icon_box.setStyleSheet(tq("""
+            background-color: $info_bg;
+            border: 1px solid $blue_100;
             border-radius: 10px;
             font-size: 22px;
-        """)
+        """))
         top_row.addWidget(icon_box)
 
         title_box = QVBoxLayout()
         title_box.setSpacing(2)
         self.lbl_hero_model = QLabel("Memuat Model...")
-        self.lbl_hero_model.setStyleSheet("font-size: 18px; font-weight: 800; color: #0F172A; background: transparent;")
+        self.lbl_hero_model.setStyleSheet(tq("font-size: 18px; font-weight: 800; color: $slate_900; background: transparent;"))
         self.lbl_hero_sub = QLabel("Model Produk: Memuat...")
-        self.lbl_hero_sub.setStyleSheet("font-size: 12px; color: #64748B; font-weight: 500; background: transparent;")
+        self.lbl_hero_sub.setStyleSheet(tq("font-size: 12px; color: $idle; font-weight: 500; background: transparent;"))
         title_box.addWidget(self.lbl_hero_model)
         title_box.addWidget(self.lbl_hero_sub)
         top_row.addLayout(title_box)
@@ -1201,15 +1289,15 @@ class AboutLaptopTab(QWidget):
         top_row.addStretch()
 
         self.lbl_tier_status = QLabel("⚡ Fast-Path")
-        self.lbl_tier_status.setStyleSheet("""
-            background-color: #ECFDF5;
-            color: #059669;
-            border: 1px solid #A7F3D0;
+        self.lbl_tier_status.setStyleSheet(tq("""
+            background-color: $success_bg;
+            color: $success_text;
+            border: 1px solid $success_border;
             border-radius: 6px;
             padding: 4px 10px;
             font-size: 11px;
             font-weight: 700;
-        """)
+        """))
         top_row.addWidget(self.lbl_tier_status)
         layout.addLayout(top_row)
         self._add_hairline_divider(layout)
@@ -1218,38 +1306,38 @@ class AboutLaptopTab(QWidget):
         row_sn = QHBoxLayout()
         row_sn.setContentsMargins(0, 5, 0, 5)
         lbl_sn = QLabel("Serial Number (BIOS)")
-        lbl_sn.setStyleSheet("font-size: 12px; font-weight: 500; color: #64748B; background: transparent; border: none;")
+        lbl_sn.setStyleSheet(tq("font-size: 12px; font-weight: 500; color: $idle; background: transparent; border: none;"))
         row_sn.addWidget(lbl_sn)
         row_sn.addStretch()
 
         self.lbl_hero_sn = QLabel("Memuat...")
-        self.lbl_hero_sn.setStyleSheet("""
-            background-color: #F8FAFC;
-            border: 1px solid #E2E8F0;
+        self.lbl_hero_sn.setStyleSheet(tq("""
+            background-color: $idle_bg;
+            border: 1px solid $border;
             border-radius: 6px;
             padding: 3px 10px;
             font-size: 13px;
             font-weight: 700;
-            color: #0F172A;
+            color: $slate_900;
             font-family: 'Consolas', monospace;
-        """)
+        """))
         row_sn.addWidget(self.lbl_hero_sn)
 
         btn_copy_sn = QPushButton("Salin")
         btn_copy_sn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_copy_sn.setStyleSheet("""
+        btn_copy_sn.setStyleSheet(tq("""
             QPushButton {
-                background-color: #FFFFFF;
-                color: #0F172A;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                color: $slate_900;
+                border: 1px solid $border_strong;
                 border-radius: 6px;
                 padding: 3px 10px;
                 font-size: 11px;
                 font-weight: 600;
             }
-            QPushButton:hover { background-color: #F1F5F9; border-color: #94A3B8; }
-            QPushButton:pressed { background-color: #E2E8F0; }
-        """)
+            QPushButton:hover { background-color: $slate_100; border-color: $slate_400; }
+            QPushButton:pressed { background-color: $border; }
+        """))
         btn_copy_sn.clicked.connect(lambda: self.copy_single_field(self.lbl_hero_sn.text(), "Serial Number Unit"))
         row_sn.addWidget(btn_copy_sn)
         layout.addLayout(row_sn)
@@ -1268,35 +1356,35 @@ class AboutLaptopTab(QWidget):
         icon_box = QLabel("📄")
         icon_box.setFixedSize(40, 40)
         icon_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon_box.setStyleSheet("""
-            background-color: #ECFDF5;
-            border: 1px solid #A7F3D0;
+        icon_box.setStyleSheet(tq("""
+            background-color: $success_bg;
+            border: 1px solid $success_border;
             border-radius: 10px;
             font-size: 20px;
-        """)
+        """))
         layout.addWidget(icon_box)
 
         lbl_title = QLabel("Laporan Laptop Resmi FixNow (PDF A4)")
-        lbl_title.setStyleSheet("font-size: 14px; font-weight: 800; color: #0F172A; background: transparent;")
+        lbl_title.setStyleSheet(tq("font-size: 14px; font-weight: 800; color: $slate_900; background: transparent;"))
         layout.addWidget(lbl_title)
 
         layout.addStretch()
 
         btn_act = QPushButton("📄 Cetak Laporan (PDF)")
         btn_act.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_act.setStyleSheet("""
+        btn_act.setStyleSheet(tq("""
             QPushButton {
-                background-color: #0169E9;
-                color: #FFFFFF;
+                background-color: $primary;
+                color: $surface;
                 border: none;
                 border-radius: 8px;
                 padding: 9px 18px;
                 font-size: 12px;
                 font-weight: 700;
             }
-            QPushButton:hover { background-color: #0059C6; }
-            QPushButton:pressed { background-color: #004BB0; }
-        """)
+            QPushButton:hover { background-color: $primary_hover; }
+            QPushButton:pressed { background-color: $primary_pressed; }
+        """))
         btn_act.clicked.connect(self.open_export_report_dialog)
         layout.addWidget(btn_act)
 
@@ -1351,6 +1439,18 @@ class AboutLaptopTab(QWidget):
         self.lbl_storage_c_free = self._add_key_value_row(layout, "Partisi Sistem (C:)", "-", is_last=True)
         return card
 
+    def create_network_card(self) -> QFrame:
+        """Kartu jaringan: status dan kecepatan link adapter Wi-Fi dan Ethernet fisik."""
+        card = self._create_hig_card_frame("jaringan network wifi wi-fi ethernet lan")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(8)
+
+        self._add_section_header(layout, "JARINGAN")
+        self.lbl_net_wifi = self._add_key_value_row(layout, "Wi-Fi", "Memuat...")
+        self.lbl_net_eth = self._add_key_value_row(layout, "Ethernet", "Memuat...", is_last=True)
+        return card
+
     def create_os_bios_card(self) -> QFrame:
         """Membangun kartu informasi Sistem Operasi & BIOS (tanpa OS build)."""
         card = self._create_hig_card_frame("os windows bios")
@@ -1372,15 +1472,15 @@ class AboutLaptopTab(QWidget):
         layout.setSpacing(8)
 
         vram_badge = QLabel("VRAM")
-        vram_badge.setStyleSheet("""
-            background-color: #ECFEFF;
-            color: #0891B2;
-            border: 1px solid #A5F3FC;
+        vram_badge.setStyleSheet(tq("""
+            background-color: $cyan_50;
+            color: $cyan_600;
+            border: 1px solid $cyan_200;
             border-radius: 6px;
             padding: 3px 10px;
             font-size: 11px;
             font-weight: 700;
-        """)
+        """))
         self._add_section_header(layout, f"KARTU GRAFIS (GPU {index})", trailing_badge=vram_badge)
 
         lbl_name = self._add_key_value_row(layout, "Nama Model", "Memuat GPU...")
@@ -1444,15 +1544,11 @@ class AboutLaptopTab(QWidget):
         Memperbarui nilai teks pada seluruh label kartu tanpa menghancurkan
         atau merekonstruksi ulang widget. Menjamin 0ms UI freeze dan bebas lag.
         """
-        mfg = self.specs.get("manufacturer", "LENOVO")
-        model = self.specs.get("model", "Laptop")
-        prod = self.specs.get("product_name", "")
-        sn = self.specs.get("serial_number", "Memuat...")
-        mbsn = self.specs.get("motherboard_serial", "-")
-        uuid = self.specs.get("system_uuid", "-")
+        ident = identity_fields(self.specs)
+        mfg, model, prod, sn = ident["mfg"], ident["model"], ident["prod"], ident["serial"]
 
-        # 1. Update Hero Card
-        self.lbl_hero_model.setText(f"{mfg} {model}")
+        # 1. Update Hero Card (placeholder BIOS seperti "Default String" diganti keterangan informatif)
+        self.lbl_hero_model.setText(ident["title"])
         sub_txt = f"Model: {prod}" if prod and prod != model else f"Pabrikan: {mfg}"
         self.lbl_hero_sub.setText(f"{sub_txt} • PC Laptop")
         self.lbl_hero_sn.setText(sn)
@@ -1515,7 +1611,13 @@ class AboutLaptopTab(QWidget):
         self.lbl_bios_date.setText(bios_date)
         self.card_os_bios.setProperty("search_text", f"os windows bios {os_full} {bios_full}".lower())
 
-        # 6. Update GPU Cards
+        # 6. Update Jaringan
+        adapters = self.specs.get("network_adapters", [])
+        self.lbl_net_wifi.setText(describe_network(adapters, "Wi-Fi"))
+        self.lbl_net_eth.setText(describe_network(adapters, "Ethernet"))
+        self.card_network.setProperty("search_text", "jaringan network wifi wi-fi ethernet lan")
+
+        # 7. Update GPU Cards
         gpus = self.specs.get("gpus", [])
         self.update_gpu_card_widgets(gpus)
 
@@ -1576,50 +1678,22 @@ class AboutLaptopTab(QWidget):
     def copy_single_field(self, text: str, field_name: str = "Teks"):
         """Menyalin satu nilai teks ke clipboard sistem."""
         clean_text = text.strip()
-        if not clean_text or clean_text in ("Memuat...", "Tidak Terdeteksi"):
-            QMessageBox.warning(self, "Peringatan", f"{field_name} belum siap disalin.")
+        if not clean_text or clean_text in ("Memuat...", "Tidak Terdeteksi", FALLBACK_SERIAL):
+            show_toast(self, f"{field_name} belum siap disalin", "warning")
             return
 
         QApplication.clipboard().setText(clean_text)
-        QMessageBox.information(self, "Berhasil Disalin", f"{field_name} ({clean_text}) telah disalin ke clipboard.")
+        show_toast(self, f"{field_name} disalin", "success")
 
     def copy_specs_to_clipboard(self):
         """Menyalin seluruh ringkasan spesifikasi terstruktur ke clipboard."""
         if not self.specs:
-            QMessageBox.warning(self, "Peringatan", "Data spesifikasi belum tersedia.")
+            show_toast(self, "Data spesifikasi belum tersedia", "warning")
             return
 
         formatted_text = generate_clipboard_text(self.specs)
         QApplication.clipboard().setText(formatted_text)
-
-        old_text = self.btn_copy_specs.text()
-        self.btn_copy_specs.setText("✓ Spesifikasi Disalin!")
-        self.btn_copy_specs.setStyleSheet("""
-            QPushButton {
-                background-color: #10B981;
-                color: #FFFFFF;
-                border: none;
-                border-radius: 8px;
-                padding: 8px 18px;
-                font-size: 12px;
-                font-weight: 700;
-            }
-        """)
-
-        QTimer.singleShot(2000, lambda: self.btn_copy_specs.setText(old_text))
-        QTimer.singleShot(2000, lambda: self.btn_copy_specs.setStyleSheet("""
-            QPushButton {
-                background-color: #0169E9;
-                color: #FFFFFF;
-                border: none;
-                border-radius: 8px;
-                padding: 8px 18px;
-                font-size: 12px;
-                font-weight: 700;
-            }
-            QPushButton:hover { background-color: #0059C6; }
-            QPushButton:pressed { background-color: #004BB0; }
-        """))
+        show_toast(self, "Spesifikasi disalin", "success")
 
     def refresh_specs(self):
         """Memuat ulang spesifikasi perangkat keras dan mengosongkan cache."""
@@ -1627,7 +1701,7 @@ class AboutLaptopTab(QWidget):
         _GLOBAL_SPECS_CACHE = None
         self.stop_worker()
         self.load_specs_hybrid()
-        QMessageBox.information(self, "Pembaruan Spesifikasi", "Proses pemindaian ulang perangkat keras telah selesai.")
+        show_toast(self, "Spesifikasi diperbarui", "success")
 
     def stop_worker(self):
         """Menghentikan worker inspeksi latar belakang secara aman."""

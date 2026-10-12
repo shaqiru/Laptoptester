@@ -1,4 +1,4 @@
-"""Lint desain (tugas 6.3): literal warna ``#RRGGBB`` hanya boleh ada di ``fixnow/ui/theme.py``; impor PyQt6 dilarang."""
+"""Lint desain (tugas 6.3): literal warna ``#RRGGBB`` hanya boleh ada di ``fixnow/ui/theme.py``."""
 import importlib.util
 import os
 

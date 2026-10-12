@@ -288,9 +288,10 @@ QCheckBox:focus, QRadioButton:focus, QSlider:focus {
     border-radius: $radius_sm;
 }
 
-/* ---- Varian nilai metrik dan banner; ukuran di sini, warna dari aturan [state] di bawah. ---- */
+/* ---- Varian nilai metrik dan banner; ukuran di sini, warna dari aturan [state] di bawah. Nilai metrik berukuran
+   24-28px, Jet Black saat normal, dan berwarna status hanya saat peringatan atau bahaya. ---- */
 QLabel[variant="metric"] {
-    font-size: 20px;
+    font-size: $font_3xl;
     font-weight: 700;
 }
 
@@ -354,7 +355,10 @@ QLabel[variant="badge"][state="success"], QLabel[variant="status"][state="succes
     border-color: $success_border;
 }
 
-QLabel[variant="metric"][state="success"], QLabel[variant="metric_lg"][state="success"], QLabel[variant="metric_sm"][state="success"],
+QLabel[variant="metric"][state="success"], QLabel[variant="metric_lg"][state="success"], QLabel[variant="metric_sm"][state="success"] {
+    color: $text;
+}
+
 QLabel[variant="text"][state="success"] {
     color: $success_text;
 }

@@ -1,4 +1,4 @@
-"""Lisensi pihak ketiga (tugas 8.3): daftar paket terbundel cocok dengan berkas lisensi, dan tidak ada PyQt6."""
+"""Lisensi pihak ketiga (tugas 8.3): daftar paket terbundel cocok dengan berkas lisensi, dan tanpa binding Qt berlisensi GPL."""
 import os
 import re
 

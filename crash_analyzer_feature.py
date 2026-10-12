@@ -31,6 +31,7 @@ import logging
 
 from fixnow.core.elevation import Availability, is_admin
 from fixnow.ui.admin_banner import AdminNeededBanner
+from fixnow.ui.theme import tq
 
 log = logging.getLogger("fixnow.crash")
 
@@ -375,6 +376,7 @@ class BugCheckDatabase:
                 "Bersihkan seluruh sisa driver GPU menggunakan DDU di Safe Mode, lalu instal driver resmi terbaru.",
                 "Pantau temperatur GPU dan VRAM menggunakan Tab Monitoring FixNow.",
                 "Periksa apakah terjadi artefak grafis visual (garis/kotak) pada layar sebelum crash.",
+                "Periksa daya VRM (regulator tegangan) GPU dan motherboard: ukur tegangan saat beban dan cari komponen VRM yang panas, menggembung, atau rusak.",
                 "Bagi teknisi: jika masalah berulang setelah instalasi ulang OS, periksa chip VRAM/reball GPU."
             ]
         },
@@ -544,7 +546,7 @@ class BugCheckDatabase:
             "component": "NVIDIA GeForce / RTX Display Driver",
             "vendor": "NVIDIA Corporation",
             "category": "GPU Diskrit",
-            "advice": "Lakukan clean install driver GPU via DDU dan pantau temperatur VRAM/GPU."
+            "advice": "Lakukan clean install driver GPU via DDU, pantau temperatur VRAM/GPU, dan periksa daya VRM."
         },
         "amdkmdag.sys": {
             "component": "AMD Radeon Graphics Kernel Driver",
@@ -1583,14 +1585,14 @@ class CrashAnalyzerTab(QWidget):
         # -------------------------------------------------------------
         header_card = QFrame()
         header_card.setProperty("class", "Card")
-        header_card.setStyleSheet("""
+        header_card.setStyleSheet(tq("""
             QFrame.Card {
-                background-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                border: 1px solid $border_strong;
                 border-radius: 8px;
                 padding: 14px 18px;
             }
-        """)
+        """))
         header_layout = QHBoxLayout(header_card)
         header_layout.setContentsMargins(12, 10, 12, 10)
         header_layout.setSpacing(12)
@@ -1598,12 +1600,12 @@ class CrashAnalyzerTab(QWidget):
         title_col = QVBoxLayout()
         title_col.setSpacing(3)
         self.lbl_main_title = QLabel("Windows Crash Dump & BSOD Analyzer")
-        self.lbl_main_title.setStyleSheet("font-size: 16px; font-weight: 800; color: #0F172A;")
+        self.lbl_main_title.setStyleSheet(tq("font-size: 16px; font-weight: 800; color: $slate_900;"))
         self.lbl_sub_title = QLabel(
             "Diagnostik kernel crash dump offline, korelasi Windows Event Log (ID 1001 & 41), "
             "dan rekomendasi teknisi hardware/software."
         )
-        self.lbl_sub_title.setStyleSheet("font-size: 12px; color: #64748B;")
+        self.lbl_sub_title.setStyleSheet(tq("font-size: 12px; color: $idle;"))
         title_col.addWidget(self.lbl_main_title)
         title_col.addWidget(self.lbl_sub_title)
         header_layout.addLayout(title_col, 1)
@@ -1615,14 +1617,14 @@ class CrashAnalyzerTab(QWidget):
         # -------------------------------------------------------------
         status_card = QFrame()
         status_card.setProperty("class", "Card")
-        status_card.setStyleSheet("""
+        status_card.setStyleSheet(tq("""
             QFrame.Card {
-                background-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                border: 1px solid $border_strong;
                 border-radius: 8px;
                 padding: 12px 16px;
             }
-        """)
+        """))
         status_layout = QVBoxLayout(status_card)
         status_layout.setContentsMargins(14, 12, 14, 12)
         status_layout.setSpacing(10)
@@ -1633,21 +1635,21 @@ class CrashAnalyzerTab(QWidget):
 
         self.pill_status = QFrame()
         self.pill_status.setFixedSize(140, 48)
-        self.pill_status.setStyleSheet("""
+        self.pill_status.setStyleSheet(tq("""
             QFrame {
-                background-color: #10B981;
+                background-color: $emerald_500;
                 border-radius: 6px;
             }
-        """)
+        """))
         pill_layout = QVBoxLayout(self.pill_status)
         pill_layout.setContentsMargins(4, 4, 4, 4)
         pill_layout.setSpacing(1)
         pill_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.lbl_pill_title = QLabel("DUMP STATUS")
-        self.lbl_pill_title.setStyleSheet("color: #D1FAE5; font-size: 9px; font-weight: 700; letter-spacing: 0.5px;")
+        self.lbl_pill_title.setStyleSheet(tq("color: $emerald_100; font-size: 9px; font-weight: 700; letter-spacing: 0.5px;"))
         self.lbl_pill_val = QLabel("SIAP")
-        self.lbl_pill_val.setStyleSheet("color: #FFFFFF; font-size: 13px; font-weight: 800;")
+        self.lbl_pill_val.setStyleSheet(tq("color: $surface; font-size: 13px; font-weight: 800;"))
         pill_layout.addWidget(self.lbl_pill_title, 0, Qt.AlignmentFlag.AlignCenter)
         pill_layout.addWidget(self.lbl_pill_val, 0, Qt.AlignmentFlag.AlignCenter)
         info_row.addWidget(self.pill_status)
@@ -1655,9 +1657,9 @@ class CrashAnalyzerTab(QWidget):
         config_col = QVBoxLayout()
         config_col.setSpacing(3)
         self.lbl_status_desc = QLabel("Memeriksa status konfigurasi dump...")
-        self.lbl_status_desc.setStyleSheet("font-size: 13px; font-weight: 700; color: #0F172A;")
+        self.lbl_status_desc.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $slate_900;"))
         self.lbl_dir_info = QLabel("Direktori: C:\\Windows\\Minidump | Tipe: Small Memory Dump")
-        self.lbl_dir_info.setStyleSheet("font-size: 11px; color: #64748B;")
+        self.lbl_dir_info.setStyleSheet(tq("font-size: 11px; color: $idle;"))
         config_col.addWidget(self.lbl_status_desc)
         config_col.addWidget(self.lbl_dir_info)
         info_row.addLayout(config_col, 1)
@@ -1671,37 +1673,37 @@ class CrashAnalyzerTab(QWidget):
         self.btn_scan = QPushButton("🔍 Scan & Analisis Dump")
         self.btn_scan.setProperty("class", "PrimaryBtn")
         self.btn_scan.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_scan.setStyleSheet("""
+        self.btn_scan.setStyleSheet(tq("""
             QPushButton {
-                background-color: #0169E9;
-                color: #FFFFFF;
+                background-color: $primary;
+                color: $surface;
                 border: none;
                 border-radius: 6px;
                 padding: 8px 16px;
                 font-size: 12px;
                 font-weight: 700;
             }
-            QPushButton:hover { background-color: #0059C6; }
-            QPushButton:disabled { background-color: #94A3B8; }
-        """)
+            QPushButton:hover { background-color: $primary_hover; }
+            QPushButton:disabled { background-color: $slate_400; }
+        """))
         self.btn_scan.clicked.connect(self.start_scan)
         btn_row.addWidget(self.btn_scan)
 
         self.btn_enable_dump = QPushButton("⚙️ Aktifkan Minidump")
         self.btn_enable_dump.setProperty("class", "SecondaryBtn")
         self.btn_enable_dump.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_enable_dump.setStyleSheet("""
+        self.btn_enable_dump.setStyleSheet(tq("""
             QPushButton {
-                background-color: #FFFFFF;
-                color: #0F172A;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                color: $slate_900;
+                border: 1px solid $border_strong;
                 border-radius: 6px;
                 padding: 8px 14px;
                 font-size: 12px;
                 font-weight: 600;
             }
-            QPushButton:hover { background-color: #F8FAFC; border-color: #94A3B8; }
-        """)
+            QPushButton:hover { background-color: $idle_bg; border-color: $slate_400; }
+        """))
         self.btn_enable_dump.clicked.connect(self.on_enable_minidump_clicked)
         btn_row.addWidget(self.btn_enable_dump)
 
@@ -1710,18 +1712,18 @@ class CrashAnalyzerTab(QWidget):
         self.btn_simulate_crash = QPushButton("💥 Simulasi BSOD (Crash Test)")
         self.btn_simulate_crash.setProperty("class", "DangerBtn")
         self.btn_simulate_crash.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_simulate_crash.setStyleSheet("""
+        self.btn_simulate_crash.setStyleSheet(tq("""
             QPushButton {
-                background-color: #DC2626;
-                color: #FFFFFF;
+                background-color: $danger;
+                color: $surface;
                 border: none;
                 border-radius: 6px;
                 padding: 8px 16px;
                 font-size: 12px;
                 font-weight: 700;
             }
-            QPushButton:hover { background-color: #B91C1C; }
-        """)
+            QPushButton:hover { background-color: $danger_hover; }
+        """))
         # Sesuai requirement: memicu crash instan tanpa konfirmasi tambahan
         self.btn_simulate_crash.clicked.connect(self.on_simulate_crash_clicked)
         btn_row.addWidget(self.btn_simulate_crash)
@@ -1746,25 +1748,25 @@ class CrashAnalyzerTab(QWidget):
         # Panel Atas: Tabel Riwayat Crash
         table_card = QFrame()
         table_card.setProperty("class", "Card")
-        table_card.setStyleSheet("""
+        table_card.setStyleSheet(tq("""
             QFrame.Card {
-                background-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                border: 1px solid $border_strong;
                 border-radius: 8px;
                 padding: 12px;
             }
-        """)
+        """))
         table_layout = QVBoxLayout(table_card)
         table_layout.setContentsMargins(10, 8, 10, 8)
         table_layout.setSpacing(8)
 
         table_header_row = QHBoxLayout()
         self.lbl_table_title = QLabel("Riwayat Insiden Crash & Shutdown")
-        self.lbl_table_title.setStyleSheet("font-size: 13px; font-weight: 700; color: #0F172A;")
+        self.lbl_table_title.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $slate_900;"))
         table_header_row.addWidget(self.lbl_table_title)
 
         self.lbl_records_count = QLabel("0 insiden terdeteksi")
-        self.lbl_records_count.setStyleSheet("font-size: 11px; font-weight: 600; color: #2563EB;")
+        self.lbl_records_count.setStyleSheet(tq("font-size: 11px; font-weight: 600; color: $blue_600;"))
         table_header_row.addWidget(self.lbl_records_count)
         table_header_row.addStretch()
 
@@ -1784,30 +1786,30 @@ class CrashAnalyzerTab(QWidget):
         self.table_crashes.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.table_crashes.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table_crashes.setMinimumHeight(220)
-        self.table_crashes.setStyleSheet("""
+        self.table_crashes.setStyleSheet(tq("""
             QTableWidget {
-                background-color: #FFFFFF;
-                border: 1px solid #E2E8F0;
+                background-color: $surface;
+                border: 1px solid $border;
                 border-radius: 6px;
-                gridline-color: #F1F5F9;
+                gridline-color: $slate_100;
                 font-size: 11px;
             }
             QTableWidget::item {
                 padding: 6px 8px;
             }
             QTableWidget::item:selected {
-                background-color: #EFF6FF;
-                color: #1E3A8A;
+                background-color: $info_bg;
+                color: $blue_900;
             }
             QHeaderView::section {
-                background-color: #F8FAFC;
-                color: #475569;
+                background-color: $idle_bg;
+                color: $slate_600;
                 font-weight: 700;
                 border: none;
-                border-bottom: 1px solid #CBD5E1;
+                border-bottom: 1px solid $border_strong;
                 padding: 6px 8px;
             }
-        """)
+        """))
         self.table_crashes.itemSelectionChanged.connect(self.on_table_row_selected)
         table_layout.addWidget(self.table_crashes)
 
@@ -1816,25 +1818,25 @@ class CrashAnalyzerTab(QWidget):
         # Panel Bawah: Kartu Detail Rekomendasi Solusi Teknisi
         detail_card = QFrame()
         detail_card.setProperty("class", "Card")
-        detail_card.setStyleSheet("""
+        detail_card.setStyleSheet(tq("""
             QFrame.Card {
-                background-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                border: 1px solid $border_strong;
                 border-radius: 8px;
                 padding: 14px;
             }
-        """)
+        """))
         detail_layout = QVBoxLayout(detail_card)
         detail_layout.setContentsMargins(14, 12, 14, 12)
         detail_layout.setSpacing(10)
 
         detail_header_row = QHBoxLayout()
         self.lbl_detail_title = QLabel("Analisis & Rekomendasi Solusi Teknisi")
-        self.lbl_detail_title.setStyleSheet("font-size: 14px; font-weight: 700; color: #0F172A;")
+        self.lbl_detail_title.setStyleSheet(tq("font-size: 14px; font-weight: 700; color: $slate_900;"))
         detail_header_row.addWidget(self.lbl_detail_title)
 
         self.lbl_selected_code = QLabel("-")
-        self.lbl_selected_code.setStyleSheet("font-size: 12px; font-weight: 700; color: #DC2626;")
+        self.lbl_selected_code.setStyleSheet(tq("font-size: 12px; font-weight: 700; color: $danger;"))
         detail_header_row.addWidget(self.lbl_selected_code)
         detail_header_row.addStretch()
 
@@ -1843,20 +1845,20 @@ class CrashAnalyzerTab(QWidget):
         self.txt_summary = QTextEdit()
         self.txt_summary.setReadOnly(True)
         self.txt_summary.setMinimumHeight(150)
-        self.txt_summary.setStyleSheet("""
+        self.txt_summary.setStyleSheet(tq("""
             QTextEdit {
-                background-color: #F8FAFC;
-                border: 1px solid #E2E8F0;
+                background-color: $idle_bg;
+                border: 1px solid $border;
                 border-radius: 6px;
                 font-family: 'Segoe UI', sans-serif;
                 font-size: 12px;
-                color: #0F172A;
+                color: $slate_900;
                 padding: 8px;
             }
-        """)
+        """))
         self.txt_summary.setHtml(
-            "<p style='color: #64748B;'>Pilih salah satu baris crash pada tabel di atas "
-            "atau tekan <b>'Scan & Analisis Dump'</b> untuk melihat diagnosa mendalam dan langkah perbaikan.</p>"
+            tq("<p style='color: $idle;'>Pilih salah satu baris crash pada tabel di atas "
+            "atau tekan <b>'Scan & Analisis Dump'</b> untuk melihat diagnosa mendalam dan langkah perbaikan.</p>")
         )
         detail_layout.addWidget(self.txt_summary)
 
@@ -1881,20 +1883,20 @@ class CrashAnalyzerTab(QWidget):
         minidump_dir = status.get("minidump_dir", r"C:\Windows\Minidump")
 
         if is_ready:
-            self.pill_status.setStyleSheet("QFrame { background-color: #10B981; border-radius: 6px; }")
-            self.lbl_pill_title.setStyleSheet("color: #D1FAE5; font-size: 9px; font-weight: 700;")
+            self.pill_status.setStyleSheet(tq("QFrame { background-color: $emerald_500; border-radius: 6px; }"))
+            self.lbl_pill_title.setStyleSheet(tq("color: $emerald_100; font-size: 9px; font-weight: 700;"))
             self.lbl_pill_val.setText("AKTIF / SIAP")
             self.lbl_status_desc.setText(f"Sistem Siap Merekam Crash ({dump_type})")
             self.lbl_dir_info.setText(f"Folder Dump: {minidump_dir} | Perekaman Event Log: Aktif")
         elif not status.get("dump_enabled", False):
-            self.pill_status.setStyleSheet("QFrame { background-color: #EF4444; border-radius: 6px; }")
-            self.lbl_pill_title.setStyleSheet("color: #FEE2E2; font-size: 9px; font-weight: 700;")
+            self.pill_status.setStyleSheet(tq("QFrame { background-color: $danger; border-radius: 6px; }"))
+            self.lbl_pill_title.setStyleSheet(tq("color: $red_100; font-size: 9px; font-weight: 700;"))
             self.lbl_pill_val.setText("NONAKTIF")
             self.lbl_status_desc.setText("Perekaman Crash Dump Dinonaktifkan di Windows")
             self.lbl_dir_info.setText("Klik tombol 'Aktifkan Minidump' untuk mengaktifkan pencatatan BSOD otomatis.")
         else:
-            self.pill_status.setStyleSheet("QFrame { background-color: #F59E0B; border-radius: 6px; }")
-            self.lbl_pill_title.setStyleSheet("color: #FEF3C7; font-size: 9px; font-weight: 700;")
+            self.pill_status.setStyleSheet(tq("QFrame { background-color: $warning; border-radius: 6px; }"))
+            self.lbl_pill_title.setStyleSheet(tq("color: $amber_100; font-size: 9px; font-weight: 700;"))
             self.lbl_pill_val.setText("PERINGATAN")
             self.lbl_status_desc.setText(f"Folder Minidump Belum Ada ({minidump_dir})")
             self.lbl_dir_info.setText("Sistem belum pernah membuat berkas crash dump pertama.")
@@ -1932,11 +1934,11 @@ class CrashAnalyzerTab(QWidget):
 
         if not records:
             self.txt_summary.setHtml(
-                "<div style='padding: 10px; color: #10B981; font-weight: 600;'>"
+                tq("<div style='padding: 10px; color: $emerald_500; font-weight: 600;'>"
                 "✅ Tidak ditemukan berkas crash dump (.dmp) maupun rekaman BSOD fatal di sistem ini.<br>"
-                "<span style='color: #64748B; font-weight: normal; font-size: 11px;'>"
+                "<span style='color: $idle; font-weight: normal; font-size: 11px;'>"
                 "Sistem berjalan stabil atau belum pernah mengalami crash kernel sejak pembersihan log terakhir.</span>"
-                "</div>"
+                "</div>")
             )
             return
 
@@ -1961,12 +1963,12 @@ class CrashAnalyzerTab(QWidget):
 
             # Pewarnaan teks kecurigaan hardware
             if hw_suspect in ("Sangat Tinggi", "Tinggi"):
-                item_hw.setForeground(QColor("#DC2626"))  # Merah
-                item_code.setForeground(QColor("#B91C1C"))
+                item_hw.setForeground(QColor(tq("$danger")))  # Merah
+                item_code.setForeground(QColor(tq("$danger_hover")))
             elif hw_suspect == "Sedang":
-                item_hw.setForeground(QColor("#D97706"))  # Kuning / Oranye
+                item_hw.setForeground(QColor(tq("$warning")))  # Kuning / Oranye
             else:
-                item_hw.setForeground(QColor("#2563EB"))  # Biru (Software/Driver)
+                item_hw.setForeground(QColor(tq("$blue_600")))  # Biru (Software/Driver)
 
             self.table_crashes.setItem(row, 0, item_time)
             self.table_crashes.setItem(row, 1, item_type)
@@ -2008,33 +2010,33 @@ class CrashAnalyzerTab(QWidget):
         self.lbl_selected_code.setText(f"{bc_name} ({bc_code_str})")
 
         # Susun laporan HTML yang rapi
-        html = f"""
+        html = tq(f"""
         <div style='font-family: Segoe UI, sans-serif; line-height: 1.5;'>
             <div style='margin-bottom: 8px;'>
-                <b style='font-size: 13px; color: #0F172A;'>Ringkasan Analisis Kejadian:</b><br>
-                <span style='color: #334155;'><b>Kategori Kerusakan:</b> {category} | <b>Kecurigaan Hardware:</b> <span style='color: {"#DC2626" if hw_suspect in ("Sangat Tinggi", "Tinggi") else "#2563EB"}; font-weight: bold;'>{hw_suspect}</span></span><br>
-                <span style='color: #334155;'><b>Modul Driver Pemicu:</b> <code style='background: #E2E8F0; padding: 2px 4px; border-radius: 3px;'>{faulting_drv}</code></span>
+                <b style='font-size: 13px; color: $slate_900;'>Ringkasan Analisis Kejadian:</b><br>
+                <span style='color: $slate_700;'><b>Kategori Kerusakan:</b> {category} | <b>Kecurigaan Hardware:</b> <span style='color: {"$danger" if hw_suspect in ("Sangat Tinggi", "Tinggi") else "$blue_600"}; font-weight: bold;'>{hw_suspect}</span></span><br>
+                <span style='color: $slate_700;'><b>Modul Driver Pemicu:</b> <code style='background: $border; padding: 2px 4px; border-radius: 3px;'>{faulting_drv}</code></span>
             </div>
-        """
+        """)
 
         if driver_info:
-            html += f"""
-            <div style='background-color: #EFF6FF; border-left: 3px solid #2563EB; padding: 8px 10px; margin-bottom: 8px; border-radius: 4px;'>
-                <b style='color: #1E40AF;'>Identitas Komponen Driver:</b><br>
-                <span style='color: #1E3A8A;'>{driver_info.get("component", "-")} ({driver_info.get("vendor", "-")})</span><br>
-                <span style='color: #475569; font-size: 11px;'>Saran Modul: {driver_info.get("advice", "-")}</span>
+            html += tq(f"""
+            <div style='background-color: $info_bg; border-left: 3px solid $blue_600; padding: 8px 10px; margin-bottom: 8px; border-radius: 4px;'>
+                <b style='color: $blue_800;'>Identitas Komponen Driver:</b><br>
+                <span style='color: $blue_900;'>{driver_info.get("component", "-")} ({driver_info.get("vendor", "-")})</span><br>
+                <span style='color: $slate_600; font-size: 11px;'>Saran Modul: {driver_info.get("advice", "-")}</span>
             </div>
-            """
+            """)
 
-        html += f"""
+        html += tq(f"""
             <div style='margin-bottom: 8px;'>
-                <b style='color: #0F172A;'>Penjelasan Masalah:</b><br>
-                <span style='color: #475569;'>{desc}</span>
+                <b style='color: $slate_900;'>Penjelasan Masalah:</b><br>
+                <span style='color: $slate_600;'>{desc}</span>
             </div>
             <div>
-                <b style='color: #0F172A;'>Langkah Rekomendasi Solusi Teknisi:</b>
-                <ol style='margin-top: 4px; margin-bottom: 4px; padding-left: 20px; color: #334155;'>
-        """
+                <b style='color: $slate_900;'>Langkah Rekomendasi Solusi Teknisi:</b>
+                <ol style='margin-top: 4px; margin-bottom: 4px; padding-left: 20px; color: $slate_700;'>
+        """)
 
         for rec in recommendations:
             html += f"<li style='margin-bottom: 3px;'>{rec}</li>"
