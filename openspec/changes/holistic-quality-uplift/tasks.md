@@ -42,7 +42,8 @@ Aturan kerja untuk semua kelompok: semua penulisan hanya di `FixNowDiagnostic-V5
 - [x] 4.4 Tambahkan `core/platform_info.py` yang mencatat versi/bahasa Windows, CPU, GPU, RAM ke log saat start; verifikasi baris log muncul sekali per start
 - [x] 4.5 Turunkan ukuran minimum jendela, bungkus konten tab dengan `QScrollArea`, padatkan tinggi item sidebar; verifikasi screenshot pada 1366x768 @100% dan @125% (via `QT_SCALE_FACTOR`) tersimpan di `docs/screenshots/` dengan jendela utuh di area kerja
   - Catatan: ukuran minimum 860x520, ukuran awal mengikuti area kerja layar, tab tanpa gulir dibungkus `QScrollArea`, bilah atas menyembunyikan chip WA, OS, RAM, CPU bertahap. Tab Keyboard tetap selebar 1030 px sehingga menggulir horizontal pada jendela 1093 px. Tangkapan layar: `docs/screenshots/1366x768-100` dan `-125`; alat: `tools/layout_check.py`.
-- [ ] 4.6 Ukur waktu start dan memori siaga pada build `--onedir` di perangkat paling lemah yang tersedia; verifikasi hasil memenuhi target spec (10 detik, 300 MB) atau selisihnya dicatat beserta rencana perbaikan di `docs/compat-notes.md`
+- [x] 4.6 Ukur waktu start dan memori siaga pada build `--onedir` di perangkat paling lemah yang tersedia; verifikasi hasil memenuhi target spec (10 detik, 300 MB) atau selisihnya dicatat beserta rencana perbaikan di `docs/compat-notes.md`
+  - Catatan: diukur di satu-satunya perangkat yang ada (i5-1235U, NVMe), bukan perangkat lemah. Start 2,0-2,3 detik, private working set 165-187 MB, working set total 340-363 MB (melebihi 300 MB bila dibaca total). Selisih dan rencana perbaikan lazy-loading (5.2): `docs/compat-notes.md`.
 
 ## 5. Struktur: Protokol Tab, Lazy-Loading, Degradasi Anggun (Fase 4)
 

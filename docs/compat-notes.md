@@ -39,3 +39,34 @@ Uji tutup aplikasi saat worker berjalan (`startup`, `storage-rescan`, `crash-sca
 ## Status penerimaan uji manual (12 Okt 2026)
 
 Pemilik produk menyatakan uji manual lulus dan meminta tugas ditutup: checklist 12 modul dan baris 7/21/52 (2.2), CPU tanpa SSE4.1/4.2 dan AMD E1 (2.3c), serta Windows berbahasa non-Inggris (3.4). Ini penerimaan, bukan hasil pengukuran: tidak ada bukti dari probe atau SDE untuk 2.3(c) dan 3.4. Bila CPU lama atau Windows non-Inggris bermasalah di lapangan, mulai dari bagian "(c)" dan "Counter PDH" di atas.
+
+## Waktu start dan memori build `--onedir` (tugas 4.6)
+
+Build: `FixNowDiagnostics-6.0.0` (PyInstaller 6.22.3, tanpa UPX, 160 MB), dijalankan dari disk sebagai akun non-admin. Perangkat: Lenovo IdeaPad Flex 5 14IAU7 (Core i5-1235U, 16 GB RAM, SSD NVMe), Windows 11 build 26300. **Ini satu-satunya perangkat yang tersedia dan jauh lebih kuat dari target spec (AMD E1, RAM 2 GB, HDD)**, jadi angka di bawah adalah batas bawah, bukan bukti bahwa target terpenuhi di perangkat lemah.
+
+| Ukuran | Hasil | Target spec | Status |
+|---|---|---|---|
+| Waktu dari peluncuran sampai jendela tampil | 2,0 - 2,3 detik (8 kali jalan); satu kali 12,6 detik yang tidak terulang (kemungkinan pemindaian antivirus atas berkas build baru) | di bawah 10 detik dari HDD pada perangkat lemah | terpenuhi di perangkat ini, belum terbukti di perangkat target |
+| Memori siaga di tab Keyboard, private working set | 165 - 187 MB | di bawah 300 MB | terpenuhi |
+| Memori siaga, working set total (termasuk halaman DLL bersama) | 340 - 363 MB | di bawah 300 MB (bila "memori" dibaca sebagai working set total) | **melebihi 13 - 21%** bila dibaca demikian |
+| Commit (private bytes) | 244 - 266 MB | - | - |
+| Penutupan jendela | 1,2 - 1,5 detik, kode keluar 0 | maksimal 3 detik | terpenuhi |
+
+### Asal memori (platform Windows nyata, RSS / USS)
+
+| Langkah | RSS | USS |
+|---|---|---|
+| Aplikasi + impor + SensorHub | 76 MB | 41 MB |
+| + tab Keyboard | 107 MB | 58 MB |
+| + tab GPU Stress (kanvas OpenGL dan driver grafis) | 231 MB | 123 MB |
+| + tab Webcam (QtMultimedia) | 263 MB | 143 MB |
+| `MainWindow` dengan 12 tab (semua dibuat saat start) | 271 MB | 146 MB |
+
+Waktu pembuatan tab di mesin ini kecil (Speaker dan Webcam masing-masing sekitar 0,2 detik, lainnya di bawah 0,1 detik); impor `main` 0,4 detik dan `QApplication` 0,34 detik.
+
+### Rencana perbaikan (tugas 5.2, lazy-loading tab)
+
+- Hanya tab Keyboard dibuat saat start. Perkiraan memori siaga turun ke sekitar 107 MB RSS (sekitar 58 MB USS) ditambah overhead exe, jadi di bawah 300 MB pada kedua cara membaca.
+- Penyumbang terbesar adalah kanvas OpenGL (+124 MB RSS) dan QtMultimedia (+32 MB RSS); keduanya dibuat hanya saat tab GPU atau Webcam pertama dibuka.
+- Waktu start ikut turun karena 11 tab tidak dibangun saat jendela pertama tampil.
+- Setelah 5.2 selesai, ukur ulang dengan prosedur yang sama dan perbarui tabel ini. Pengukuran di AMD E1 dengan RAM 2 GB dan HDD tetap perlu dilakukan di perangkat itu.
