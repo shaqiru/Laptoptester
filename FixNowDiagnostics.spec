@@ -1,4 +1,4 @@
-# -*- mode: python ; coding: utf-8 -*-
+﻿# -*- mode: python ; coding: utf-8 -*-
 # Build: python -m PyInstaller --clean --noconfirm FixNowDiagnostics.spec
 # Hasil: dist\FixNowDiagnostics-<versi>\FixNowDiagnostics.exe (--onedir, tanpa UPX, tanpa ekstraksi ke %TEMP%)
 from pathlib import Path
@@ -37,7 +37,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["PyQt6", "PyQt5", "tkinter"],
+    excludes=["PyQt5", "tkinter"],
     noarchive=False,
     optimize=0,
 )
