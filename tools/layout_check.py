@@ -54,7 +54,9 @@ def run_child(scale, shots_dir, as_json):
     import main
     import time
 
-    app.setStyleSheet(main.MODERN_STYLE)
+    from fixnow.ui.qss import build_stylesheet
+
+    app.setStyleSheet(build_stylesheet())
     win = main.MainWindow()
     work_w, work_h = SCREEN[0], SCREEN[1] - TASKBAR
     logical = (round(work_w / scale), round(work_h / scale))

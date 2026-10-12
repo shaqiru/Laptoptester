@@ -46,9 +46,10 @@ QSurfaceFormat.setDefaultFormat(_fmt)
 APP = QApplication.instance() or QApplication(["parity_probe"])
 
 import main  # noqa: E402
+from fixnow.ui.qss import build_stylesheet  # noqa: E402
 
 # Sama dengan main.main(): stylesheet global dipasang di QApplication.
-APP.setStyleSheet(main.MODERN_STYLE)
+APP.setStyleSheet(build_stylesheet())
 import about_laptop_feature  # noqa: E402
 import crash_analyzer_feature  # noqa: E402
 import endurance_feature  # noqa: E402
@@ -717,7 +718,7 @@ def _card_bg(frame):
 
 @row(34)
 def r34():
-    style = main.MODERN_STYLE.upper()
+    style = build_stylesheet().upper()
     present = [c for c in BRAND if c in style]
     w = main_window()
     w.switch_tab(6)
@@ -739,7 +740,7 @@ def r34():
 
 @row(35)
 def r35():
-    style = main.MODERN_STYLE
+    style = build_stylesheet()
     rule = re.search(r"QFrame\.Card\s*\{([^}]*)\}", style)
     body = rule.group(1) if rule else ""
     w = main_window()
@@ -751,7 +752,7 @@ def r35():
 
 @row(36)
 def r36():
-    style = main.MODERN_STYLE
+    style = build_stylesheet()
     rule = re.search(r"QPushButton\.NavBtn:checked\s*\{([^}]*)\}", style)
     body = " ".join(rule.group(1).split()) if rule else ""
     w = main_window()

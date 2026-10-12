@@ -14,6 +14,7 @@ from fixnow.core.platform_info import log_platform_info
 from fixnow.core.elevation import Availability, is_admin
 from fixnow.core.gl_probe import GlProbeResult, probe_opengl
 from fixnow.ui.admin_banner import AdminNeededBanner
+from fixnow.ui.qss import build_stylesheet
 from fixnow.core.paths import logs_dir
 from fixnow.sensors.hub import BATTERY, CPU_FREQ, THERMAL, default_hub
 from fixnow.sensors.thermal import BackgroundHardwareMonitor, RobustThermalReader, _is_admin, _try_msacpi_admin  # noqa: F401
@@ -57,6 +58,7 @@ from PySide6.QtMultimedia import (
 )
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
+from fixnow.ui.theme import tq
 
 log = logging.getLogger("fixnow.main")
 
@@ -75,272 +77,6 @@ try:
     import win32pdh
 except ImportError:
     win32pdh = None
-
-
-# ============================================================================
-# APPLICATION STYLESHEET (QSS)
-# ============================================================================
-# ============================================================================
-# BRAND COLOR TOKENS (FIXNOW.ID OFFICIAL PALETTE)
-# ============================================================================
-COLOR_OCEAN_BLUE   = "#0169E9"  # Primary interactive accent, active pill border
-COLOR_PURE_WHITE   = "#FFFFFF"  # Card surfaces, inputs, light button fills
-COLOR_CLOVER_GREEN = "#25D366"  # Health GOOD status, WhatsApp hotline badge
-COLOR_JET_BLACK    = "#000000"  # Main typography, headers, primary metric values
-COLOR_CHALK_WHITE  = "#F4F4F4"  # Canvas window background, sidebar background
-COLOR_SLATE_TEXT   = "#5A6578"  # Secondary text, metric descriptions, units
-COLOR_SLATE_BORDER = "#E2E8F0"  # Subtle borders on cards and dividers
-COLOR_AMBER_WARN   = "#D97706"  # Warning status, high temperature
-COLOR_CRIMSON_DANGER = "#DC2626"# Danger status, critical errors, stop buttons
-
-MODERN_STYLE = """
-QMainWindow, QDialog {
-    background-color: #F4F4F4;
-    color: #000000;
-    font-family: 'Segoe UI', -apple-system, sans-serif;
-}
-
-QWidget {
-    color: #000000;
-    font-family: 'Segoe UI', -apple-system, sans-serif;
-}
-
-#SidebarFrame {
-    background-color: #F4F4F4;
-    border-right: 1px solid #E2E8F0;
-}
-
-#AppTitle {
-    font-size: 13px;
-    font-weight: 800;
-    color: #000000;
-    letter-spacing: 0.3px;
-}
-
-#AppSubtitle {
-    font-size: 9px;
-    font-weight: 700;
-    color: #0169E9;
-    letter-spacing: 0.8px;
-}
-
-QPushButton.NavBtn {
-    background-color: transparent;
-    color: #4A5568;
-    border: none;
-    border-radius: 6px;
-    padding: 6px 12px;
-    text-align: left;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-QPushButton.NavBtn:hover {
-    background-color: #EBEBEB;
-    color: #000000;
-}
-
-QPushButton.NavBtn:checked {
-    background-color: #FFFFFF;
-    color: #0169E9;
-    font-weight: 700;
-    border-left: 3px solid #0169E9;
-}
-
-#TopSystemInfoBar {
-    background-color: #FFFFFF;
-    border-bottom: 1px solid #E2E8F0;
-}
-
-#BannerTag {
-    font-size: 10px;
-    font-weight: 700;
-    color: #5A6578;
-    letter-spacing: 1px;
-}
-
-#BannerBrand {
-    font-size: 14px;
-    font-weight: 700;
-    color: #000000;
-}
-
-#BannerLoc {
-    font-size: 12px;
-    font-weight: 500;
-    color: #5A6578;
-}
-
-#BannerPhone {
-    font-size: 14px;
-    font-weight: 700;
-    color: #25D366;
-}
-
-QFrame.Card {
-    background-color: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 8px;
-    padding: 14px;
-}
-
-QLabel.CardTitle {
-    font-size: 14px;
-    font-weight: 700;
-    color: #000000;
-}
-
-QLabel.MetricValue {
-    font-size: 26px;
-    font-weight: 700;
-    color: #000000;
-}
-
-QLabel.MetricLabel {
-    font-size: 11px;
-    color: #5A6578;
-    font-weight: 600;
-}
-
-QPushButton.PrimaryBtn {
-    background-color: #0169E9;
-    color: #FFFFFF;
-    border: none;
-    border-radius: 6px;
-    padding: 7px 18px;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-QPushButton.PrimaryBtn:hover {
-    background-color: #0059C6;
-}
-
-QPushButton.PrimaryBtn:pressed {
-    background-color: #004BB0;
-}
-
-QPushButton.SecondaryBtn {
-    background-color: #FFFFFF;
-    color: #000000;
-    border: 1px solid #CBD5E1;
-    border-radius: 6px;
-    padding: 7px 18px;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-QPushButton.SecondaryBtn:hover {
-    background-color: #F8FAFC;
-    border-color: #94A3B8;
-}
-
-QPushButton.DangerBtn {
-    background-color: #DC2626;
-    color: #FFFFFF;
-    border: none;
-    border-radius: 6px;
-    padding: 7px 18px;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-QPushButton.DangerBtn:hover {
-    background-color: #B91C1C;
-}
-
-QProgressBar {
-    background-color: #E2E8F0;
-    border: 1px solid #CBD5E1;
-    border-radius: 4px;
-    text-align: center;
-    color: #000000;
-    font-weight: bold;
-    height: 18px;
-}
-
-QProgressBar::chunk {
-    background-color: #0169E9;
-    border-radius: 3px;
-}
-
-QScrollArea {
-    border: none;
-    background-color: #F4F4F4;
-}
-
-QScrollArea > QWidget > QWidget {
-    background-color: #F4F4F4;
-}
-
-QComboBox {
-    background-color: #FFFFFF;
-    color: #000000;
-    border: 1px solid #CBD5E1;
-    border-radius: 6px;
-    padding: 5px 12px 5px 10px;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-QComboBox:hover {
-    border-color: #0169E9;
-    background-color: #FFFFFF;
-}
-
-QComboBox:focus {
-    border: 1px solid #0169E9;
-}
-
-QComboBox::drop-down {
-    subcontrol-origin: padding;
-    subcontrol-position: top right;
-    width: 22px;
-    border-left: none;
-}
-
-QComboBox::down-arrow {
-    image: none;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 5px solid #5A6578;
-    width: 0px;
-    height: 0px;
-    margin-right: 6px;
-}
-
-QComboBox QAbstractItemView {
-    background-color: #FFFFFF;
-    color: #000000;
-    selection-background-color: #0169E9;
-    selection-color: #FFFFFF;
-    border: 1px solid #CBD5E1;
-    border-radius: 6px;
-    padding: 4px;
-    outline: none;
-}
-
-QScrollBar:vertical {
-    border: none;
-    background: #F4F4F4;
-    width: 8px;
-    margin: 0px;
-}
-
-QScrollBar::handle:vertical {
-    background: #CBD5E1;
-    min-height: 24px;
-    border-radius: 4px;
-}
-
-QScrollBar::handle:vertical:hover {
-    background: #94A3B8;
-}
-
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-    height: 0px;
-}
-"""
 
 
 # ============================================================================
@@ -594,7 +330,7 @@ NAV_ICONS_SVG = {
 def create_fluent_nav_icon(svg_path_data: str, size: int = 18) -> QIcon:
     """Membuat multi-state QIcon berbasis vektor SVG yang berubah warna saat aktif/hover."""
     icon = QIcon()
-    for stroke, state in [('#4A5568', QIcon.State.Off), ('#0169E9', QIcon.State.On)]:
+    for stroke, state in [(tq('$nav_text'), QIcon.State.Off), (tq('$primary'), QIcon.State.On)]:
         xml = f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{svg_path_data}</svg>'
         renderer = QSvgRenderer(QByteArray(xml.encode('utf-8')))
         pm = QPixmap(size, size)
@@ -640,9 +376,9 @@ class AboutFixNowDialog(QDialog):
         title_col = QVBoxLayout()
         title_col.setSpacing(2)
         lbl_app = QLabel("FixNow Diagnostics")
-        lbl_app.setStyleSheet("font-size: 20px; font-weight: 800; color: #000000;")
+        lbl_app.setStyleSheet(tq("font-size: 20px; font-weight: 800; color: $text;"))
         lbl_ver = QLabel(f"Version {__version__} Enterprise • Diagnostic & Benchmarking Suite")
-        lbl_ver.setStyleSheet("font-size: 11px; font-weight: 600; color: #0169E9;")
+        lbl_ver.setStyleSheet(tq("font-size: 11px; font-weight: 600; color: $primary;"))
         title_col.addWidget(lbl_app)
         title_col.addWidget(lbl_ver)
         brand_box.addLayout(title_col)
@@ -651,40 +387,40 @@ class AboutFixNowDialog(QDialog):
 
         # Service Card
         card = QFrame()
-        card.setStyleSheet("""
+        card.setStyleSheet(tq("""
             QFrame {
-                background-color: #FFFFFF;
-                border: 1px solid #E2E8F0;
+                background-color: $surface;
+                border: 1px solid $border;
                 border-radius: 8px;
                 padding: 16px;
             }
-        """)
+        """))
         c_layout = QVBoxLayout(card)
         c_layout.setSpacing(10)
 
         lbl_serv_title = QLabel("PUSAT SERVIS & DIAGNOSTIK LAPTOP")
-        lbl_serv_title.setStyleSheet("font-size: 10px; font-weight: 700; color: #5A6578; letter-spacing: 0.8px;")
+        lbl_serv_title.setStyleSheet(tq("font-size: 10px; font-weight: 700; color: $text_muted; letter-spacing: 0.8px;"))
         c_layout.addWidget(lbl_serv_title)
 
         lbl_brand_name = QLabel("FIXNOW.id Bandung")
-        lbl_brand_name.setStyleSheet("font-size: 16px; font-weight: 700; color: #000000;")
+        lbl_brand_name.setStyleSheet(tq("font-size: 16px; font-weight: 700; color: $text;"))
         c_layout.addWidget(lbl_brand_name)
 
         lbl_addr = QLabel("📍 Jl. Cikutra No. 290, Sukapada, Cibeunying Kidul, Kota Bandung")
-        lbl_addr.setStyleSheet("font-size: 12px; color: #000000; line-height: 1.4;")
+        lbl_addr.setStyleSheet(tq("font-size: 12px; color: $text; line-height: 1.4;"))
         lbl_addr.setWordWrap(True)
         c_layout.addWidget(lbl_addr)
 
         lbl_phone = QLabel("📞 WhatsApp / Hotline: 0851-3950-6080")
-        lbl_phone.setStyleSheet("font-size: 12px; font-weight: 700; color: #25D366;")
+        lbl_phone.setStyleSheet(tq("font-size: 12px; font-weight: 700; color: $success;"))
         c_layout.addWidget(lbl_phone)
 
         lbl_hours = QLabel("⏱️ Jam Kerja: Senin – Sabtu, 09:00 – 20:00 WIB")
-        lbl_hours.setStyleSheet("font-size: 11px; color: #5A6578;")
+        lbl_hours.setStyleSheet(tq("font-size: 11px; color: $text_muted;"))
         c_layout.addWidget(lbl_hours)
 
         lbl_desc = QLabel("Spesialis: Motherboard repair, reballing chipset, penggantian LCD/keyboard, reparasi engsel patah, service thermal, dan recovery data.")
-        lbl_desc.setStyleSheet("font-size: 11px; color: #5A6578; font-style: italic;")
+        lbl_desc.setStyleSheet(tq("font-size: 11px; color: $text_muted; font-style: italic;"))
         lbl_desc.setWordWrap(True)
         c_layout.addWidget(lbl_desc)
 
@@ -697,7 +433,7 @@ class AboutFixNowDialog(QDialog):
 
         btn_wa = QPushButton("Buka Chat WhatsApp")
         btn_wa.setProperty("class", "PrimaryBtn")
-        btn_wa.setStyleSheet("background-color: #25D366; color: #FFFFFF; font-weight: 700; padding: 10px 18px; border-radius: 6px;")
+        btn_wa.setStyleSheet(tq("background-color: $success; color: $surface; font-weight: 700; padding: 10px 18px; border-radius: 6px;"))
         btn_wa.clicked.connect(lambda: webbrowser.open("https://wa.me/6285139506080"))
         btn_box.addWidget(btn_wa)
 
@@ -745,68 +481,68 @@ class TopSystemInfoBar(QFrame):
 
         # Device Model Badge
         b_model = QLabel(f"💻  {specs['model']}")
-        b_model.setStyleSheet("font-size: 12px; font-weight: 700; color: #000000; background-color: #F8FAFC; border: 1px solid #E2E8F0; padding: 4px 10px; border-radius: 6px;")
+        b_model.setStyleSheet(tq("font-size: 12px; font-weight: 700; color: $text; background-color: $idle_bg; border: 1px solid $border; padding: 4px 10px; border-radius: 6px;"))
         layout.addWidget(b_model)
 
         # CPU Spec
         b_cpu = QLabel(f"⚡  {specs['cpu']}")
-        b_cpu.setStyleSheet("font-size: 11px; font-weight: 600; color: #000000; background-color: #F8FAFC; border: 1px solid #E2E8F0; padding: 4px 9px; border-radius: 6px;")
+        b_cpu.setStyleSheet(tq("font-size: 11px; font-weight: 600; color: $text; background-color: $idle_bg; border: 1px solid $border; padding: 4px 9px; border-radius: 6px;"))
         layout.addWidget(b_cpu)
 
         # RAM Spec
         b_ram = QLabel(f"🧠  {specs['ram']}")
-        b_ram.setStyleSheet("font-size: 11px; font-weight: 600; color: #000000; background-color: #F8FAFC; border: 1px solid #E2E8F0; padding: 4px 9px; border-radius: 6px;")
+        b_ram.setStyleSheet(tq("font-size: 11px; font-weight: 600; color: $text; background-color: $idle_bg; border: 1px solid $border; padding: 4px 9px; border-radius: 6px;"))
         layout.addWidget(b_ram)
 
         # OS Spec
         b_os = QLabel(f"🪟  {specs['os']}")
-        b_os.setStyleSheet("font-size: 11px; font-weight: 500; color: #5A6578; background-color: #F8FAFC; border: 1px solid #E2E8F0; padding: 4px 9px; border-radius: 6px;")
+        b_os.setStyleSheet(tq("font-size: 11px; font-weight: 500; color: $text_muted; background-color: $idle_bg; border: 1px solid $border; padding: 4px 9px; border-radius: 6px;"))
         layout.addWidget(b_os)
 
         layout.addStretch()
 
         # FIXNOW.id Hotline Badge
         wa_badge = QLabel("💬 WA: 0851-3950-6080")
-        wa_badge.setStyleSheet("font-size: 11px; font-weight: 700; color: #25D366; background-color: #E8FBF0; border: 1px solid #A7F3D0; padding: 4px 10px; border-radius: 6px;")
+        wa_badge.setStyleSheet(tq("font-size: 11px; font-weight: 700; color: $success; background-color: $c_e8fbf0; border: 1px solid $success_border; padding: 4px 10px; border-radius: 6px;"))
         layout.addWidget(wa_badge)
 
         # Cetak Laporan Laptop (PDF) Button
         btn_report = QPushButton("📄 Cetak Laporan (PDF)")
-        btn_report.setStyleSheet("""
+        btn_report.setStyleSheet(tq("""
             QPushButton {
-                background-color: #0169E9;
-                color: #FFFFFF;
-                border: 1px solid #0056C2;
+                background-color: $primary;
+                color: $surface;
+                border: 1px solid $c_0056c2;
                 border-radius: 6px;
                 padding: 4px 12px;
                 font-size: 11px;
                 font-weight: 700;
             }
             QPushButton:hover {
-                background-color: #0056C2;
+                background-color: $c_0056c2;
             }
-        """)
+        """))
         btn_report.clicked.connect(self._open_export_report)
         layout.addWidget(btn_report)
 
         # About FixNow Button
         btn_about = QPushButton("ℹ️ Tentang FixNow")
         btn_about.setProperty("class", "SecondaryBtn")
-        btn_about.setStyleSheet("""
+        btn_about.setStyleSheet(tq("""
             QPushButton {
-                background-color: #FFFFFF;
-                color: #000000;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                color: $text;
+                border: 1px solid $border_strong;
                 border-radius: 6px;
                 padding: 4px 12px;
                 font-size: 11px;
                 font-weight: 600;
             }
             QPushButton:hover {
-                background-color: #F8FAFC;
-                border-color: #94A3B8;
+                background-color: $idle_bg;
+                border-color: $slate_400;
             }
-        """)
+        """))
         btn_about.clicked.connect(self._open_about)
         layout.addWidget(btn_about)
 
@@ -890,49 +626,49 @@ class VirtualKeyBadge(QLabel):
 
     def update_style(self):
         if self.is_active:
-            self.setStyleSheet("""
-                background-color: #0D9488;
-                color: #F0FDFA;
+            self.setStyleSheet(tq("""
+                background-color: $teal_600;
+                color: $teal_50;
                 font-weight: 700;
-                border: 1px solid #14B8A6;
-                border-bottom: 2px solid #0F766E;
+                border: 1px solid $teal_500;
+                border-bottom: 2px solid $teal_700;
                 border-radius: 5px;
                 font-size: 11px;
                 padding: 2px;
-            """)
+            """))
         elif self.is_tested:
-            self.setStyleSheet("""
-                background-color: #115E59;
-                color: #5EEAD4;
+            self.setStyleSheet(tq("""
+                background-color: $teal_800;
+                color: $teal_300;
                 font-weight: 700;
-                border: 1px solid #14B8A6;
-                border-bottom: 2px solid #0F766E;
+                border: 1px solid $teal_500;
+                border-bottom: 2px solid $teal_700;
                 border-radius: 5px;
                 font-size: 11px;
                 padding: 2px;
-            """)
+            """))
         elif self.is_accent:
-            self.setStyleSheet("""
-                background-color: #1E293B;
-                color: #94A3B8;
+            self.setStyleSheet(tq("""
+                background-color: $slate_800;
+                color: $slate_400;
                 font-weight: 600;
-                border: 1px solid #334155;
-                border-bottom: 2px solid #1E293B;
+                border: 1px solid $slate_700;
+                border-bottom: 2px solid $slate_800;
                 border-radius: 5px;
                 font-size: 11px;
                 padding: 2px;
-            """)
+            """))
         else:
-            self.setStyleSheet("""
-                background-color: #1E293B;
-                color: #CBD5E1;
+            self.setStyleSheet(tq("""
+                background-color: $slate_800;
+                color: $border_strong;
                 font-weight: 500;
-                border: 1px solid #334155;
-                border-bottom: 2px solid #1E293B;
+                border: 1px solid $slate_700;
+                border-bottom: 2px solid $slate_800;
                 border-radius: 5px;
                 font-size: 11px;
                 padding: 2px;
-            """)
+            """))
 
 
 class KeyboardTesterTab(QWidget):
@@ -996,7 +732,7 @@ class KeyboardTesterTab(QWidget):
         h_layout.addStretch()
 
         self.stat_label = QLabel("0 Tombol & Klik Terverifikasi")
-        self.stat_label.setStyleSheet("font-size: 13px; font-weight: bold; color: #059669; padding-right: 12px;")
+        self.stat_label.setStyleSheet(tq("font-size: 13px; font-weight: bold; color: $success_text; padding-right: 12px;"))
         h_layout.addWidget(self.stat_label)
 
         self.reset_btn = QPushButton("Reset Tes")
@@ -1017,37 +753,37 @@ class KeyboardTesterTab(QWidget):
         # Col 0: Tombol Terakhir Ditekan
         b0 = QHBoxLayout(); b0.setSpacing(6)
         lbl_last = QLabel("TERAKHIR:")
-        lbl_last.setStyleSheet("color: #64748B; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;")
+        lbl_last.setStyleSheet(tq("color: $idle; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;"))
         self.val_last_key = QLabel("-")
-        self.val_last_key.setStyleSheet("font-size: 14px; font-weight: 800; color: #1E40AF;")
+        self.val_last_key.setStyleSheet(tq("font-size: 14px; font-weight: 800; color: $blue_800;"))
         b0.addWidget(lbl_last)
         b0.addWidget(self.val_last_key)
         info_layout.addLayout(b0)
 
         # Separator
-        sep1 = QFrame(); sep1.setFrameShape(QFrame.Shape.VLine); sep1.setStyleSheet("color: #CBD5E1;")
+        sep1 = QFrame(); sep1.setFrameShape(QFrame.Shape.VLine); sep1.setStyleSheet(tq("color: $border_strong;"))
         info_layout.addWidget(sep1)
 
         # Col 1: Tombol Aktif / Ghosting
         b1 = QHBoxLayout(); b1.setSpacing(6)
         lbl_held = QLabel("AKTIF (GHOSTING):")
-        lbl_held.setStyleSheet("color: #64748B; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;")
+        lbl_held.setStyleSheet(tq("color: $idle; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;"))
         self.val_held_keys = QLabel("None")
-        self.val_held_keys.setStyleSheet("font-size: 13px; font-weight: 700; color: #D97706;")
+        self.val_held_keys.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $warning;"))
         b1.addWidget(lbl_held)
         b1.addWidget(self.val_held_keys)
         info_layout.addLayout(b1)
 
         # Separator
-        sep2 = QFrame(); sep2.setFrameShape(QFrame.Shape.VLine); sep2.setStyleSheet("color: #CBD5E1;")
+        sep2 = QFrame(); sep2.setFrameShape(QFrame.Shape.VLine); sep2.setStyleSheet(tq("color: $border_strong;"))
         info_layout.addWidget(sep2)
 
         # Col 2: Scan Code
         b2 = QHBoxLayout(); b2.setSpacing(6)
         lbl_code = QLabel("SCAN & CODE:")
-        lbl_code.setStyleSheet("color: #64748B; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;")
+        lbl_code.setStyleSheet(tq("color: $idle; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;"))
         self.val_code = QLabel("Key: - | Scan: -")
-        self.val_code.setStyleSheet("font-size: 11px; font-weight: 600; color: #334155; font-family: 'Consolas', monospace;")
+        self.val_code.setStyleSheet(tq("font-size: 11px; font-weight: 600; color: $slate_700; font-family: 'Consolas', monospace;"))
         b2.addWidget(lbl_code)
         b2.addWidget(self.val_code)
         info_layout.addLayout(b2)
@@ -1058,14 +794,14 @@ class KeyboardTesterTab(QWidget):
         # Visual Keyboard Layout Deck
         self.kb_card = QFrame()
         self.kb_card.setProperty("class", "Card")
-        self.kb_card.setStyleSheet("""
+        self.kb_card.setStyleSheet(tq("""
             QFrame.Card {
-                background-color: #0F172A;
-                border: 1px solid #1E293B;
+                background-color: $slate_900;
+                border: 1px solid $slate_800;
                 border-radius: 10px;
                 padding: 10px;
             }
-        """)
+        """))
 
         # Main deck layout: Vertical to cleanly stack Media row above Keyboard & Touchpad
         deck_layout = QVBoxLayout(self.kb_card)
@@ -1198,14 +934,14 @@ class KeyboardTesterTab(QWidget):
 
         tp_frame = QFrame()
         tp_frame.setObjectName("TouchpadFrame")
-        tp_frame.setStyleSheet("""
+        tp_frame.setStyleSheet(tq("""
             #TouchpadFrame {
-                background-color: #0B132B;
-                border: 1px solid #1E293B;
+                background-color: $c_0b132b;
+                border: 1px solid $slate_800;
                 border-radius: 6px;
                 padding: 2px;
             }
-        """)
+        """))
         tp_box = QHBoxLayout(tp_frame)
         tp_box.setContentsMargins(4, 3, 4, 3)
         tp_box.setSpacing(5)
@@ -1602,7 +1338,7 @@ class SpeakerTesterTab(QWidget):
         h_layout.addWidget(title)
         h_layout.addStretch()
         self.audio_status = QLabel("Status Audio: Siap")
-        self.audio_status.setStyleSheet("font-size: 13px; font-weight: 700; color: #059669;")
+        self.audio_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $success_text;"))
         h_layout.addWidget(self.audio_status)
         layout.addWidget(header)
 
@@ -1618,7 +1354,7 @@ class SpeakerTesterTab(QWidget):
         l_layout.setSpacing(14)
 
         lbl_left = QLabel("Speaker Kiri")
-        lbl_left.setStyleSheet("font-size: 16px; font-weight: 700; color: #1E40AF;")
+        lbl_left.setStyleSheet(tq("font-size: 16px; font-weight: 700; color: $blue_800;"))
         lbl_left.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.btn_test_left = QPushButton("Test Speaker Kiri")
@@ -1636,7 +1372,7 @@ class SpeakerTesterTab(QWidget):
         r_layout.setSpacing(14)
 
         lbl_right = QLabel("Speaker Kanan")
-        lbl_right.setStyleSheet("font-size: 16px; font-weight: 700; color: #1E40AF;")
+        lbl_right.setStyleSheet(tq("font-size: 16px; font-weight: 700; color: $blue_800;"))
         lbl_right.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.btn_test_right = QPushButton("Test Speaker Kanan")
@@ -1679,13 +1415,13 @@ class SpeakerTesterTab(QWidget):
         if success:
             ch_label = "Kiri" if channel == "left" else ("Kanan" if channel == "right" else "Stereo")
             self.audio_status.setText(f"Status Audio: Memutar ({ch_label})")
-            self.audio_status.setStyleSheet("font-size: 13px; font-weight: 700; color: #1E40AF;")
+            self.audio_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $blue_800;"))
             
             dur_ms = int(dur * 1000) + 300
             QTimer.singleShot(dur_ms, self.reset_audio_status)
         else:
             self.audio_status.setText("Status Audio: Gagal")
-            self.audio_status.setStyleSheet("font-size: 13px; font-weight: 700; color: #EF4444;")
+            self.audio_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $danger_text;"))
 
     def stop_sound(self):
         self.sound_engine.stop()
@@ -1693,7 +1429,7 @@ class SpeakerTesterTab(QWidget):
 
     def reset_audio_status(self):
         self.audio_status.setText("Status Audio: Siap")
-        self.audio_status.setStyleSheet("font-size: 13px; font-weight: 700; color: #059669;")
+        self.audio_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $success_text;"))
 
 
 # ============================================================================
@@ -1815,7 +1551,7 @@ class LCDTesterTab(QWidget):
         c_layout.setSpacing(16)
 
         c_title = QLabel("Instruksi Pengujian Layar Penuh:")
-        c_title.setStyleSheet("font-size: 15px; font-weight: bold; color: #0F172A;")
+        c_title.setStyleSheet(tq("font-size: 15px; font-weight: bold; color: $slate_900;"))
         c_layout.addWidget(c_title)
 
         steps = [
@@ -1827,7 +1563,7 @@ class LCDTesterTab(QWidget):
         ]
         for step in steps:
             lbl_step = QLabel(step)
-            lbl_step.setStyleSheet("color: #475569; font-size: 13px; line-height: 1.5;")
+            lbl_step.setStyleSheet(tq("color: $slate_600; font-size: 13px; line-height: 1.5;"))
             c_layout.addWidget(lbl_step)
 
         c_layout.addSpacing(10)
@@ -1882,22 +1618,22 @@ class WebcamTesterTab(QWidget):
         ctrl_layout.setSpacing(12)
 
         lbl_device = QLabel("Pilih Kamera:")
-        lbl_device.setStyleSheet("font-weight: 600; font-size: 13px; color: #1E293B;")
+        lbl_device.setStyleSheet(tq("font-weight: 600; font-size: 13px; color: $slate_800;"))
         ctrl_layout.addWidget(lbl_device)
 
         self.combo_cameras = QComboBox()
         self.combo_cameras.setMinimumWidth(260)
         self.combo_cameras.setFixedHeight(36)
-        self.combo_cameras.setStyleSheet("""
+        self.combo_cameras.setStyleSheet(tq("""
             QComboBox {
-                background-color: #F8FAFC;
-                border: 1px solid #CBD5E1;
+                background-color: $idle_bg;
+                border: 1px solid $border_strong;
                 border-radius: 6px;
                 padding: 4px 10px;
                 font-size: 12px;
-                color: #0F172A;
+                color: $slate_900;
             }
-        """)
+        """))
         ctrl_layout.addWidget(self.combo_cameras)
 
         self.btn_refresh = QPushButton("Segarkan")
@@ -1917,15 +1653,15 @@ class WebcamTesterTab(QWidget):
         ctrl_layout.addStretch()
 
         self.lbl_status_badge = QLabel("Kamera Siap")
-        self.lbl_status_badge.setStyleSheet("""
-            background-color: #F1F5F9;
-            color: #475569;
+        self.lbl_status_badge.setStyleSheet(tq("""
+            background-color: $slate_100;
+            color: $slate_600;
             font-size: 12px;
             font-weight: 600;
             padding: 6px 12px;
-            border: 1px solid #CBD5E1;
+            border: 1px solid $border_strong;
             border-radius: 6px;
-        """)
+        """))
         ctrl_layout.addWidget(self.lbl_status_badge)
 
         layout.addWidget(ctrl_card)
@@ -1938,21 +1674,21 @@ class WebcamTesterTab(QWidget):
 
         self.video_widget = QVideoWidget()
         self.video_widget.setMinimumHeight(380)
-        self.video_widget.setStyleSheet("""
-            background-color: #0F172A;
+        self.video_widget.setStyleSheet(tq("""
+            background-color: $slate_900;
             border-radius: 8px;
-        """)
+        """))
         view_layout.addWidget(self.video_widget)
 
         # Information / guidance note inside card
         info_row = QHBoxLayout()
         self.lbl_info = QLabel("Feed video nonaktif.")
-        self.lbl_info.setStyleSheet("color: #64748B; font-size: 12px; font-weight: 500;")
+        self.lbl_info.setStyleSheet(tq("color: $idle; font-size: 12px; font-weight: 500;"))
         info_row.addWidget(self.lbl_info)
         info_row.addStretch()
 
         lbl_tips = QLabel("Catatan: Periksa privacy shutter fisik jika layar gelap.")
-        lbl_tips.setStyleSheet("color: #94A3B8; font-size: 11px;")
+        lbl_tips.setStyleSheet(tq("color: $slate_400; font-size: 11px;"))
         info_row.addWidget(lbl_tips)
         view_layout.addLayout(info_row)
 
@@ -1972,13 +1708,13 @@ class WebcamTesterTab(QWidget):
             self.combo_cameras.addItem("Tidak Ada Kamera Terdeteksi")
             self.btn_toggle.setEnabled(False)
             self.lbl_status_badge.setText("Kamera Tidak Terdeteksi")
-            self.lbl_status_badge.setStyleSheet("background-color: #FEE2E2; color: #DC2626; border: 1px solid #FCA5A5; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 6px;")
+            self.lbl_status_badge.setStyleSheet(tq("background-color: $red_100; color: $danger; border: 1px solid $red_300; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 6px;"))
         else:
             for d in self.cameras_list:
                 self.combo_cameras.addItem(d.description())
             self.btn_toggle.setEnabled(True)
             self.lbl_status_badge.setText(f"{len(self.cameras_list)} Kamera Tersedia")
-            self.lbl_status_badge.setStyleSheet("background-color: #F1F5F9; color: #475569; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid #CBD5E1; border-radius: 6px;")
+            self.lbl_status_badge.setStyleSheet(tq("background-color: $slate_100; color: $slate_600; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $border_strong; border-radius: 6px;"))
 
     def toggle_camera(self):
         if self.is_running:
@@ -2001,16 +1737,16 @@ class WebcamTesterTab(QWidget):
             self.camera.start()
             self.is_running = True
             self.btn_toggle.setText("Hentikan Kamera")
-            self.btn_toggle.setStyleSheet("""
-                background-color: #EF4444;
-                color: #FFFFFF;
+            self.btn_toggle.setStyleSheet(tq("""
+                background-color: $danger;
+                color: $surface;
                 border: none;
                 border-radius: 6px;
                 padding: 8px 16px;
                 font-weight: 600;
-            """)
+            """))
             self.lbl_status_badge.setText("Kamera Aktif")
-            self.lbl_status_badge.setStyleSheet("background-color: #DCFCE7; color: #15803D; border: 1px solid #86EFAC; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 6px;")
+            self.lbl_status_badge.setStyleSheet(tq("background-color: $green_100; color: $green_700; border: 1px solid $green_300; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 6px;"))
             self.lbl_info.setText(f"Feed Aktif: {device.description()}")
         except Exception as e:
             log.debug("WebcamTesterTab.start_camera gagal", exc_info=True)
@@ -2029,7 +1765,7 @@ class WebcamTesterTab(QWidget):
         self.btn_toggle.setText("Mulai Kamera")
         self.btn_toggle.setStyleSheet("")
         self.lbl_status_badge.setText("Kamera Nonaktif")
-        self.lbl_status_badge.setStyleSheet("background-color: #F1F5F9; color: #475569; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid #CBD5E1; border-radius: 6px;")
+        self.lbl_status_badge.setStyleSheet(tq("background-color: $slate_100; color: $slate_600; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $border_strong; border-radius: 6px;"))
         self.lbl_info.setText("Feed video dihentikan.")
 
 
@@ -2075,22 +1811,22 @@ class MicrophoneTesterTab(QWidget):
         dev_layout.setSpacing(12)
 
         lbl_mic = QLabel("Pilih Mikrofon:")
-        lbl_mic.setStyleSheet("font-weight: 600; font-size: 13px; color: #1E293B;")
+        lbl_mic.setStyleSheet(tq("font-weight: 600; font-size: 13px; color: $slate_800;"))
         dev_layout.addWidget(lbl_mic)
 
         self.combo_mics = QComboBox()
         self.combo_mics.setMinimumWidth(280)
         self.combo_mics.setFixedHeight(36)
-        self.combo_mics.setStyleSheet("""
+        self.combo_mics.setStyleSheet(tq("""
             QComboBox {
-                background-color: #F8FAFC;
-                border: 1px solid #CBD5E1;
+                background-color: $idle_bg;
+                border: 1px solid $border_strong;
                 border-radius: 6px;
                 padding: 4px 10px;
                 font-size: 12px;
-                color: #0F172A;
+                color: $slate_900;
             }
-        """)
+        """))
         dev_layout.addWidget(self.combo_mics)
 
         btn_refresh = QPushButton("Segarkan")
@@ -2117,11 +1853,11 @@ class MicrophoneTesterTab(QWidget):
 
         vu_header = QHBoxLayout()
         vu_title = QLabel("Level Intensitas Suara Real-Time (VU Meter):")
-        vu_title.setStyleSheet("font-size: 14px; font-weight: 700; color: #0F172A;")
+        vu_title.setStyleSheet(tq("font-size: 14px; font-weight: 700; color: $slate_900;"))
         vu_header.addWidget(vu_title)
         vu_header.addStretch()
         self.val_level_pct = QLabel("0 %")
-        self.val_level_pct.setStyleSheet("font-size: 18px; font-weight: 700; color: #1E40AF;")
+        self.val_level_pct.setStyleSheet(tq("font-size: 18px; font-weight: 700; color: $blue_800;"))
         vu_header.addWidget(self.val_level_pct)
         vu_layout.addLayout(vu_header)
 
@@ -2131,21 +1867,21 @@ class MicrophoneTesterTab(QWidget):
         self.bar_level.setValue(0)
         self.bar_level.setFixedHeight(24)
         self.bar_level.setTextVisible(False)
-        self.bar_level.setStyleSheet("""
+        self.bar_level.setStyleSheet(tq("""
             QProgressBar {
-                background-color: #E2E8F0;
-                border: 1px solid #CBD5E1;
+                background-color: $border;
+                border: 1px solid $border_strong;
                 border-radius: 6px;
             }
             QProgressBar::chunk {
-                background-color: #059669;
+                background-color: $success;
                 border-radius: 5px;
             }
-        """)
+        """))
         vu_layout.addWidget(self.bar_level)
 
         self.lbl_mic_hint = QLabel("Monitoring audio nonaktif.")
-        self.lbl_mic_hint.setStyleSheet("color: #64748B; font-size: 12px;")
+        self.lbl_mic_hint.setStyleSheet(tq("color: $idle; font-size: 12px;"))
         vu_layout.addWidget(self.lbl_mic_hint)
 
         layout.addWidget(vu_card)
@@ -2157,7 +1893,7 @@ class MicrophoneTesterTab(QWidget):
         rec_layout.setSpacing(14)
 
         rec_title = QLabel("Uji Rekam & Putar Ulang (Loopback Quality Check):")
-        rec_title.setStyleSheet("font-size: 14px; font-weight: 700; color: #0F172A;")
+        rec_title.setStyleSheet(tq("font-size: 14px; font-weight: 700; color: $slate_900;"))
         rec_layout.addWidget(rec_title)
 
 
@@ -2180,7 +1916,7 @@ class MicrophoneTesterTab(QWidget):
         rec_layout.addLayout(action_row)
 
         self.lbl_rec_status = QLabel("Status: Siap merekam.")
-        self.lbl_rec_status.setStyleSheet("font-size: 12px; font-weight: 600; color: #334155;")
+        self.lbl_rec_status.setStyleSheet(tq("font-size: 12px; font-weight: 600; color: $slate_700;"))
         rec_layout.addWidget(self.lbl_rec_status)
 
         layout.addWidget(rec_card)
@@ -2229,7 +1965,7 @@ class MicrophoneTesterTab(QWidget):
 
             self.is_monitoring = True
             self.btn_toggle_mon.setText("Hentikan Monitor")
-            self.btn_toggle_mon.setStyleSheet("background-color: #E2E8F0; color: #1E293B;")
+            self.btn_toggle_mon.setStyleSheet(tq("background-color: $border; color: $slate_800;"))
             self.lbl_mic_hint.setText(f"Monitoring aktif: {device.description()}")
         except Exception as e:
             log.debug("MicrophoneTesterTab.start_monitoring gagal", exc_info=True)
@@ -2273,23 +2009,23 @@ class MicrophoneTesterTab(QWidget):
 
             # Update level color based on volume
             if pct > 80:
-                chunk_color = "#EF4444"
+                chunk_color = tq("$danger")
             elif pct > 50:
-                chunk_color = "#F59E0B"
+                chunk_color = tq("$warning")
             else:
-                chunk_color = "#059669"
+                chunk_color = tq("$success")
 
-            self.bar_level.setStyleSheet(f"""
+            self.bar_level.setStyleSheet(tq(f"""
                 QProgressBar {{
-                    background-color: #E2E8F0;
-                    border: 1px solid #CBD5E1;
+                    background-color: $border;
+                    border: 1px solid $border_strong;
                     border-radius: 6px;
                 }}
                 QProgressBar::chunk {{
                     background-color: {chunk_color};
                     border-radius: 5px;
                 }}
-            """)
+            """))
 
     def start_loopback_test(self):
         if not self.is_monitoring:
@@ -2302,7 +2038,7 @@ class MicrophoneTesterTab(QWidget):
         self.btn_play_sample.setEnabled(False)
 
         self.lbl_rec_status.setText("🔴 Merekam input audio (5 detik)...")
-        self.lbl_rec_status.setStyleSheet("font-size: 13px; font-weight: 700; color: #DC2626;")
+        self.lbl_rec_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $danger;"))
         self.rec_timer.start(1000)
 
     def _rec_tick(self):
@@ -2323,7 +2059,7 @@ class MicrophoneTesterTab(QWidget):
                 wf.writeframes(self.rec_buffer)
 
             self.lbl_rec_status.setText("🔊 Memutar kembali rekaman audio...")
-            self.lbl_rec_status.setStyleSheet("font-size: 13px; font-weight: 700; color: #2563EB;")
+            self.lbl_rec_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $blue_600;"))
             self.btn_play_sample.setEnabled(True)
             self.btn_rec_test.setEnabled(True)
 
@@ -2339,12 +2075,12 @@ class MicrophoneTesterTab(QWidget):
 
     def _playback_finished(self):
         self.lbl_rec_status.setText("Selesai memutar rekaman audio.")
-        self.lbl_rec_status.setStyleSheet("font-size: 12px; font-weight: 600; color: #059669;")
+        self.lbl_rec_status.setStyleSheet(tq("font-size: 12px; font-weight: 600; color: $success_text;"))
 
     def play_last_sample(self):
         if os.path.exists(self.temp_wav_path):
             self.lbl_rec_status.setText("🔊 Memutar kembali sampel rekaman...")
-            self.lbl_rec_status.setStyleSheet("font-size: 13px; font-weight: 700; color: #2563EB;")
+            self.lbl_rec_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $blue_600;"))
             winsound.PlaySound(self.temp_wav_path, winsound.SND_FILENAME | winsound.SND_ASYNC)
             QTimer.singleShot(5500, self._playback_finished)
 
@@ -2402,7 +2138,7 @@ class BatteryHealthTab(QWidget):
         self.lbl_percent = QLabel("--%")
         self.lbl_percent.setProperty("class", "MetricValue")
         self.lbl_status = QLabel("Status: Membaca...")
-        self.lbl_status.setStyleSheet("font-size: 14px; font-weight: 600; color: #334155;")
+        self.lbl_status.setStyleSheet(tq("font-size: 14px; font-weight: 600; color: $slate_700;"))
         top_row.addWidget(self.lbl_percent)
         top_row.addSpacing(20)
         top_row.addWidget(self.lbl_status)
@@ -2428,7 +2164,7 @@ class BatteryHealthTab(QWidget):
         self.val_health = QLabel("-- %")
         self.val_health.setProperty("class", "MetricValue")
         self.sub_health = QLabel("Full Charge / Design")
-        self.sub_health.setStyleSheet("color: #64748B; font-size: 11px;")
+        self.sub_health.setStyleSheet(tq("color: $idle; font-size: 11px;"))
         ch_layout.addWidget(lbl_h_title)
         ch_layout.addWidget(self.val_health)
         ch_layout.addWidget(self.sub_health)
@@ -2441,9 +2177,9 @@ class BatteryHealthTab(QWidget):
         lbl_d_title = QLabel("Design Capacity")
         lbl_d_title.setProperty("class", "MetricLabel")
         self.val_design_cap = QLabel("-- mWh")
-        self.val_design_cap.setStyleSheet("font-size: 20px; font-weight: bold; color: #0F172A;")
+        self.val_design_cap.setStyleSheet(tq("font-size: 20px; font-weight: bold; color: $slate_900;"))
         self.sub_design = QLabel("Kapasitas bawaan pabrik")
-        self.sub_design.setStyleSheet("color: #64748B; font-size: 11px;")
+        self.sub_design.setStyleSheet(tq("color: $idle; font-size: 11px;"))
         cd_layout.addWidget(lbl_d_title)
         cd_layout.addWidget(self.val_design_cap)
         cd_layout.addWidget(self.sub_design)
@@ -2456,9 +2192,9 @@ class BatteryHealthTab(QWidget):
         lbl_f_title = QLabel("Full Charge Capacity")
         lbl_f_title.setProperty("class", "MetricLabel")
         self.val_full_cap = QLabel("-- mWh")
-        self.val_full_cap.setStyleSheet("font-size: 20px; font-weight: bold; color: #0F172A;")
+        self.val_full_cap.setStyleSheet(tq("font-size: 20px; font-weight: bold; color: $slate_900;"))
         self.sub_full = QLabel("Kapasitas maksimum saat ini")
-        self.sub_full.setStyleSheet("color: #64748B; font-size: 11px;")
+        self.sub_full.setStyleSheet(tq("color: $idle; font-size: 11px;"))
         cf_layout.addWidget(lbl_f_title)
         cf_layout.addWidget(self.val_full_cap)
         cf_layout.addWidget(self.sub_full)
@@ -2471,9 +2207,9 @@ class BatteryHealthTab(QWidget):
         lbl_t_title = QLabel("Estimasi Sisa Waktu")
         lbl_t_title.setProperty("class", "MetricLabel")
         self.val_time = QLabel("--")
-        self.val_time.setStyleSheet("font-size: 20px; font-weight: bold; color: #0F172A;")
+        self.val_time.setStyleSheet(tq("font-size: 20px; font-weight: bold; color: $slate_900;"))
         self.sub_time = QLabel("Sumber Daya: --")
-        self.sub_time.setStyleSheet("color: #64748B; font-size: 11px;")
+        self.sub_time.setStyleSheet(tq("color: $idle; font-size: 11px;"))
         ct_layout.addWidget(lbl_t_title)
         ct_layout.addWidget(self.val_time)
         ct_layout.addWidget(self.sub_time)
@@ -2486,9 +2222,9 @@ class BatteryHealthTab(QWidget):
         lbl_c_title = QLabel("Siklus Pengisian (Cycle Count)")
         lbl_c_title.setProperty("class", "MetricLabel")
         self.val_cycle = QLabel("-- Siklus")
-        self.val_cycle.setStyleSheet("font-size: 20px; font-weight: bold; color: #0F172A;")
+        self.val_cycle.setStyleSheet(tq("font-size: 20px; font-weight: bold; color: $slate_900;"))
         self.sub_cycle = QLabel("Jumlah siklus charge penuh baterai")
-        self.sub_cycle.setStyleSheet("color: #64748B; font-size: 11px;")
+        self.sub_cycle.setStyleSheet(tq("color: $idle; font-size: 11px;"))
         cc_layout.addWidget(lbl_c_title)
         cc_layout.addWidget(self.val_cycle)
         cc_layout.addWidget(self.sub_cycle)
@@ -2501,9 +2237,9 @@ class BatteryHealthTab(QWidget):
         lbl_w_title = QLabel("Tingkat Degradasi (Wear Level)")
         lbl_w_title.setProperty("class", "MetricLabel")
         self.val_wear = QLabel("-- %")
-        self.val_wear.setStyleSheet("font-size: 20px; font-weight: bold; color: #0F172A;")
+        self.val_wear.setStyleSheet(tq("font-size: 20px; font-weight: bold; color: $slate_900;"))
         self.sub_wear = QLabel("Penurunan kapasitas dari awal pabrik")
-        self.sub_wear.setStyleSheet("color: #64748B; font-size: 11px;")
+        self.sub_wear.setStyleSheet(tq("color: $idle; font-size: 11px;"))
         cw_layout.addWidget(lbl_w_title)
         cw_layout.addWidget(self.val_wear)
         cw_layout.addWidget(self.sub_wear)
@@ -2527,11 +2263,11 @@ class BatteryHealthTab(QWidget):
 
             # Color chunk based on percentage
             if pct <= 20:
-                color = "#EF4444"
+                color = tq("$danger")
             elif pct <= 50:
-                color = "#F59E0B"
+                color = tq("$warning")
             else:
-                color = "#059669"
+                color = tq("$success")
             self.progress_bar.setStyleSheet(f"QProgressBar::chunk {{ background-color: {color}; }}")
 
             if battery.secsleft > 0 and not is_plugged:
@@ -2570,13 +2306,13 @@ class BatteryHealthTab(QWidget):
             self.val_wear.setText(f"{wear:.1f} %")
 
             if health >= 80:
-                self.val_health.setStyleSheet("font-size: 28px; font-weight: 700; color: #059669;")
+                self.val_health.setStyleSheet(tq("font-size: 28px; font-weight: 700; color: $success_text;"))
                 self.sub_health.setText("Kondisi Prima (Good Condition)")
             elif health >= 60:
-                self.val_health.setStyleSheet("font-size: 28px; font-weight: 700; color: #F59E0B;")
+                self.val_health.setStyleSheet(tq("font-size: 28px; font-weight: 700; color: $warning_text;"))
                 self.sub_health.setText("Kondisi Normal (Fair)")
             else:
-                self.val_health.setStyleSheet("font-size: 28px; font-weight: 700; color: #EF4444;")
+                self.val_health.setStyleSheet(tq("font-size: 28px; font-weight: 700; color: $danger_text;"))
                 self.sub_health.setText("Degradasi Tinggi (Perlu Servis)")
             return
 
@@ -2641,10 +2377,10 @@ class ThermalCpuStressTab(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setStyleSheet("QScrollArea { border: none; background-color: #F4F4F4; }")
+        scroll.setStyleSheet(tq("QScrollArea { border: none; background-color: $canvas; }"))
 
         content = QWidget()
-        content.setStyleSheet("background-color: #F4F4F4;")
+        content.setStyleSheet(tq("background-color: $canvas;"))
         layout = QVBoxLayout(content)
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(10)
@@ -2664,7 +2400,7 @@ class ThermalCpuStressTab(QWidget):
         header_top_row.addStretch()
 
         self.lbl_sensor_source = QLabel("Sensor: Menghubungkan sensor temperatur real-time...")
-        self.lbl_sensor_source.setStyleSheet("color: #0169E9; font-size: 11px; font-weight: 600;")
+        self.lbl_sensor_source.setStyleSheet(tq("color: $primary; font-size: 11px; font-weight: 600;"))
         header_top_row.addWidget(self.lbl_sensor_source)
         h_layout.addLayout(header_top_row)
 
@@ -2686,7 +2422,7 @@ class ThermalCpuStressTab(QWidget):
 
         # Duration Picker
         lbl_dur = QLabel("Durasi Uji:")
-        lbl_dur.setStyleSheet("font-weight: 600; font-size: 12px; color: #000000;")
+        lbl_dur.setStyleSheet(tq("font-weight: 600; font-size: 12px; color: $text;"))
         ctrl_layout.addWidget(lbl_dur)
 
         self.combo_duration = QComboBox()
@@ -2704,7 +2440,7 @@ class ThermalCpuStressTab(QWidget):
 
         # Core/Threads Picker
         lbl_threads = QLabel("Beban Core:")
-        lbl_threads.setStyleSheet("font-weight: 600; font-size: 12px; color: #000000;")
+        lbl_threads.setStyleSheet(tq("font-weight: 600; font-size: 12px; color: $text;"))
         ctrl_layout.addWidget(lbl_threads)
 
         self.combo_threads = QComboBox()
@@ -2723,10 +2459,10 @@ class ThermalCpuStressTab(QWidget):
         self.btn_start = QPushButton("Mulai Stress Test")
         self.btn_start.setProperty("class", "DangerBtn")
         self.btn_start.setFixedHeight(32)
-        self.btn_start.setStyleSheet("""
+        self.btn_start.setStyleSheet(tq("""
             QPushButton {
-                background-color: #DC2626;
-                color: #FFFFFF;
+                background-color: $danger;
+                color: $surface;
                 font-weight: 700;
                 font-size: 12px;
                 border: none;
@@ -2734,43 +2470,43 @@ class ThermalCpuStressTab(QWidget):
                 padding: 6px 14px;
             }
             QPushButton:hover {
-                background-color: #B91C1C;
+                background-color: $danger_hover;
             }
             QPushButton:pressed {
-                background-color: #991B1B;
+                background-color: $red_800;
             }
             QPushButton:disabled {
-                background-color: #F1F5F9;
-                color: #94A3B8;
-                border: 1px solid #CBD5E1;
+                background-color: $slate_100;
+                color: $slate_400;
+                border: 1px solid $border_strong;
             }
-        """)
+        """))
         self.btn_start.clicked.connect(self.start_stress_test)
         ctrl_layout.addWidget(self.btn_start)
 
         self.btn_stop = QPushButton("Hentikan")
         self.btn_stop.setProperty("class", "SecondaryBtn")
         self.btn_stop.setFixedHeight(32)
-        self.btn_stop.setStyleSheet("""
+        self.btn_stop.setStyleSheet(tq("""
             QPushButton {
-                background-color: #FFFFFF;
-                color: #000000;
+                background-color: $surface;
+                color: $text;
                 font-weight: 600;
                 font-size: 12px;
-                border: 1px solid #CBD5E1;
+                border: 1px solid $border_strong;
                 border-radius: 6px;
                 padding: 6px 14px;
             }
             QPushButton:hover {
-                background-color: #F8FAFC;
-                border-color: #94A3B8;
+                background-color: $idle_bg;
+                border-color: $slate_400;
             }
             QPushButton:disabled {
-                background-color: #F1F5F9;
-                color: #94A3B8;
-                border: 1px solid #E2E8F0;
+                background-color: $slate_100;
+                color: $slate_400;
+                border: 1px solid $border;
             }
-        """)
+        """))
         self.btn_stop.setEnabled(False)
         self.btn_stop.clicked.connect(self.stop_stress_test)
         ctrl_layout.addWidget(self.btn_stop)
@@ -2778,15 +2514,15 @@ class ThermalCpuStressTab(QWidget):
         ctrl_layout.addStretch()
 
         self.lbl_status_badge = QLabel("Status: Standby")
-        self.lbl_status_badge.setStyleSheet("""
-            background-color: #F1F5F9;
-            color: #475569;
+        self.lbl_status_badge.setStyleSheet(tq("""
+            background-color: $slate_100;
+            color: $slate_600;
             font-size: 11px;
             font-weight: 600;
             padding: 4px 10px;
-            border: 1px solid #CBD5E1;
+            border: 1px solid $border_strong;
             border-radius: 5px;
-        """)
+        """))
         ctrl_layout.addWidget(self.lbl_status_badge)
 
         layout.addWidget(ctrl_card)
@@ -2804,16 +2540,16 @@ class ThermalCpuStressTab(QWidget):
         c1_layout.setContentsMargins(10, 8, 10, 8)
         c1_layout.setSpacing(3)
         lbl_c1 = QLabel("TEMPERATUR CPU")
-        lbl_c1.setStyleSheet("font-size: 10px; font-weight: 600; color: #64748B;")
+        lbl_c1.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
         self.val_temp = QLabel("-- °C")
-        self.val_temp.setStyleSheet("font-size: 20px; font-weight: 700; color: #059669;")
+        self.val_temp.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $success_text;"))
         self.bar_temp = QProgressBar()
         self.bar_temp.setRange(20, 105)
         self.bar_temp.setValue(35)
         self.bar_temp.setFixedHeight(5)
         self.bar_temp.setTextVisible(False)
         self.sub_temp_info = QLabel("Min: -- °C | Puncak: -- °C")
-        self.sub_temp_info.setStyleSheet("color: #64748B; font-size: 10px;")
+        self.sub_temp_info.setStyleSheet(tq("color: $idle; font-size: 10px;"))
         self.sub_temp_info.setWordWrap(True)
         c1_layout.addWidget(lbl_c1)
         c1_layout.addWidget(self.val_temp)
@@ -2830,16 +2566,16 @@ class ThermalCpuStressTab(QWidget):
         c2_layout.setContentsMargins(10, 8, 10, 8)
         c2_layout.setSpacing(3)
         lbl_c2 = QLabel("BEBAN CPU")
-        lbl_c2.setStyleSheet("font-size: 10px; font-weight: 600; color: #64748B;")
+        lbl_c2.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
         self.val_cpu_pct = QLabel("0 %")
-        self.val_cpu_pct.setStyleSheet("font-size: 20px; font-weight: 700; color: #0F172A;")
+        self.val_cpu_pct.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
         self.bar_cpu_load = QProgressBar()
         self.bar_cpu_load.setRange(0, 100)
         self.bar_cpu_load.setValue(0)
         self.bar_cpu_load.setFixedHeight(5)
         self.bar_cpu_load.setTextVisible(False)
         self.sub_cpu_info = QLabel("Threads: 0 | Real-time")
-        self.sub_cpu_info.setStyleSheet("color: #64748B; font-size: 10px;")
+        self.sub_cpu_info.setStyleSheet(tq("color: $idle; font-size: 10px;"))
         self.sub_cpu_info.setWordWrap(True)
         c2_layout.addWidget(lbl_c2)
         c2_layout.addWidget(self.val_cpu_pct)
@@ -2856,14 +2592,14 @@ class ThermalCpuStressTab(QWidget):
         c3_layout.setContentsMargins(10, 8, 10, 8)
         c3_layout.setSpacing(3)
         lbl_c3 = QLabel("FREKUENSI CLOCK")
-        lbl_c3.setStyleSheet("font-size: 10px; font-weight: 600; color: #64748B;")
+        lbl_c3.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
         self.val_freq = QLabel("-- GHz")
-        self.val_freq.setStyleSheet("font-size: 20px; font-weight: 700; color: #0F172A;")
+        self.val_freq.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
         self.bar_freq_placeholder = QWidget()
         self.bar_freq_placeholder.setFixedHeight(5)
         base_ghz = self.hub.snapshot().cpu_base_mhz / 1000.0
         self.sub_freq_info = QLabel(f"Base: {base_ghz:.2f} GHz | Turbo Dinamis")
-        self.sub_freq_info.setStyleSheet("color: #64748B; font-size: 10px;")
+        self.sub_freq_info.setStyleSheet(tq("color: $idle; font-size: 10px;"))
         self.sub_freq_info.setWordWrap(True)
         c3_layout.addWidget(lbl_c3)
         c3_layout.addWidget(self.val_freq)
@@ -2880,16 +2616,16 @@ class ThermalCpuStressTab(QWidget):
         c4_layout.setContentsMargins(10, 8, 10, 8)
         c4_layout.setSpacing(3)
         self.lbl_c4 = QLabel("PENGGUNAAN RAM")
-        self.lbl_c4.setStyleSheet("font-size: 10px; font-weight: 600; color: #64748B;")
+        self.lbl_c4.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
         self.val_metric4 = QLabel("-- %")
-        self.val_metric4.setStyleSheet("font-size: 20px; font-weight: 700; color: #0F172A;")
+        self.val_metric4.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
         self.bar_metric4 = QProgressBar()
         self.bar_metric4.setRange(0, 100)
         self.bar_metric4.setValue(0)
         self.bar_metric4.setFixedHeight(5)
         self.bar_metric4.setTextVisible(False)
         self.sub_metric4_info = QLabel("RAM: -- GB")
-        self.sub_metric4_info.setStyleSheet("color: #64748B; font-size: 10px;")
+        self.sub_metric4_info.setStyleSheet(tq("color: $idle; font-size: 10px;"))
         self.sub_metric4_info.setWordWrap(True)
         c4_layout.addWidget(self.lbl_c4)
         c4_layout.addWidget(self.val_metric4)
@@ -2908,24 +2644,24 @@ class ThermalCpuStressTab(QWidget):
 
         vc_header = QHBoxLayout()
         vc_title = QLabel("Status Kestabilan Termal & Penurunan Performa:")
-        vc_title.setStyleSheet("font-size: 13px; font-weight: 700; color: #0F172A;")
+        vc_title.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $slate_900;"))
         vc_header.addWidget(vc_title)
         vc_header.addStretch()
         self.lbl_time_counter = QLabel("Waktu Tes: 00:00")
-        self.lbl_time_counter.setStyleSheet("font-size: 12px; font-weight: 700; color: #1E40AF;")
+        self.lbl_time_counter.setStyleSheet(tq("font-size: 12px; font-weight: 700; color: $blue_800;"))
         vc_header.addWidget(self.lbl_time_counter)
         vc_layout.addLayout(vc_header)
 
         self.lbl_verdict_banner = QLabel("● Siap Diuji")
-        self.lbl_verdict_banner.setStyleSheet("""
-            background-color: #F8FAFC;
-            color: #475569;
+        self.lbl_verdict_banner.setStyleSheet(tq("""
+            background-color: $idle_bg;
+            color: $slate_600;
             font-size: 12px;
             font-weight: 600;
             padding: 6px 12px;
-            border: 1px solid #E2E8F0;
+            border: 1px solid $border;
             border-radius: 6px;
-        """)
+        """))
         self.lbl_verdict_banner.setWordWrap(True)
         vc_layout.addWidget(self.lbl_verdict_banner)
 
@@ -2958,23 +2694,23 @@ class ThermalCpuStressTab(QWidget):
             if is_ambient:
                 self.sub_temp_info.setText(f"Suhu Ruangan (bukan CPU die)")
                 self.lbl_sensor_source.setText(f"Sensor: {source_name}")
-                self.lbl_sensor_source.setStyleSheet("color: #B45309; font-size: 11px; font-weight: 600;")
+                self.lbl_sensor_source.setStyleSheet(tq("color: $warning_text; font-size: 11px; font-weight: 600;"))
             else:
                 self.sub_temp_info.setText(f"Min: {self.min_temp:.1f}°C | Puncak: {self.peak_temp:.1f}°C")
                 self.lbl_sensor_source.setText(f"Sensor: {source_name} (Real-Time Otomatis)")
-                self.lbl_sensor_source.setStyleSheet("color: #1E40AF; font-size: 11px; font-weight: 600;")
+                self.lbl_sensor_source.setStyleSheet(tq("color: $blue_800; font-size: 11px; font-weight: 600;"))
 
             # Dynamic temperature color coding
             if is_ambient:
-                t_color = "#64748B"
+                t_color = tq("$idle")
             elif cur_t < 60:
-                t_color = "#059669"
+                t_color = tq("$success")
             elif cur_t < 78:
-                t_color = "#F59E0B"
+                t_color = tq("$warning")
             elif cur_t < 88:
-                t_color = "#F97316"
+                t_color = tq("$orange_500")
             else:
-                t_color = "#DC2626"
+                t_color = tq("$danger")
 
             self.val_temp.setStyleSheet(f"font-size: 20px; font-weight: 700; color: {t_color};")
             self.bar_temp.setStyleSheet(f"QProgressBar::chunk {{ background-color: {t_color}; }}")
@@ -2983,11 +2719,11 @@ class ThermalCpuStressTab(QWidget):
             if self.is_stress_running and not is_ambient and cur_t >= 95.0:
                 self.stop_stress_test()
                 self.lbl_verdict_banner.setText("⚠️ PROTEKSI DARURAT: Suhu CPU mencapai ≥ 95°C! Pengujian dihentikan secara otomatis untuk mengamankan prosesor laptop.")
-                self.lbl_verdict_banner.setStyleSheet("background-color: #FEF2F2; color: #DC2626; font-size: 12px; font-weight: 700; padding: 10px 14px; border: 2px solid #EF4444; border-radius: 6px;")
+                self.lbl_verdict_banner.setStyleSheet(tq("background-color: $danger_bg; color: $danger; font-size: 12px; font-weight: 700; padding: 10px 14px; border: 2px solid $danger; border-radius: 6px;"))
                 return
         elif THERMAL in snap.ready:
             self.val_temp.setText("N/A")
-            self.val_temp.setStyleSheet("font-size: 20px; font-weight: 700; color: #64748B;")
+            self.val_temp.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $idle;"))
             self.sub_temp_info.setText("Sensor terbatas")
             self.lbl_sensor_source.setText("Sensor: Jalankan aplikasi sebagai Administrator untuk pembacaan akurat.")
 
@@ -3055,13 +2791,13 @@ class ThermalCpuStressTab(QWidget):
                     # Throttling verdict evaluation
                     if drop_pct >= 15.0 or (cur_t and cur_t >= 88.0):
                         verdict_msg = f"🔴 Thermal Throttling Terdeteksi: Penurunan {drop_pct:.1f}% (Suhu: {cur_t:.1f}°C)"
-                        v_bg = "#FEF2F2"; v_color = "#DC2626"; v_border = "#EF4444"
+                        v_bg = tq("$danger_bg"); v_color = tq("$danger"); v_border = tq("$danger")
                     elif drop_pct >= 6.0 or (cur_t and cur_t >= 78.0):
                         verdict_msg = f"🟡 Beban Tinggi: Suhu CPU {cur_t:.1f}°C, fluktuasi ({drop_pct:.1f}%)"
-                        v_bg = "#FFFBEB"; v_color = "#B45309"; v_border = "#FCD34D"
+                        v_bg = tq("$warning_bg"); v_color = tq("$warning_text"); v_border = tq("$amber_300")
                     else:
                         verdict_msg = f"🟢 Performa Stabil: Efisiensi {efficiency_pct:.1f}%, suhu {cur_t:.1f}°C"
-                        v_bg = "#ECFDF5"; v_color = "#047857"; v_border = "#6EE7B7"
+                        v_bg = tq("$success_bg"); v_color = tq("$success_text"); v_border = tq("$emerald_300")
 
                     self.lbl_verdict_banner.setText(verdict_msg)
                     self.lbl_verdict_banner.setStyleSheet(f"background-color: {v_bg}; color: {v_color}; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid {v_border}; border-radius: 6px;")
@@ -3092,7 +2828,7 @@ class ThermalCpuStressTab(QWidget):
 
             if not self._has_finished_test:
                 self.lbl_verdict_banner.setText("● Siap Diuji")
-                self.lbl_verdict_banner.setStyleSheet("background-color: #F8FAFC; color: #475569; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid #E2E8F0; border-radius: 6px;")
+                self.lbl_verdict_banner.setStyleSheet(tq("background-color: $idle_bg; color: $slate_600; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $border; border-radius: 6px;"))
 
     def availability(self) -> Availability:
         """Suhu CPU yang akurat butuh Administrator bila hanya sensor ambient yang terbaca."""
@@ -3157,18 +2893,18 @@ class ThermalCpuStressTab(QWidget):
         self.combo_threads.setEnabled(False)
 
         self.lbl_status_badge.setText("Beban 100% Aktif")
-        self.lbl_status_badge.setStyleSheet("""
-            background-color: #FEE2E2;
-            color: #DC2626;
+        self.lbl_status_badge.setStyleSheet(tq("""
+            background-color: $red_100;
+            color: $danger;
             font-size: 11px;
             font-weight: 700;
             padding: 4px 10px;
-            border: 1px solid #FCA5A5;
+            border: 1px solid $red_300;
             border-radius: 5px;
-        """)
+        """))
         self.sub_cpu_info.setText(f"{threads_count} Threads | 100% Load")
         self.lbl_verdict_banner.setText("● Menguji Performa...")
-        self.lbl_verdict_banner.setStyleSheet("background-color: #EFF6FF; color: #1D4ED8; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid #BFDBFE; border-radius: 6px;")
+        self.lbl_verdict_banner.setStyleSheet(tq("background-color: $info_bg; color: $info_text; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $info_border; border-radius: 6px;"))
 
     def stop_stress_test(self, completed_normally=False):
         if not self.is_stress_running:
@@ -3184,24 +2920,24 @@ class ThermalCpuStressTab(QWidget):
         self.combo_threads.setEnabled(True)
 
         self.lbl_status_badge.setText("Pengujian Selesai")
-        self.lbl_status_badge.setStyleSheet("""
-            background-color: #F1F5F9;
-            color: #475569;
+        self.lbl_status_badge.setStyleSheet(tq("""
+            background-color: $slate_100;
+            color: $slate_600;
             font-size: 11px;
             font-weight: 600;
             padding: 4px 10px;
-            border: 1px solid #CBD5E1;
+            border: 1px solid $border_strong;
             border-radius: 5px;
-        """)
+        """))
 
         if completed_normally:
             p_text = f" (Puncak: {self.peak_temp:.1f}°C)" if self.peak_temp > 0 else ""
             self.lbl_verdict_banner.setText(f"✓ Lolos Uji Stabilitas{p_text}")
-            self.lbl_verdict_banner.setStyleSheet("background-color: #ECFDF5; color: #047857; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid #6EE7B7; border-radius: 6px;")
+            self.lbl_verdict_banner.setStyleSheet(tq("background-color: $success_bg; color: $success_text; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $emerald_300; border-radius: 6px;"))
         else:
             if not self.lbl_verdict_banner.text().startswith("⚠️ PROTEKSI DARURAT"):
                 self.lbl_verdict_banner.setText("● Pengujian Dihentikan Manual")
-                self.lbl_verdict_banner.setStyleSheet("background-color: #F1F5F9; color: #475569; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid #CBD5E1; border-radius: 6px;")
+                self.lbl_verdict_banner.setStyleSheet(tq("background-color: $slate_100; color: $slate_600; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $border_strong; border-radius: 6px;"))
 
 
 # Compatibility aliases
@@ -3405,12 +3141,12 @@ class GpuStressCanvas(QOpenGLWidget):
         painter.drawRoundedRect(12, 12, 220, 68, 6, 6)
 
         painter.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
-        fps_color = QColor("#059669") if self.fps >= 50 else (QColor("#F59E0B") if self.fps >= 25 else QColor("#DC2626"))
+        fps_color = QColor(tq("$success")) if self.fps >= 50 else (QColor(tq("$warning")) if self.fps >= 25 else QColor(tq("$danger")))
         painter.setPen(fps_color)
         painter.drawText(22, 32, f"FPS: {self.fps:.1f}")
 
         painter.setFont(QFont("Segoe UI", 8, QFont.Weight.Normal))
-        painter.setPen(QColor("#94A3B8"))
+        painter.setPen(QColor(tq("$slate_400")))
         painter.drawText(100, 32, f"({self.frame_time_ms:.1f} ms)")
 
         mode_str = ["Normal (3D Lite)", "Tinggi (Heavy Mesh)", "Ekstrem (Multi-Torus)"][min(2, self.intensity)]
@@ -3423,7 +3159,7 @@ class GpuStressCanvas(QOpenGLWidget):
             painter.setBrush(QBrush(QColor(15, 23, 42, 190)))
             painter.setPen(QPen(QColor(51, 65, 85), 1))
             painter.drawRoundedRect(12, self.height() - 32, min(360, self.width() - 24), 22, 4, 4)
-            painter.setPen(QColor("#CBD5E1"))
+            painter.setPen(QColor(tq("$border_strong")))
             painter.setFont(QFont("Segoe UI", 8))
             painter.drawText(20, self.height() - 17, f"Renderer: {self.renderer_name[:42]}")
 
@@ -3437,8 +3173,8 @@ class UnavailableGpuCanvas(QLabel):
         super().__init__(message, parent)
         self.setWordWrap(True)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setStyleSheet("background-color: #F8FAFC; color: #B45309; font-size: 13px; font-weight: 600; "
-                           "border: 1px dashed #CBD5E1; border-radius: 8px; padding: 24px;")
+        self.setStyleSheet(tq("background-color: $idle_bg; color: $warning_text; font-size: 13px; font-weight: 600; "
+                           "border: 1px dashed $border_strong; border-radius: 8px; padding: 24px;"))
         self.intensity = 1
         self.is_stressing = False
         self.renderer_name = ""
@@ -3469,15 +3205,15 @@ class GpuFullscreenDialog(QDialog):
 
         btn_close = QPushButton("Tutup Layar Penuh (ESC)", self)
         btn_close.setProperty("class", "SecondaryBtn")
-        btn_close.setStyleSheet("""
+        btn_close.setStyleSheet(tq("""
             background-color: rgba(15, 23, 42, 0.8);
-            color: #F1F5F9;
-            border: 1px solid #475569;
+            color: $slate_100;
+            border: 1px solid $slate_600;
             padding: 8px 16px;
             border-radius: 4px;
             font-size: 11px;
             font-weight: 600;
-        """)
+        """))
         btn_close.clicked.connect(self.close)
         btn_close.move(20, 20)
 
@@ -3541,10 +3277,10 @@ class GpuStressTesterTab(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setStyleSheet("QScrollArea { border: none; background-color: #F4F4F4; }")
+        scroll.setStyleSheet(tq("QScrollArea { border: none; background-color: $canvas; }"))
 
         content = QWidget()
-        content.setStyleSheet("background-color: #F4F4F4;")
+        content.setStyleSheet(tq("background-color: $canvas;"))
         layout = QVBoxLayout(content)
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(10)
@@ -3560,12 +3296,12 @@ class GpuStressTesterTab(QWidget):
         header_top_row.setContentsMargins(0, 0, 0, 0)
         title = QLabel("GPU 3D Stress & VRAM Diagnostic")
         title.setProperty("class", "CardTitle")
-        title.setStyleSheet("font-size: 15px; font-weight: 700; color: #000000;")
+        title.setStyleSheet(tq("font-size: 15px; font-weight: 700; color: $text;"))
         header_top_row.addWidget(title)
         header_top_row.addStretch()
 
         self.sub_header = QLabel(self._gpu_description())
-        self.sub_header.setStyleSheet("color: #5A6578; font-size: 11px;")
+        self.sub_header.setStyleSheet(tq("color: $text_muted; font-size: 11px;"))
         header_top_row.addWidget(self.sub_header)
         h_layout.addLayout(header_top_row)
 
@@ -3591,16 +3327,16 @@ class GpuStressTesterTab(QWidget):
         c1_layout.setContentsMargins(10, 8, 10, 8)
         c1_layout.setSpacing(3)
         lbl_c1 = QLabel("SUHU GPU")
-        lbl_c1.setStyleSheet("font-size: 10px; font-weight: 600; color: #64748B;")
+        lbl_c1.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
         self.val_gpu_temp = QLabel("-- °C")
-        self.val_gpu_temp.setStyleSheet("font-size: 20px; font-weight: 700; color: #059669;")
+        self.val_gpu_temp.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $success_text;"))
         self.bar_gpu_temp = QProgressBar()
         self.bar_gpu_temp.setRange(0, 100)
         self.bar_gpu_temp.setValue(0)
         self.bar_gpu_temp.setFixedHeight(5)
         self.bar_gpu_temp.setTextVisible(False)
         self.sub_gpu_temp = QLabel("Min: --°C | Puncak: --°C")
-        self.sub_gpu_temp.setStyleSheet("color: #64748B; font-size: 10px;")
+        self.sub_gpu_temp.setStyleSheet(tq("color: $idle; font-size: 10px;"))
         self.sub_gpu_temp.setWordWrap(True)
         c1_layout.addWidget(lbl_c1)
         c1_layout.addWidget(self.val_gpu_temp)
@@ -3617,16 +3353,16 @@ class GpuStressTesterTab(QWidget):
         c2_layout.setContentsMargins(10, 8, 10, 8)
         c2_layout.setSpacing(3)
         lbl_c2 = QLabel("BEBAN 3D GPU")
-        lbl_c2.setStyleSheet("font-size: 10px; font-weight: 600; color: #64748B;")
+        lbl_c2.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
         self.val_gpu_load = QLabel("-- %")
-        self.val_gpu_load.setStyleSheet("font-size: 20px; font-weight: 700; color: #0F172A;")
+        self.val_gpu_load.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
         self.bar_gpu_load = QProgressBar()
         self.bar_gpu_load.setRange(0, 100)
         self.bar_gpu_load.setValue(0)
         self.bar_gpu_load.setFixedHeight(5)
         self.bar_gpu_load.setTextVisible(False)
         self.sub_gpu_load = QLabel("Engine: 3D Rasterizer")
-        self.sub_gpu_load.setStyleSheet("color: #64748B; font-size: 10px;")
+        self.sub_gpu_load.setStyleSheet(tq("color: $idle; font-size: 10px;"))
         self.sub_gpu_load.setWordWrap(True)
         c2_layout.addWidget(lbl_c2)
         c2_layout.addWidget(self.val_gpu_load)
@@ -3643,13 +3379,13 @@ class GpuStressTesterTab(QWidget):
         c3_layout.setContentsMargins(10, 8, 10, 8)
         c3_layout.setSpacing(3)
         lbl_c3 = QLabel("FRAMERATE / CLOCK")
-        lbl_c3.setStyleSheet("font-size: 10px; font-weight: 600; color: #64748B;")
+        lbl_c3.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
         self.val_gpu_fps = QLabel("-- FPS")
-        self.val_gpu_fps.setStyleSheet("font-size: 20px; font-weight: 700; color: #0F172A;")
+        self.val_gpu_fps.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
         self.bar_fps_placeholder = QWidget()
         self.bar_fps_placeholder.setFixedHeight(5)
         self.sub_gpu_fps = QLabel("Standby Preview")
-        self.sub_gpu_fps.setStyleSheet("color: #64748B; font-size: 10px;")
+        self.sub_gpu_fps.setStyleSheet(tq("color: $idle; font-size: 10px;"))
         self.sub_gpu_fps.setWordWrap(True)
         c3_layout.addWidget(lbl_c3)
         c3_layout.addWidget(self.val_gpu_fps)
@@ -3666,16 +3402,16 @@ class GpuStressTesterTab(QWidget):
         c4_layout.setContentsMargins(10, 8, 10, 8)
         c4_layout.setSpacing(3)
         lbl_c4 = QLabel("PENGGUNAAN VRAM")
-        lbl_c4.setStyleSheet("font-size: 10px; font-weight: 600; color: #64748B;")
+        lbl_c4.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
         self.val_vram = QLabel("-- MB")
-        self.val_vram.setStyleSheet("font-size: 20px; font-weight: 700; color: #0F172A;")
+        self.val_vram.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
         self.bar_vram = QProgressBar()
         self.bar_vram.setRange(0, 100)
         self.bar_vram.setValue(0)
         self.bar_vram.setFixedHeight(5)
         self.bar_vram.setTextVisible(False)
         self.sub_vram = QLabel("Memori Grafis")
-        self.sub_vram.setStyleSheet("color: #64748B; font-size: 10px;")
+        self.sub_vram.setStyleSheet(tq("color: $idle; font-size: 10px;"))
         self.sub_vram.setWordWrap(True)
         c4_layout.addWidget(lbl_c4)
         c4_layout.addWidget(self.val_vram)
@@ -3694,24 +3430,24 @@ class GpuStressTesterTab(QWidget):
 
         vc_header = QHBoxLayout()
         vc_title = QLabel("Status Stabilitas Grafis & Throttling GPU:")
-        vc_title.setStyleSheet("font-size: 13px; font-weight: 700; color: #0F172A;")
+        vc_title.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $slate_900;"))
         vc_header.addWidget(vc_title)
         vc_header.addStretch()
         self.lbl_time_counter = QLabel("Waktu Tes: 00:00")
-        self.lbl_time_counter.setStyleSheet("font-size: 12px; font-weight: 700; color: #1E40AF;")
+        self.lbl_time_counter.setStyleSheet(tq("font-size: 12px; font-weight: 700; color: $blue_800;"))
         vc_header.addWidget(self.lbl_time_counter)
         vc_layout.addLayout(vc_header)
 
         self.lbl_verdict_banner = QLabel("● Siap Diuji")
-        self.lbl_verdict_banner.setStyleSheet("""
-            background-color: #F8FAFC;
-            color: #475569;
+        self.lbl_verdict_banner.setStyleSheet(tq("""
+            background-color: $idle_bg;
+            color: $slate_600;
             font-size: 12px;
             font-weight: 600;
             padding: 6px 12px;
-            border: 1px solid #E2E8F0;
+            border: 1px solid $border;
             border-radius: 6px;
-        """)
+        """))
         self.lbl_verdict_banner.setWordWrap(True)
         vc_layout.addWidget(self.lbl_verdict_banner)
         layout.addWidget(verdict_card)
@@ -3745,7 +3481,7 @@ class GpuStressTesterTab(QWidget):
         dur_box = QHBoxLayout()
         dur_box.setSpacing(6)
         lbl_dur = QLabel("Durasi:")
-        lbl_dur.setStyleSheet("font-size: 12px; font-weight: 600; color: #000000;")
+        lbl_dur.setStyleSheet(tq("font-size: 12px; font-weight: 600; color: $text;"))
         self.combo_duration = QComboBox()
         self.combo_duration.setFixedHeight(32)
         self.combo_duration.setMinimumWidth(120)
@@ -3759,7 +3495,7 @@ class GpuStressTesterTab(QWidget):
         int_box = QHBoxLayout()
         int_box.setSpacing(6)
         lbl_int = QLabel("Intensitas 3D:")
-        lbl_int.setStyleSheet("font-size: 12px; font-weight: 600; color: #000000;")
+        lbl_int.setStyleSheet(tq("font-size: 12px; font-weight: 600; color: $text;"))
         self.combo_intensity = QComboBox()
         self.combo_intensity.setFixedHeight(32)
         self.combo_intensity.setMinimumWidth(160)
@@ -3776,21 +3512,21 @@ class GpuStressTesterTab(QWidget):
         self.btn_fullscreen = QPushButton("Mode Layar Penuh")
         self.btn_fullscreen.setProperty("class", "SecondaryBtn")
         self.btn_fullscreen.setFixedHeight(32)
-        self.btn_fullscreen.setStyleSheet("""
+        self.btn_fullscreen.setStyleSheet(tq("""
             QPushButton {
-                background-color: #FFFFFF;
-                color: #000000;
+                background-color: $surface;
+                color: $text;
                 font-size: 13px;
                 font-weight: 600;
-                border: 1px solid #CBD5E1;
+                border: 1px solid $border_strong;
                 border-radius: 6px;
                 padding: 7px 18px;
             }
             QPushButton:hover {
-                background-color: #F8FAFC;
-                border-color: #94A3B8;
+                background-color: $idle_bg;
+                border-color: $slate_400;
             }
-        """)
+        """))
         self.btn_fullscreen.clicked.connect(self._open_fullscreen)
         c_layout.addWidget(self.btn_fullscreen)
 
@@ -3798,10 +3534,10 @@ class GpuStressTesterTab(QWidget):
         self.btn_toggle = QPushButton("Mulai Stress Test GPU")
         self.btn_toggle.setProperty("class", "PrimaryBtn")
         self.btn_toggle.setFixedHeight(32)
-        self.btn_toggle.setStyleSheet("""
+        self.btn_toggle.setStyleSheet(tq("""
             QPushButton {
-                background-color: #0169E9;
-                color: #FFFFFF;
+                background-color: $primary;
+                color: $surface;
                 font-size: 13px;
                 font-weight: 700;
                 border: none;
@@ -3809,12 +3545,12 @@ class GpuStressTesterTab(QWidget):
                 padding: 7px 18px;
             }
             QPushButton:hover {
-                background-color: #0059C6;
+                background-color: $primary_hover;
             }
             QPushButton:pressed {
-                background-color: #004BB0;
+                background-color: $primary_pressed;
             }
-        """)
+        """))
         self.btn_toggle.clicked.connect(self.toggle_stress_test)
         c_layout.addWidget(self.btn_toggle)
         if not self.gl.ok:
@@ -3852,7 +3588,7 @@ class GpuStressTesterTab(QWidget):
         self.btn_toggle.setEnabled(False)
         self.btn_fullscreen.setEnabled(False)
         self.lbl_verdict_banner.setText("⚠️ Rendering 3D gagal, uji dihentikan. Detail tersimpan di log; perbarui driver grafis lalu buka ulang aplikasi.")
-        self.lbl_verdict_banner.setStyleSheet("background-color: #FEF2F2; color: #DC2626; font-size: 12px; font-weight: 700; padding: 10px 14px; border: 2px solid #EF4444; border-radius: 6px;")
+        self.lbl_verdict_banner.setStyleSheet(tq("background-color: $danger_bg; color: $danger; font-size: 12px; font-weight: 700; padding: 10px 14px; border: 2px solid $danger; border-radius: 6px;"))
 
     def _open_fullscreen(self):
         if not self._gpu_stress_allowed():
@@ -3892,10 +3628,10 @@ class GpuStressTesterTab(QWidget):
 
         self.btn_toggle.setText("Hentikan Stress Test GPU")
         self.btn_toggle.setProperty("class", "DangerBtn")
-        self.btn_toggle.setStyleSheet("""
+        self.btn_toggle.setStyleSheet(tq("""
             QPushButton {
-                background-color: #DC2626;
-                color: #FFFFFF;
+                background-color: $danger;
+                color: $surface;
                 font-size: 13px;
                 font-weight: 700;
                 border: none;
@@ -3903,23 +3639,23 @@ class GpuStressTesterTab(QWidget):
                 padding: 7px 18px;
             }
             QPushButton:hover {
-                background-color: #B91C1C;
+                background-color: $danger_hover;
             }
             QPushButton:pressed {
-                background-color: #991B1B;
+                background-color: $red_800;
             }
-        """)
+        """))
 
         self.lbl_verdict_banner.setText("● Menguji Performa...")
-        self.lbl_verdict_banner.setStyleSheet("""
-            background-color: #EFF6FF;
-            color: #1D4ED8;
+        self.lbl_verdict_banner.setStyleSheet(tq("""
+            background-color: $info_bg;
+            color: $info_text;
             font-size: 12px;
             font-weight: 600;
             padding: 6px 12px;
-            border: 1px solid #BFDBFE;
+            border: 1px solid $info_border;
             border-radius: 6px;
-        """)
+        """))
 
     def stop_stress_test(self, completed_normally=False):
         if not self.is_stress_running:
@@ -3937,10 +3673,10 @@ class GpuStressTesterTab(QWidget):
 
         self.btn_toggle.setText("Mulai Stress Test GPU")
         self.btn_toggle.setProperty("class", "PrimaryBtn")
-        self.btn_toggle.setStyleSheet("""
+        self.btn_toggle.setStyleSheet(tq("""
             QPushButton {
-                background-color: #0169E9;
-                color: #FFFFFF;
+                background-color: $primary;
+                color: $surface;
                 font-size: 13px;
                 font-weight: 700;
                 border: none;
@@ -3948,37 +3684,37 @@ class GpuStressTesterTab(QWidget):
                 padding: 7px 18px;
             }
             QPushButton:hover {
-                background-color: #0059C6;
+                background-color: $primary_hover;
             }
             QPushButton:pressed {
-                background-color: #004BB0;
+                background-color: $primary_pressed;
             }
-        """)
+        """))
 
         if completed_normally:
             p_text = f" (Puncak: {self.peak_temp:.1f}°C)" if self.peak_temp > 0 else ""
             self.lbl_verdict_banner.setText(f"✓ Lolos Uji Stabilitas{p_text}")
-            self.lbl_verdict_banner.setStyleSheet("""
-                background-color: #ECFDF5;
-                color: #047857;
+            self.lbl_verdict_banner.setStyleSheet(tq("""
+                background-color: $success_bg;
+                color: $success_text;
                 font-size: 12px;
                 font-weight: 600;
                 padding: 6px 12px;
-                border: 1px solid #6EE7B7;
+                border: 1px solid $emerald_300;
                 border-radius: 6px;
-            """)
+            """))
         else:
             if not self.lbl_verdict_banner.text().startswith("⚠️ PROTEKSI DARURAT"):
                 self.lbl_verdict_banner.setText("● Pengujian Dihentikan Manual")
-                self.lbl_verdict_banner.setStyleSheet("""
-                    background-color: #F1F5F9;
-                    color: #475569;
+                self.lbl_verdict_banner.setStyleSheet(tq("""
+                    background-color: $slate_100;
+                    color: $slate_600;
                     font-size: 12px;
                     font-weight: 600;
                     padding: 6px 12px;
-                    border: 1px solid #CBD5E1;
+                    border: 1px solid $border_strong;
                     border-radius: 6px;
-                """)
+                """))
 
     def pause_view(self):
         """Hentikan rendering 3D saat tab tidak dilihat untuk menghemat resource GPU/CPU."""
@@ -4040,7 +3776,7 @@ class GpuStressTesterTab(QWidget):
         if gpu_temp is not None:
             if is_ambient:
                 self.sub_gpu_temp.setText(f"Suhu Ruangan / Ambient (bukan GPU die)")
-                t_col = "#64748B"
+                t_col = tq("$idle")
             else:
                 if gpu_temp < self.min_temp:
                     self.min_temp = gpu_temp
@@ -4048,13 +3784,13 @@ class GpuStressTesterTab(QWidget):
                     self.peak_temp = gpu_temp
                 self.sub_gpu_temp.setText(f"Min: {self.min_temp:.1f}°C | Puncak: {self.peak_temp:.1f}°C")
                 if gpu_temp < 65:
-                    t_col = "#059669"
+                    t_col = tq("$success")
                 elif gpu_temp < 78:
-                    t_col = "#F59E0B"
+                    t_col = tq("$warning")
                 elif gpu_temp < 88:
-                    t_col = "#F97316"
+                    t_col = tq("$orange_500")
                 else:
-                    t_col = "#DC2626"
+                    t_col = tq("$danger")
 
             self.val_gpu_temp.setText(f"{gpu_temp:.1f} °C")
             self.bar_gpu_temp.setValue(int(gpu_temp))
@@ -4065,11 +3801,11 @@ class GpuStressTesterTab(QWidget):
             if self.is_stress_running and not is_ambient and gpu_temp >= 92.0:
                 self.stop_stress_test(completed_normally=False)
                 self.lbl_verdict_banner.setText("⚠️ PROTEKSI DARURAT: Suhu GPU mencapai ≥ 92°C! Pengujian dihentikan secara otomatis untuk mencegah kerusakan chip grafis.")
-                self.lbl_verdict_banner.setStyleSheet("background-color: #FEF2F2; color: #DC2626; font-size: 12px; font-weight: 700; padding: 10px 14px; border: 2px solid #EF4444; border-radius: 6px;")
+                self.lbl_verdict_banner.setStyleSheet(tq("background-color: $danger_bg; color: $danger; font-size: 12px; font-weight: 700; padding: 10px 14px; border: 2px solid $danger; border-radius: 6px;"))
                 return
         else:
             self.val_gpu_temp.setText("N/A")
-            self.val_gpu_temp.setStyleSheet("font-size: 20px; font-weight: 700; color: #64748B;")
+            self.val_gpu_temp.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $idle;"))
             self.sub_gpu_temp.setText("Sensor GPU Terbatas")
 
         # 2. GPU 3D Load %
@@ -4118,13 +3854,13 @@ class GpuStressTesterTab(QWidget):
 
                     if fps_drop_pct >= 25.0 or (gpu_temp and gpu_temp >= 86.0):
                         v_msg = f"🔴 Thermal Throttling GPU Terdeteksi: Penurunan {fps_drop_pct:.1f}% (Suhu: {gpu_temp:.1f}°C)"
-                        v_bg = "#FEF2F2"; v_color = "#DC2626"; v_border = "#EF4444"
+                        v_bg = tq("$danger_bg"); v_color = tq("$danger"); v_border = tq("$danger")
                     elif fps_drop_pct >= 12.0 or (gpu_temp and gpu_temp >= 78.0):
                         v_msg = f"🟡 Beban Tinggi: Suhu GPU {gpu_temp:.1f}°C, fluktuasi ({fps_drop_pct:.1f}%)"
-                        v_bg = "#FFFBEB"; v_color = "#B45309"; v_border = "#FCD34D"
+                        v_bg = tq("$warning_bg"); v_color = tq("$warning_text"); v_border = tq("$amber_300")
                     else:
                         v_msg = f"🟢 Performa GPU Prima: Rendering stabil ({fps_val:.1f} FPS), suhu {gpu_temp:.1f}°C"
-                        v_bg = "#ECFDF5"; v_color = "#047857"; v_border = "#6EE7B7"
+                        v_bg = tq("$success_bg"); v_color = tq("$success_text"); v_border = tq("$emerald_300")
 
                     self.lbl_verdict_banner.setText(v_msg)
                     self.lbl_verdict_banner.setStyleSheet(f"background-color: {v_bg}; color: {v_color}; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid {v_border}; border-radius: 6px;")
@@ -5487,13 +5223,13 @@ class SQLDiskMarkWidget(QFrame):
         self.init_ui()
 
     def init_ui(self):
-        self.setStyleSheet("""
+        self.setStyleSheet(tq("""
             SQLDiskMarkWidget {
-                background-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                border: 1px solid $border_strong;
                 border-radius: 8px;
             }
-        """)
+        """))
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 16)
         layout.setSpacing(10)
@@ -5508,28 +5244,28 @@ class SQLDiskMarkWidget(QFrame):
         self.btn_all = QPushButton("All")
         self.btn_all.setFixedSize(92, 36)
         self.btn_all.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_all.setStyleSheet("""
+        self.btn_all.setStyleSheet(tq("""
             QPushButton {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #86EFAC, stop:0.5 #22C55E, stop:1 #16A34A);
-                color: #052E16;
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $green_300, stop:0.5 $green_500, stop:1 $green_600);
+                color: $green_950;
                 font-size: 15px;
                 font-weight: 800;
-                border: 1px solid #15803D;
+                border: 1px solid $green_700;
                 border-radius: 4px;
             }
             QPushButton:hover {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #A7F3D0, stop:0.5 #34D399, stop:1 #10B981);
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $success_border, stop:0.5 $emerald_400, stop:1 $emerald_500);
             }
             QPushButton:pressed {
-                background-color: #15803D;
-                color: #FFFFFF;
+                background-color: $green_700;
+                color: $surface;
             }
             QPushButton:disabled {
-                background-color: #E2E8F0;
-                color: #94A3B8;
-                border: 1px solid #CBD5E1;
+                background-color: $border;
+                color: $slate_400;
+                border: 1px solid $border_strong;
             }
-        """)
+        """))
         self.btn_all.clicked.connect(lambda: self.start_tests(['SEQ1M_Q8T1', 'SEQ1M_Q1T1', 'RND4K_Q32T1', 'RND4K_Q1T1']))
         top_bar.addWidget(self.btn_all)
 
@@ -5567,24 +5303,24 @@ class SQLDiskMarkWidget(QFrame):
         self.btn_stop.setFixedSize(65, 34)
         self.btn_stop.setEnabled(False)
         self.btn_stop.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_stop.setStyleSheet("""
+        self.btn_stop.setStyleSheet(tq("""
             QPushButton {
-                background-color: #F1F5F9;
-                color: #64748B;
-                border: 1px solid #CBD5E1;
+                background-color: $slate_100;
+                color: $idle;
+                border: 1px solid $border_strong;
                 border-radius: 4px;
                 font-weight: 700;
                 font-size: 13px;
             }
             QPushButton:enabled {
-                background-color: #EF4444;
-                color: #FFFFFF;
-                border: 1px solid #DC2626;
+                background-color: $danger;
+                color: $surface;
+                border: 1px solid $danger;
             }
             QPushButton:enabled:hover {
-                background-color: #DC2626;
+                background-color: $danger;
             }
-        """)
+        """))
         self.btn_stop.clicked.connect(self.stop_tests)
         top_bar.addWidget(self.btn_stop)
 
@@ -5600,11 +5336,11 @@ class SQLDiskMarkWidget(QFrame):
         # Column Headers: Read (MB/s) and Write (MB/s)
         lbl_read_hdr = QLabel("Read (MB/s)")
         lbl_read_hdr.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_read_hdr.setStyleSheet("font-size: 16px; font-weight: 800; color: #0F172A; padding: 4px;")
+        lbl_read_hdr.setStyleSheet(tq("font-size: 16px; font-weight: 800; color: $slate_900; padding: 4px;"))
 
         lbl_write_hdr = QLabel("Write (MB/s)")
         lbl_write_hdr.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_write_hdr.setStyleSheet("font-size: 16px; font-weight: 800; color: #0F172A; padding: 4px;")
+        lbl_write_hdr.setStyleSheet(tq("font-size: 16px; font-weight: 800; color: $slate_900; padding: 4px;"))
 
         grid.addWidget(QLabel(""), 0, 0)
         grid.addWidget(lbl_read_hdr, 0, 1)
@@ -5624,29 +5360,29 @@ class SQLDiskMarkWidget(QFrame):
             btn = QPushButton(label_txt)
             btn.setFixedSize(92, 56)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setStyleSheet("""
+            btn.setStyleSheet(tq("""
                 QPushButton {
-                    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #BBF7D0, stop:0.5 #4ADE80, stop:1 #22C55E);
-                    color: #052E16;
+                    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $green_200, stop:0.5 $green_400, stop:1 $green_500);
+                    color: $green_950;
                     font-size: 12px;
                     font-weight: 800;
-                    border: 1px solid #16A34A;
+                    border: 1px solid $green_600;
                     border-radius: 4px;
                     text-align: center;
                 }
                 QPushButton:hover {
-                    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #DCFCE7, stop:0.5 #86EFAC, stop:1 #4ADE80);
+                    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $green_100, stop:0.5 $green_300, stop:1 $green_400);
                 }
                 QPushButton:pressed {
-                    background-color: #15803D;
-                    color: #FFFFFF;
+                    background-color: $green_700;
+                    color: $surface;
                 }
                 QPushButton:disabled {
-                    background-color: #E2E8F0;
-                    color: #94A3B8;
-                    border: 1px solid #CBD5E1;
+                    background-color: $border;
+                    color: $slate_400;
+                    border: 1px solid $border_strong;
                 }
-            """)
+            """))
             btn.clicked.connect(lambda checked, k=key: self.start_tests([k]))
 
             box_read = QLabel("0.00")
@@ -5677,66 +5413,66 @@ class SQLDiskMarkWidget(QFrame):
         self.progress_bar = QProgressBar()
         self.progress_bar.setFixedHeight(5)
         self.progress_bar.setTextVisible(False)
-        self.progress_bar.setStyleSheet("""
+        self.progress_bar.setStyleSheet(tq("""
             QProgressBar {
-                background-color: #E2E8F0;
+                background-color: $border;
                 border: none;
                 border-radius: 2px;
             }
             QProgressBar::chunk {
-                background-color: #22C55E;
+                background-color: $green_500;
                 border-radius: 2px;
             }
-        """)
+        """))
         layout.addWidget(self.progress_bar)
 
         self.lbl_status = QLabel("Ready")
-        self.lbl_status.setStyleSheet("font-size: 11px; color: #64748B; font-weight: 500;")
+        self.lbl_status.setStyleSheet(tq("font-size: 11px; color: $idle; font-weight: 500;"))
         layout.addWidget(self.lbl_status)
 
         self.update_drive_dropdown()
 
     def _combo_style(self):
-        return """
+        return tq("""
             QComboBox {
-                background-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                border: 1px solid $border_strong;
                 border-radius: 4px;
                 padding: 5px 8px;
                 font-size: 12px;
                 font-weight: 600;
-                color: #0F172A;
+                color: $slate_900;
             }
             QComboBox::drop-down {
                 border: none;
                 width: 18px;
             }
-        """
+        """)
 
     def _score_box_style(self, active: bool = False):
         if active:
-            return """
+            return tq("""
                 QLabel {
-                    background-color: #F0FDF4;
-                    border: 2px solid #22C55E;
+                    background-color: $green_50;
+                    border: 2px solid $green_500;
                     border-radius: 4px;
                     font-size: 32px;
                     font-weight: 800;
-                    color: #15803D;
+                    color: $green_700;
                     font-family: 'Segoe UI', 'Consolas', sans-serif;
                 }
-            """
-        return """
+            """)
+        return tq("""
             QLabel {
-                background-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                border: 1px solid $border_strong;
                 border-radius: 4px;
                 font-size: 32px;
                 font-weight: 800;
-                color: #0F172A;
+                color: $slate_900;
                 font-family: 'Segoe UI', 'Consolas', sans-serif;
             }
-        """
+        """)
 
     def update_drive_dropdown(self, preferred_letter: str = None):
         self.cmb_drive.clear()
@@ -5881,10 +5617,10 @@ class StorageDiagnosticTab(QWidget):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setStyleSheet("QScrollArea { border: none; background-color: #F8FAFC; }")
+        scroll.setStyleSheet(tq("QScrollArea { border: none; background-color: $idle_bg; }"))
 
         content = QWidget()
-        content.setStyleSheet("background-color: #F8FAFC;")
+        content.setStyleSheet(tq("background-color: $idle_bg;"))
         layout = QVBoxLayout(content)
         layout.setContentsMargins(20, 16, 20, 20)
         layout.setSpacing(14)
@@ -5904,7 +5640,7 @@ class StorageDiagnosticTab(QWidget):
         header_box.setSpacing(2)
 
         title = QLabel("Storage Diagnostic")
-        title.setStyleSheet("font-size: 16px; font-weight: 700; color: #0F172A;")
+        title.setStyleSheet(tq("font-size: 16px; font-weight: 700; color: $slate_900;"))
         header_box.addWidget(title)
         header_row.addLayout(header_box)
         header_row.addStretch()
@@ -5912,14 +5648,14 @@ class StorageDiagnosticTab(QWidget):
         # Audio Alert Checkbox
         self.chk_audio_alert = QCheckBox("🔊 Alarm Suara Bahaya Aktif")
         self.chk_audio_alert.setChecked(True)
-        self.chk_audio_alert.setStyleSheet("""
+        self.chk_audio_alert.setStyleSheet(tq("""
             QCheckBox {
                 font-size: 12px;
                 font-weight: 600;
-                color: #334155;
+                color: $slate_700;
                 padding-right: 10px;
             }
-        """)
+        """))
         header_row.addWidget(self.chk_audio_alert)
 
         self.btn_refresh = QPushButton("↻ Pindai Ulang Drive")
@@ -5933,18 +5669,18 @@ class StorageDiagnosticTab(QWidget):
         # Critical Alert Banner (Hidden by default, shown if CRITICAL)
         # ----------------------------------------------------
         self.banner_critical = QFrame()
-        self.banner_critical.setStyleSheet("""
+        self.banner_critical.setStyleSheet(tq("""
             QFrame {
-                background-color: #FEF2F2;
-                border: 1px solid #EF4444;
+                background-color: $danger_bg;
+                border: 1px solid $danger;
                 border-radius: 8px;
                 padding: 10px 14px;
             }
-        """)
+        """))
         b_layout = QHBoxLayout(self.banner_critical)
         b_layout.setContentsMargins(0, 0, 0, 0)
         self.lbl_critical_banner_text = QLabel("🔴 PERINGATAN BAHAYA: DRIVE MENGALAMI BAD SECTOR / KERUSAKAN SEKTOR KRITIS! SEGERA BACKUP DATA PELANGGAN!")
-        self.lbl_critical_banner_text.setStyleSheet("font-size: 12px; font-weight: 700; color: #DC2626;")
+        self.lbl_critical_banner_text.setStyleSheet(tq("font-size: 12px; font-weight: 700; color: $danger;"))
         b_layout.addWidget(self.lbl_critical_banner_text)
         self.banner_critical.setVisible(False)
         layout.addWidget(self.banner_critical)
@@ -5959,19 +5695,19 @@ class StorageDiagnosticTab(QWidget):
         sel_layout.setSpacing(12)
 
         lbl_sel = QLabel("PILIH DRIVE:")
-        lbl_sel.setStyleSheet("font-size: 11px; font-weight: 700; color: #64748B; letter-spacing: 0.5px;")
+        lbl_sel.setStyleSheet(tq("font-size: 11px; font-weight: 700; color: $idle; letter-spacing: 0.5px;"))
         sel_layout.addWidget(lbl_sel)
 
         self.cmb_drives = QComboBox()
-        self.cmb_drives.setStyleSheet("""
+        self.cmb_drives.setStyleSheet(tq("""
             QComboBox {
-                background-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                border: 1px solid $border_strong;
                 border-radius: 6px;
                 padding: 6px 12px;
                 font-size: 13px;
                 font-weight: 600;
-                color: #0F172A;
+                color: $slate_900;
                 min-width: 400px;
             }
             QComboBox::drop-down {
@@ -5979,14 +5715,14 @@ class StorageDiagnosticTab(QWidget):
                 width: 24px;
             }
             QComboBox QAbstractItemView {
-                background-color: #FFFFFF;
-                color: #0F172A;
-                selection-background-color: #3B82F6;
-                selection-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                color: $slate_900;
+                selection-background-color: $blue_500;
+                selection-color: $surface;
+                border: 1px solid $border_strong;
                 padding: 4px;
             }
-        """)
+        """))
         self.cmb_drives.currentIndexChanged.connect(self.on_drive_selected)
         sel_layout.addWidget(self.cmb_drives, 1)
 
@@ -5998,14 +5734,14 @@ class StorageDiagnosticTab(QWidget):
         # ----------------------------------------------------
         cdi_card = QFrame()
         cdi_card.setProperty("class", "Card")
-        cdi_card.setStyleSheet("""
+        cdi_card.setStyleSheet(tq("""
             QFrame.Card {
-                background-color: #FFFFFF;
-                border: 1px solid #CBD5E1;
+                background-color: $surface;
+                border: 1px solid $border_strong;
                 border-radius: 8px;
                 padding: 14px 16px;
             }
-        """)
+        """))
         cdi_layout = QVBoxLayout(cdi_card)
         cdi_layout.setContentsMargins(14, 12, 14, 14)
         cdi_layout.setSpacing(10)
@@ -6013,11 +5749,11 @@ class StorageDiagnosticTab(QWidget):
         # Drive Model Title Header
         model_row = QHBoxLayout()
         self.lbl_drive_model = QLabel("Mendeteksi drive...")
-        self.lbl_drive_model.setStyleSheet("font-size: 15px; font-weight: 800; color: #0F172A;")
+        self.lbl_drive_model.setStyleSheet(tq("font-size: 15px; font-weight: 800; color: $slate_900;"))
         model_row.addWidget(self.lbl_drive_model)
 
         self.lbl_drive_cap_tag = QLabel("")
-        self.lbl_drive_cap_tag.setStyleSheet("font-size: 13px; font-weight: 700; color: #2563EB; padding-left: 6px;")
+        self.lbl_drive_cap_tag.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $blue_600; padding-left: 6px;"))
         model_row.addWidget(self.lbl_drive_cap_tag)
         model_row.addStretch()
 
@@ -6041,13 +5777,13 @@ class StorageDiagnosticTab(QWidget):
         # 1. Health Status Pill Badge
         self.frame_health = QFrame()
         self.frame_health.setFixedSize(140, 74)
-        self.frame_health.setStyleSheet("""
+        self.frame_health.setStyleSheet(tq("""
             QFrame {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1E3A8A, stop:1 #3B82F6);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $blue_900, stop:1 $blue_500);
                 border-radius: 8px;
-                border: 1px solid #1D4ED8;
+                border: 1px solid $info_text;
             }
-        """)
+        """))
         fh_layout = QVBoxLayout(self.frame_health)
         fh_layout.setContentsMargins(8, 8, 8, 8)
         fh_layout.setSpacing(2)
@@ -6055,13 +5791,13 @@ class StorageDiagnosticTab(QWidget):
 
         self.lbl_health_title = QLabel("Health Status")
         self.lbl_health_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_health_title.setStyleSheet("color: #BFDBFE; font-size: 11px; font-weight: 600;")
+        self.lbl_health_title.setStyleSheet(tq("color: $info_border; font-size: 11px; font-weight: 600;"))
         self.lbl_health_val = QLabel("Good")
         self.lbl_health_val.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_health_val.setStyleSheet("color: #FFFFFF; font-size: 15px; font-weight: 800;")
+        self.lbl_health_val.setStyleSheet(tq("color: $surface; font-size: 15px; font-weight: 800;"))
         self.lbl_health_pct = QLabel("97 %")
         self.lbl_health_pct.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_health_pct.setStyleSheet("color: #93C5FD; font-size: 12px; font-weight: 700;")
+        self.lbl_health_pct.setStyleSheet(tq("color: $blue_300; font-size: 12px; font-weight: 700;"))
 
         fh_layout.addWidget(self.lbl_health_title)
         fh_layout.addWidget(self.lbl_health_val)
@@ -6071,13 +5807,13 @@ class StorageDiagnosticTab(QWidget):
         # 2. Temperature Pill Badge
         self.frame_temp = QFrame()
         self.frame_temp.setFixedSize(140, 60)
-        self.frame_temp.setStyleSheet("""
+        self.frame_temp.setStyleSheet(tq("""
             QFrame {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1E40AF, stop:1 #60A5FA);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $blue_800, stop:1 $blue_400);
                 border-radius: 8px;
-                border: 1px solid #2563EB;
+                border: 1px solid $blue_600;
             }
-        """)
+        """))
         ft_layout = QVBoxLayout(self.frame_temp)
         ft_layout.setContentsMargins(8, 8, 8, 8)
         ft_layout.setSpacing(2)
@@ -6085,10 +5821,10 @@ class StorageDiagnosticTab(QWidget):
 
         self.lbl_temp_title = QLabel("Temperature")
         self.lbl_temp_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_temp_title.setStyleSheet("color: #DBEAFE; font-size: 11px; font-weight: 600;")
+        self.lbl_temp_title.setStyleSheet(tq("color: $blue_100; font-size: 11px; font-weight: 600;"))
         self.lbl_temp_val = QLabel("-- °C")
         self.lbl_temp_val.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_temp_val.setStyleSheet("color: #FFFFFF; font-size: 15px; font-weight: 800;")
+        self.lbl_temp_val.setStyleSheet(tq("color: $surface; font-size: 15px; font-weight: 800;"))
 
         ft_layout.addWidget(self.lbl_temp_title)
         ft_layout.addWidget(self.lbl_temp_val)
@@ -6106,9 +5842,9 @@ class StorageDiagnosticTab(QWidget):
         # Helper to create key-value rows
         def make_kv(lbl_text):
             k = QLabel(lbl_text)
-            k.setStyleSheet("color: #64748B; font-size: 11px; font-weight: 600;")
+            k.setStyleSheet(tq("color: $idle; font-size: 11px; font-weight: 600;"))
             v = QLabel("--")
-            v.setStyleSheet("color: #0F172A; font-size: 11px; font-weight: 700;")
+            v.setStyleSheet(tq("color: $slate_900; font-size: 11px; font-weight: 700;"))
             v.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             return k, v
 
@@ -6165,22 +5901,22 @@ class StorageDiagnosticTab(QWidget):
 
     def _create_metric_tile(self, label: str, init_val: str, is_health: bool = False):
         frame = QFrame()
-        frame.setStyleSheet("""
+        frame.setStyleSheet(tq("""
             QFrame {
-                background-color: #F8FAFC;
-                border: 1px solid #E2E8F0;
+                background-color: $idle_bg;
+                border: 1px solid $border;
                 border-radius: 6px;
                 padding: 10px;
             }
-        """)
+        """))
         vbox = QVBoxLayout(frame)
         vbox.setContentsMargins(4, 4, 4, 4)
         vbox.setSpacing(3)
 
         lbl = QLabel(label)
-        lbl.setStyleSheet("font-size: 11px; color: #64748B; font-weight: 500;")
+        lbl.setStyleSheet(tq("font-size: 11px; color: $idle; font-weight: 500;"))
         val = QLabel(init_val)
-        val.setStyleSheet("font-size: 14px; font-weight: 700; color: #0F172A;")
+        val.setStyleSheet(tq("font-size: 14px; font-weight: 700; color: $slate_900;"))
 
         vbox.addWidget(lbl)
         vbox.addWidget(val)
@@ -6243,32 +5979,32 @@ class StorageDiagnosticTab(QWidget):
         temp_val = drive.get("temperature")
 
         if verdict == "GOOD":
-            h_bg = "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1E3A8A, stop:1 #3B82F6)"
-            h_border = "#1D4ED8"
-            h_title_col = "#BFDBFE"
-            h_val_col = "#FFFFFF"
-            h_pct_col = "#93C5FD"
+            h_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $blue_900, stop:1 $blue_500)")
+            h_border = tq("$info_text")
+            h_title_col = tq("$info_border")
+            h_val_col = tq("$surface")
+            h_pct_col = tq("$blue_300")
             h_text = "Good"
         elif verdict == "WARNING":
-            h_bg = "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #78350F, stop:1 #D97706)"
-            h_border = "#B45309"
-            h_title_col = "#FEF3C7"
-            h_val_col = "#FFFFFF"
-            h_pct_col = "#FDE68A"
+            h_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $amber_900, stop:1 $warning)")
+            h_border = tq("$warning_text")
+            h_title_col = tq("$amber_100")
+            h_val_col = tq("$surface")
+            h_pct_col = tq("$warning_border")
             h_text = "Caution"
         elif verdict == "CRITICAL":
-            h_bg = "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #7F1D1D, stop:1 #EF4444)"
-            h_border = "#DC2626"
-            h_title_col = "#FEE2E2"
-            h_val_col = "#FFFFFF"
-            h_pct_col = "#FECACA"
+            h_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $red_900, stop:1 $danger)")
+            h_border = tq("$danger")
+            h_title_col = tq("$red_100")
+            h_val_col = tq("$surface")
+            h_pct_col = tq("$danger_border")
             h_text = "Bad"
         else:
-            h_bg = "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #334155, stop:1 #64748B)"
-            h_border = "#475569"
-            h_title_col = "#E2E8F0"
-            h_val_col = "#FFFFFF"
-            h_pct_col = "#CBD5E1"
+            h_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $slate_700, stop:1 $idle)")
+            h_border = tq("$slate_600")
+            h_title_col = tq("$border")
+            h_val_col = tq("$surface")
+            h_pct_col = tq("$border_strong")
             h_text = "Unknown"
 
         self.frame_health.setStyleSheet(f"""
@@ -6287,18 +6023,18 @@ class StorageDiagnosticTab(QWidget):
         # Temperature Badge styling
         if temp_val is not None:
             if temp_val >= 60:
-                t_bg = "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #991B1B, stop:1 #F87171)"
-                t_border = "#DC2626"
+                t_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $red_800, stop:1 $red_400)")
+                t_border = tq("$danger")
             elif temp_val >= 50:
-                t_bg = "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #9A3412, stop:1 #FB923C)"
-                t_border = "#EA580C"
+                t_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $orange_800, stop:1 $orange_400)")
+                t_border = tq("$orange_600")
             else:
-                t_bg = "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1E40AF, stop:1 #60A5FA)"
-                t_border = "#2563EB"
+                t_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $blue_800, stop:1 $blue_400)")
+                t_border = tq("$blue_600")
             self.lbl_temp_val.setText(f"{temp_val} °C")
         else:
-            t_bg = "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #334155, stop:1 #64748B)"
-            t_border = "#475569"
+            t_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $slate_700, stop:1 $idle)")
+            t_border = tq("$slate_600")
             self.lbl_temp_val.setText("-- °C")
 
         self.frame_temp.setStyleSheet(f"""
@@ -6353,9 +6089,9 @@ class StorageDiagnosticTab(QWidget):
         err_sum = uncorr + realloc
         self.val_media_errors.setText(str(err_sum))
         if err_sum > 0:
-            self.val_media_errors.setStyleSheet("color: #DC2626; font-size: 11px; font-weight: 800;")
+            self.val_media_errors.setStyleSheet(tq("color: $danger; font-size: 11px; font-weight: 800;"))
         else:
-            self.val_media_errors.setStyleSheet("color: #059669; font-size: 11px; font-weight: 700;")
+            self.val_media_errors.setStyleSheet(tq("color: $success_text; font-size: 11px; font-weight: 700;"))
 
         # Critical banner
         if is_critical:
@@ -6578,7 +6314,7 @@ class MainWindow(QMainWindow):
         # Thin divider line before permanent About Laptop tab
         nav_sep = QFrame()
         nav_sep.setFrameShape(QFrame.Shape.HLine)
-        nav_sep.setStyleSheet("background-color: #E2E8F0; max-height: 1px; margin: 4px 2px;")
+        nav_sep.setStyleSheet(tq("background-color: $border; max-height: 1px; margin: 4px 2px;"))
         side_layout.addWidget(nav_sep)
 
         # Permanent Bottom Tab: About Laptop (Index 11)
@@ -6594,7 +6330,7 @@ class MainWindow(QMainWindow):
 
         # Sidebar Footer
         lbl_ver = QLabel(f"FixNow v{__version__} Enterprise\nJl. Cikutra 290 Bandung")
-        lbl_ver.setStyleSheet("color: #5A6578; font-size: 10px; line-height: 1.3;")
+        lbl_ver.setStyleSheet(tq("color: $text_muted; font-size: 10px; line-height: 1.3;"))
         side_layout.addWidget(lbl_ver)
 
         main_layout.addWidget(sidebar)
@@ -6782,7 +6518,7 @@ def main():
     if not app_icon.isNull():
         app.setWindowIcon(app_icon)
 
-    app.setStyleSheet(MODERN_STYLE)
+    app.setStyleSheet(build_stylesheet())
 
     log_path = setup_logging()
     log_platform_info()
