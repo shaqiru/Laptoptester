@@ -40,3 +40,23 @@ def health_state(health_pct: float) -> str:
     if health_pct >= 60:
         return "warning"
     return "danger"
+
+
+def battery_level_state(pct: float) -> str:
+    """State untuk level baterai terisi (persentase rendah = buruk)."""
+    if pct <= 20:
+        return "danger"
+    if pct <= 50:
+        return "warning"
+    return "success"
+
+
+def drive_temp_state(temp_c: float | None) -> str:
+    """State untuk suhu drive (SSD/NVMe): biru normal, peringatan mulai 50 C, bahaya mulai 60 C."""
+    if temp_c is None:
+        return "idle"
+    if temp_c >= 60:
+        return "danger"
+    if temp_c >= 50:
+        return "warning"
+    return "info"

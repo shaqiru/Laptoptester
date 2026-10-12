@@ -15,6 +15,9 @@ from fixnow.core.elevation import Availability, is_admin
 from fixnow.core.gl_probe import GlProbeResult, probe_opengl
 from fixnow.ui.admin_banner import AdminNeededBanner
 from fixnow.ui.qss import build_stylesheet
+from fixnow.ui.status import battery_level_state, drive_temp_state, health_state, percent_state, temp_state
+from fixnow.ui.toast import show_toast
+from fixnow.ui.widgets import set_class, set_state
 from fixnow.core.paths import logs_dir
 from fixnow.sensors.hub import BATTERY, CPU_FREQ, THERMAL, default_hub
 from fixnow.sensors.thermal import BackgroundHardwareMonitor, RobustThermalReader, _is_admin, _try_msacpi_admin  # noqa: F401
@@ -58,7 +61,7 @@ from PySide6.QtMultimedia import (
 )
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
-from fixnow.ui.theme import tq
+from fixnow.ui.theme import T, tq
 
 log = logging.getLogger("fixnow.main")
 
@@ -457,7 +460,7 @@ class AboutFixNowDialog(QDialog):
             os.startfile(logs_dir())
         except OSError:
             log.warning("Gagal membuka folder log", exc_info=True)
-            QMessageBox.warning(self, "Folder Log", f"Folder log tidak dapat dibuka: {logs_dir()}")
+            show_toast(self, f"Folder log tidak dapat dibuka: {logs_dir()}", "warning")
 
 
 class TopSystemInfoBar(QFrame):
@@ -624,7 +627,25 @@ class VirtualKeyBadge(QLabel):
                 return
         super().mousePressEvent(event)
 
+    def status_marker(self) -> str:
+        """Penanda non-warna untuk tombol yang sudah diuji (centang di pojok kanan atas)."""
+        return "\u2713" if self.is_tested else ""
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        marker = self.status_marker()
+        if marker:
+            painter = QPainter(self)
+            painter.setPen(QColor(T.teal_300))
+            font = painter.font()
+            font.setPixelSize(9)
+            font.setBold(True)
+            painter.setFont(font)
+            painter.drawText(self.rect().adjusted(0, 2, -3, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, marker)
+            painter.end()
+
     def update_style(self):
+        self.setAccessibleDescription("sudah diuji" if self.is_tested else "belum diuji")
         if self.is_active:
             self.setStyleSheet(tq("""
                 background-color: $teal_600;
@@ -1338,7 +1359,7 @@ class SpeakerTesterTab(QWidget):
         h_layout.addWidget(title)
         h_layout.addStretch()
         self.audio_status = QLabel("Status Audio: Siap")
-        self.audio_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $success_text;"))
+        set_state(self.audio_status, "success", variant="status_text")
         h_layout.addWidget(self.audio_status)
         layout.addWidget(header)
 
@@ -1415,13 +1436,13 @@ class SpeakerTesterTab(QWidget):
         if success:
             ch_label = "Kiri" if channel == "left" else ("Kanan" if channel == "right" else "Stereo")
             self.audio_status.setText(f"Status Audio: Memutar ({ch_label})")
-            self.audio_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $blue_800;"))
+            set_state(self.audio_status, "info", variant="status_text")
             
             dur_ms = int(dur * 1000) + 300
             QTimer.singleShot(dur_ms, self.reset_audio_status)
         else:
             self.audio_status.setText("Status Audio: Gagal")
-            self.audio_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $danger_text;"))
+            set_state(self.audio_status, "danger", variant="status_text")
 
     def stop_sound(self):
         self.sound_engine.stop()
@@ -1429,7 +1450,7 @@ class SpeakerTesterTab(QWidget):
 
     def reset_audio_status(self):
         self.audio_status.setText("Status Audio: Siap")
-        self.audio_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $success_text;"))
+        set_state(self.audio_status, "success", variant="status_text")
 
 
 # ============================================================================
@@ -1653,15 +1674,7 @@ class WebcamTesterTab(QWidget):
         ctrl_layout.addStretch()
 
         self.lbl_status_badge = QLabel("Kamera Siap")
-        self.lbl_status_badge.setStyleSheet(tq("""
-            background-color: $slate_100;
-            color: $slate_600;
-            font-size: 12px;
-            font-weight: 600;
-            padding: 6px 12px;
-            border: 1px solid $border_strong;
-            border-radius: 6px;
-        """))
+        set_state(self.lbl_status_badge, "idle", variant="alert", emphasis=None)
         ctrl_layout.addWidget(self.lbl_status_badge)
 
         layout.addWidget(ctrl_card)
@@ -1708,13 +1721,13 @@ class WebcamTesterTab(QWidget):
             self.combo_cameras.addItem("Tidak Ada Kamera Terdeteksi")
             self.btn_toggle.setEnabled(False)
             self.lbl_status_badge.setText("Kamera Tidak Terdeteksi")
-            self.lbl_status_badge.setStyleSheet(tq("background-color: $red_100; color: $danger; border: 1px solid $red_300; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 6px;"))
+            set_state(self.lbl_status_badge, "danger", variant="alert", emphasis=None)
         else:
             for d in self.cameras_list:
                 self.combo_cameras.addItem(d.description())
             self.btn_toggle.setEnabled(True)
             self.lbl_status_badge.setText(f"{len(self.cameras_list)} Kamera Tersedia")
-            self.lbl_status_badge.setStyleSheet(tq("background-color: $slate_100; color: $slate_600; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $border_strong; border-radius: 6px;"))
+            set_state(self.lbl_status_badge, "idle", variant="alert", emphasis=None)
 
     def toggle_camera(self):
         if self.is_running:
@@ -1737,16 +1750,9 @@ class WebcamTesterTab(QWidget):
             self.camera.start()
             self.is_running = True
             self.btn_toggle.setText("Hentikan Kamera")
-            self.btn_toggle.setStyleSheet(tq("""
-                background-color: $danger;
-                color: $surface;
-                border: none;
-                border-radius: 6px;
-                padding: 8px 16px;
-                font-weight: 600;
-            """))
+            set_class(self.btn_toggle, "DangerBtn")
             self.lbl_status_badge.setText("Kamera Aktif")
-            self.lbl_status_badge.setStyleSheet(tq("background-color: $green_100; color: $green_700; border: 1px solid $green_300; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 6px;"))
+            set_state(self.lbl_status_badge, "success", variant="alert", emphasis=None)
             self.lbl_info.setText(f"Feed Aktif: {device.description()}")
         except Exception as e:
             log.debug("WebcamTesterTab.start_camera gagal", exc_info=True)
@@ -1763,9 +1769,9 @@ class WebcamTesterTab(QWidget):
 
         self.is_running = False
         self.btn_toggle.setText("Mulai Kamera")
-        self.btn_toggle.setStyleSheet("")
+        set_class(self.btn_toggle, "PrimaryBtn")
         self.lbl_status_badge.setText("Kamera Nonaktif")
-        self.lbl_status_badge.setStyleSheet(tq("background-color: $slate_100; color: $slate_600; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $border_strong; border-radius: 6px;"))
+        set_state(self.lbl_status_badge, "idle", variant="alert", emphasis=None)
         self.lbl_info.setText("Feed video dihentikan.")
 
 
@@ -1867,17 +1873,8 @@ class MicrophoneTesterTab(QWidget):
         self.bar_level.setValue(0)
         self.bar_level.setFixedHeight(24)
         self.bar_level.setTextVisible(False)
-        self.bar_level.setStyleSheet(tq("""
-            QProgressBar {
-                background-color: $border;
-                border: 1px solid $border_strong;
-                border-radius: 6px;
-            }
-            QProgressBar::chunk {
-                background-color: $success;
-                border-radius: 5px;
-            }
-        """))
+        self.bar_level.setProperty("variant", "vu")
+        set_state(self.bar_level, "success")
         vu_layout.addWidget(self.bar_level)
 
         self.lbl_mic_hint = QLabel("Monitoring audio nonaktif.")
@@ -1916,7 +1913,7 @@ class MicrophoneTesterTab(QWidget):
         rec_layout.addLayout(action_row)
 
         self.lbl_rec_status = QLabel("Status: Siap merekam.")
-        self.lbl_rec_status.setStyleSheet(tq("font-size: 12px; font-weight: 600; color: $slate_700;"))
+        set_state(self.lbl_rec_status, "idle", variant="status_text")
         rec_layout.addWidget(self.lbl_rec_status)
 
         layout.addWidget(rec_card)
@@ -1965,7 +1962,7 @@ class MicrophoneTesterTab(QWidget):
 
             self.is_monitoring = True
             self.btn_toggle_mon.setText("Hentikan Monitor")
-            self.btn_toggle_mon.setStyleSheet(tq("background-color: $border; color: $slate_800;"))
+            set_class(self.btn_toggle_mon, "SecondaryBtn")
             self.lbl_mic_hint.setText(f"Monitoring aktif: {device.description()}")
         except Exception as e:
             log.debug("MicrophoneTesterTab.start_monitoring gagal", exc_info=True)
@@ -1982,7 +1979,7 @@ class MicrophoneTesterTab(QWidget):
 
         self.is_monitoring = False
         self.btn_toggle_mon.setText("Mulai Monitor Real-Time")
-        self.btn_toggle_mon.setStyleSheet("")
+        set_class(self.btn_toggle_mon, "PrimaryBtn")
         self.bar_level.setValue(0)
         self.val_level_pct.setText("0 %")
         self.lbl_mic_hint.setText("Monitoring audio dihentikan.")
@@ -2007,25 +2004,7 @@ class MicrophoneTesterTab(QWidget):
             self.bar_level.setValue(pct)
             self.val_level_pct.setText(f"{pct} %")
 
-            # Update level color based on volume
-            if pct > 80:
-                chunk_color = tq("$danger")
-            elif pct > 50:
-                chunk_color = tq("$warning")
-            else:
-                chunk_color = tq("$success")
-
-            self.bar_level.setStyleSheet(tq(f"""
-                QProgressBar {{
-                    background-color: $border;
-                    border: 1px solid $border_strong;
-                    border-radius: 6px;
-                }}
-                QProgressBar::chunk {{
-                    background-color: {chunk_color};
-                    border-radius: 5px;
-                }}
-            """))
+            set_state(self.bar_level, percent_state(pct))
 
     def start_loopback_test(self):
         if not self.is_monitoring:
@@ -2038,7 +2017,7 @@ class MicrophoneTesterTab(QWidget):
         self.btn_play_sample.setEnabled(False)
 
         self.lbl_rec_status.setText("🔴 Merekam input audio (5 detik)...")
-        self.lbl_rec_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $danger;"))
+        set_state(self.lbl_rec_status, "danger", variant="status_text")
         self.rec_timer.start(1000)
 
     def _rec_tick(self):
@@ -2059,7 +2038,7 @@ class MicrophoneTesterTab(QWidget):
                 wf.writeframes(self.rec_buffer)
 
             self.lbl_rec_status.setText("🔊 Memutar kembali rekaman audio...")
-            self.lbl_rec_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $blue_600;"))
+            set_state(self.lbl_rec_status, "info", variant="status_text")
             self.btn_play_sample.setEnabled(True)
             self.btn_rec_test.setEnabled(True)
 
@@ -2075,12 +2054,12 @@ class MicrophoneTesterTab(QWidget):
 
     def _playback_finished(self):
         self.lbl_rec_status.setText("Selesai memutar rekaman audio.")
-        self.lbl_rec_status.setStyleSheet(tq("font-size: 12px; font-weight: 600; color: $success_text;"))
+        set_state(self.lbl_rec_status, "success", variant="status_text")
 
     def play_last_sample(self):
         if os.path.exists(self.temp_wav_path):
             self.lbl_rec_status.setText("🔊 Memutar kembali sampel rekaman...")
-            self.lbl_rec_status.setStyleSheet(tq("font-size: 13px; font-weight: 700; color: $blue_600;"))
+            set_state(self.lbl_rec_status, "info", variant="status_text")
             winsound.PlaySound(self.temp_wav_path, winsound.SND_FILENAME | winsound.SND_ASYNC)
             QTimer.singleShot(5500, self._playback_finished)
 
@@ -2162,9 +2141,9 @@ class BatteryHealthTab(QWidget):
         lbl_h_title = QLabel("Kesehatan Baterai (Health)")
         lbl_h_title.setProperty("class", "MetricLabel")
         self.val_health = QLabel("-- %")
-        self.val_health.setProperty("class", "MetricValue")
+        set_state(self.val_health, "idle", variant="metric_lg")
         self.sub_health = QLabel("Full Charge / Design")
-        self.sub_health.setStyleSheet(tq("color: $idle; font-size: 11px;"))
+        self.sub_health.setProperty("variant", "note")
         ch_layout.addWidget(lbl_h_title)
         ch_layout.addWidget(self.val_health)
         ch_layout.addWidget(self.sub_health)
@@ -2177,9 +2156,9 @@ class BatteryHealthTab(QWidget):
         lbl_d_title = QLabel("Design Capacity")
         lbl_d_title.setProperty("class", "MetricLabel")
         self.val_design_cap = QLabel("-- mWh")
-        self.val_design_cap.setStyleSheet(tq("font-size: 20px; font-weight: bold; color: $slate_900;"))
+        set_state(self.val_design_cap, "success", variant="metric")
         self.sub_design = QLabel("Kapasitas bawaan pabrik")
-        self.sub_design.setStyleSheet(tq("color: $idle; font-size: 11px;"))
+        self.sub_design.setProperty("variant", "note")
         cd_layout.addWidget(lbl_d_title)
         cd_layout.addWidget(self.val_design_cap)
         cd_layout.addWidget(self.sub_design)
@@ -2192,9 +2171,9 @@ class BatteryHealthTab(QWidget):
         lbl_f_title = QLabel("Full Charge Capacity")
         lbl_f_title.setProperty("class", "MetricLabel")
         self.val_full_cap = QLabel("-- mWh")
-        self.val_full_cap.setStyleSheet(tq("font-size: 20px; font-weight: bold; color: $slate_900;"))
+        set_state(self.val_full_cap, "success", variant="metric")
         self.sub_full = QLabel("Kapasitas maksimum saat ini")
-        self.sub_full.setStyleSheet(tq("color: $idle; font-size: 11px;"))
+        self.sub_full.setProperty("variant", "note")
         cf_layout.addWidget(lbl_f_title)
         cf_layout.addWidget(self.val_full_cap)
         cf_layout.addWidget(self.sub_full)
@@ -2207,9 +2186,9 @@ class BatteryHealthTab(QWidget):
         lbl_t_title = QLabel("Estimasi Sisa Waktu")
         lbl_t_title.setProperty("class", "MetricLabel")
         self.val_time = QLabel("--")
-        self.val_time.setStyleSheet(tq("font-size: 20px; font-weight: bold; color: $slate_900;"))
+        set_state(self.val_time, "success", variant="metric")
         self.sub_time = QLabel("Sumber Daya: --")
-        self.sub_time.setStyleSheet(tq("color: $idle; font-size: 11px;"))
+        self.sub_time.setProperty("variant", "note")
         ct_layout.addWidget(lbl_t_title)
         ct_layout.addWidget(self.val_time)
         ct_layout.addWidget(self.sub_time)
@@ -2222,9 +2201,9 @@ class BatteryHealthTab(QWidget):
         lbl_c_title = QLabel("Siklus Pengisian (Cycle Count)")
         lbl_c_title.setProperty("class", "MetricLabel")
         self.val_cycle = QLabel("-- Siklus")
-        self.val_cycle.setStyleSheet(tq("font-size: 20px; font-weight: bold; color: $slate_900;"))
+        set_state(self.val_cycle, "success", variant="metric")
         self.sub_cycle = QLabel("Jumlah siklus charge penuh baterai")
-        self.sub_cycle.setStyleSheet(tq("color: $idle; font-size: 11px;"))
+        self.sub_cycle.setProperty("variant", "note")
         cc_layout.addWidget(lbl_c_title)
         cc_layout.addWidget(self.val_cycle)
         cc_layout.addWidget(self.sub_cycle)
@@ -2237,9 +2216,9 @@ class BatteryHealthTab(QWidget):
         lbl_w_title = QLabel("Tingkat Degradasi (Wear Level)")
         lbl_w_title.setProperty("class", "MetricLabel")
         self.val_wear = QLabel("-- %")
-        self.val_wear.setStyleSheet(tq("font-size: 20px; font-weight: bold; color: $slate_900;"))
+        set_state(self.val_wear, "success", variant="metric")
         self.sub_wear = QLabel("Penurunan kapasitas dari awal pabrik")
-        self.sub_wear.setStyleSheet(tq("color: $idle; font-size: 11px;"))
+        self.sub_wear.setProperty("variant", "note")
         cw_layout.addWidget(lbl_w_title)
         cw_layout.addWidget(self.val_wear)
         cw_layout.addWidget(self.sub_wear)
@@ -2261,14 +2240,7 @@ class BatteryHealthTab(QWidget):
             self.lbl_status.setText(status_text)
             self.sub_time.setText("Sumber Daya: Adaptor AC" if is_plugged else "Sumber Daya: Baterai")
 
-            # Color chunk based on percentage
-            if pct <= 20:
-                color = tq("$danger")
-            elif pct <= 50:
-                color = tq("$warning")
-            else:
-                color = tq("$success")
-            self.progress_bar.setStyleSheet(f"QProgressBar::chunk {{ background-color: {color}; }}")
+            set_state(self.progress_bar, battery_level_state(pct))
 
             if battery.secsleft > 0 and not is_plugged:
                 hrs = battery.secsleft // 3600
@@ -2305,15 +2277,9 @@ class BatteryHealthTab(QWidget):
             self.val_cycle.setText(f"{cycle_count:,} Siklus" if cycle_count > 0 else "0 Siklus (Baterai Baru / Tidak Terlacak)")
             self.val_wear.setText(f"{wear:.1f} %")
 
-            if health >= 80:
-                self.val_health.setStyleSheet(tq("font-size: 28px; font-weight: 700; color: $success_text;"))
-                self.sub_health.setText("Kondisi Prima (Good Condition)")
-            elif health >= 60:
-                self.val_health.setStyleSheet(tq("font-size: 28px; font-weight: 700; color: $warning_text;"))
-                self.sub_health.setText("Kondisi Normal (Fair)")
-            else:
-                self.val_health.setStyleSheet(tq("font-size: 28px; font-weight: 700; color: $danger_text;"))
-                self.sub_health.setText("Degradasi Tinggi (Perlu Servis)")
+            h_state = health_state(health)
+            set_state(self.val_health, h_state, variant="metric_lg")
+            self.sub_health.setText({"success": "Kondisi Prima (Good Condition)", "warning": "Kondisi Normal (Fair)"}.get(h_state, "Degradasi Tinggi (Perlu Servis)"))
             return
 
         # Fallback if WMI BatteryStaticData is not accessible
@@ -2380,7 +2346,8 @@ class ThermalCpuStressTab(QWidget):
         scroll.setStyleSheet(tq("QScrollArea { border: none; background-color: $canvas; }"))
 
         content = QWidget()
-        content.setStyleSheet(tq("background-color: $canvas;"))
+        content.setObjectName("TabContent")
+        content.setStyleSheet(tq("QWidget#TabContent { background-color: $canvas; }"))
         layout = QVBoxLayout(content)
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(10)
@@ -2400,7 +2367,7 @@ class ThermalCpuStressTab(QWidget):
         header_top_row.addStretch()
 
         self.lbl_sensor_source = QLabel("Sensor: Menghubungkan sensor temperatur real-time...")
-        self.lbl_sensor_source.setStyleSheet(tq("color: $primary; font-size: 11px; font-weight: 600;"))
+        set_state(self.lbl_sensor_source, "info", variant="source")
         header_top_row.addWidget(self.lbl_sensor_source)
         h_layout.addLayout(header_top_row)
 
@@ -2459,54 +2426,12 @@ class ThermalCpuStressTab(QWidget):
         self.btn_start = QPushButton("Mulai Stress Test")
         self.btn_start.setProperty("class", "DangerBtn")
         self.btn_start.setFixedHeight(32)
-        self.btn_start.setStyleSheet(tq("""
-            QPushButton {
-                background-color: $danger;
-                color: $surface;
-                font-weight: 700;
-                font-size: 12px;
-                border: none;
-                border-radius: 6px;
-                padding: 6px 14px;
-            }
-            QPushButton:hover {
-                background-color: $danger_hover;
-            }
-            QPushButton:pressed {
-                background-color: $red_800;
-            }
-            QPushButton:disabled {
-                background-color: $slate_100;
-                color: $slate_400;
-                border: 1px solid $border_strong;
-            }
-        """))
         self.btn_start.clicked.connect(self.start_stress_test)
         ctrl_layout.addWidget(self.btn_start)
 
         self.btn_stop = QPushButton("Hentikan")
         self.btn_stop.setProperty("class", "SecondaryBtn")
         self.btn_stop.setFixedHeight(32)
-        self.btn_stop.setStyleSheet(tq("""
-            QPushButton {
-                background-color: $surface;
-                color: $text;
-                font-weight: 600;
-                font-size: 12px;
-                border: 1px solid $border_strong;
-                border-radius: 6px;
-                padding: 6px 14px;
-            }
-            QPushButton:hover {
-                background-color: $idle_bg;
-                border-color: $slate_400;
-            }
-            QPushButton:disabled {
-                background-color: $slate_100;
-                color: $slate_400;
-                border: 1px solid $border;
-            }
-        """))
         self.btn_stop.setEnabled(False)
         self.btn_stop.clicked.connect(self.stop_stress_test)
         ctrl_layout.addWidget(self.btn_stop)
@@ -2514,15 +2439,7 @@ class ThermalCpuStressTab(QWidget):
         ctrl_layout.addStretch()
 
         self.lbl_status_badge = QLabel("Status: Standby")
-        self.lbl_status_badge.setStyleSheet(tq("""
-            background-color: $slate_100;
-            color: $slate_600;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 4px 10px;
-            border: 1px solid $border_strong;
-            border-radius: 5px;
-        """))
+        set_state(self.lbl_status_badge, "idle", variant="badge")
         ctrl_layout.addWidget(self.lbl_status_badge)
 
         layout.addWidget(ctrl_card)
@@ -2540,16 +2457,16 @@ class ThermalCpuStressTab(QWidget):
         c1_layout.setContentsMargins(10, 8, 10, 8)
         c1_layout.setSpacing(3)
         lbl_c1 = QLabel("TEMPERATUR CPU")
-        lbl_c1.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
+        lbl_c1.setProperty("variant", "metric_label")
         self.val_temp = QLabel("-- °C")
-        self.val_temp.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $success_text;"))
+        set_state(self.val_temp, "idle", variant="metric")
         self.bar_temp = QProgressBar()
         self.bar_temp.setRange(20, 105)
         self.bar_temp.setValue(35)
         self.bar_temp.setFixedHeight(5)
         self.bar_temp.setTextVisible(False)
         self.sub_temp_info = QLabel("Min: -- °C | Puncak: -- °C")
-        self.sub_temp_info.setStyleSheet(tq("color: $idle; font-size: 10px;"))
+        self.sub_temp_info.setProperty("variant", "note_xs")
         self.sub_temp_info.setWordWrap(True)
         c1_layout.addWidget(lbl_c1)
         c1_layout.addWidget(self.val_temp)
@@ -2566,16 +2483,16 @@ class ThermalCpuStressTab(QWidget):
         c2_layout.setContentsMargins(10, 8, 10, 8)
         c2_layout.setSpacing(3)
         lbl_c2 = QLabel("BEBAN CPU")
-        lbl_c2.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
+        lbl_c2.setProperty("variant", "metric_label")
         self.val_cpu_pct = QLabel("0 %")
-        self.val_cpu_pct.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
+        set_state(self.val_cpu_pct, "success", variant="metric")
         self.bar_cpu_load = QProgressBar()
         self.bar_cpu_load.setRange(0, 100)
         self.bar_cpu_load.setValue(0)
         self.bar_cpu_load.setFixedHeight(5)
         self.bar_cpu_load.setTextVisible(False)
         self.sub_cpu_info = QLabel("Threads: 0 | Real-time")
-        self.sub_cpu_info.setStyleSheet(tq("color: $idle; font-size: 10px;"))
+        self.sub_cpu_info.setProperty("variant", "note_xs")
         self.sub_cpu_info.setWordWrap(True)
         c2_layout.addWidget(lbl_c2)
         c2_layout.addWidget(self.val_cpu_pct)
@@ -2592,14 +2509,14 @@ class ThermalCpuStressTab(QWidget):
         c3_layout.setContentsMargins(10, 8, 10, 8)
         c3_layout.setSpacing(3)
         lbl_c3 = QLabel("FREKUENSI CLOCK")
-        lbl_c3.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
+        lbl_c3.setProperty("variant", "metric_label")
         self.val_freq = QLabel("-- GHz")
-        self.val_freq.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
+        set_state(self.val_freq, "success", variant="metric")
         self.bar_freq_placeholder = QWidget()
         self.bar_freq_placeholder.setFixedHeight(5)
         base_ghz = self.hub.snapshot().cpu_base_mhz / 1000.0
         self.sub_freq_info = QLabel(f"Base: {base_ghz:.2f} GHz | Turbo Dinamis")
-        self.sub_freq_info.setStyleSheet(tq("color: $idle; font-size: 10px;"))
+        self.sub_freq_info.setProperty("variant", "note_xs")
         self.sub_freq_info.setWordWrap(True)
         c3_layout.addWidget(lbl_c3)
         c3_layout.addWidget(self.val_freq)
@@ -2616,16 +2533,16 @@ class ThermalCpuStressTab(QWidget):
         c4_layout.setContentsMargins(10, 8, 10, 8)
         c4_layout.setSpacing(3)
         self.lbl_c4 = QLabel("PENGGUNAAN RAM")
-        self.lbl_c4.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
+        self.lbl_c4.setProperty("variant", "metric_label")
         self.val_metric4 = QLabel("-- %")
-        self.val_metric4.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
+        set_state(self.val_metric4, "success", variant="metric")
         self.bar_metric4 = QProgressBar()
         self.bar_metric4.setRange(0, 100)
         self.bar_metric4.setValue(0)
         self.bar_metric4.setFixedHeight(5)
         self.bar_metric4.setTextVisible(False)
         self.sub_metric4_info = QLabel("RAM: -- GB")
-        self.sub_metric4_info.setStyleSheet(tq("color: $idle; font-size: 10px;"))
+        self.sub_metric4_info.setProperty("variant", "note_xs")
         self.sub_metric4_info.setWordWrap(True)
         c4_layout.addWidget(self.lbl_c4)
         c4_layout.addWidget(self.val_metric4)
@@ -2653,15 +2570,7 @@ class ThermalCpuStressTab(QWidget):
         vc_layout.addLayout(vc_header)
 
         self.lbl_verdict_banner = QLabel("● Siap Diuji")
-        self.lbl_verdict_banner.setStyleSheet(tq("""
-            background-color: $idle_bg;
-            color: $slate_600;
-            font-size: 12px;
-            font-weight: 600;
-            padding: 6px 12px;
-            border: 1px solid $border;
-            border-radius: 6px;
-        """))
+        set_state(self.lbl_verdict_banner, "idle", variant="alert", emphasis=None)
         self.lbl_verdict_banner.setWordWrap(True)
         vc_layout.addWidget(self.lbl_verdict_banner)
 
@@ -2694,36 +2603,26 @@ class ThermalCpuStressTab(QWidget):
             if is_ambient:
                 self.sub_temp_info.setText(f"Suhu Ruangan (bukan CPU die)")
                 self.lbl_sensor_source.setText(f"Sensor: {source_name}")
-                self.lbl_sensor_source.setStyleSheet(tq("color: $warning_text; font-size: 11px; font-weight: 600;"))
+                set_state(self.lbl_sensor_source, "warning", variant="source")
             else:
                 self.sub_temp_info.setText(f"Min: {self.min_temp:.1f}°C | Puncak: {self.peak_temp:.1f}°C")
                 self.lbl_sensor_source.setText(f"Sensor: {source_name} (Real-Time Otomatis)")
-                self.lbl_sensor_source.setStyleSheet(tq("color: $blue_800; font-size: 11px; font-weight: 600;"))
+                set_state(self.lbl_sensor_source, "info", variant="source")
 
-            # Dynamic temperature color coding
-            if is_ambient:
-                t_color = tq("$idle")
-            elif cur_t < 60:
-                t_color = tq("$success")
-            elif cur_t < 78:
-                t_color = tq("$warning")
-            elif cur_t < 88:
-                t_color = tq("$orange_500")
-            else:
-                t_color = tq("$danger")
-
-            self.val_temp.setStyleSheet(f"font-size: 20px; font-weight: 700; color: {t_color};")
-            self.bar_temp.setStyleSheet(f"QProgressBar::chunk {{ background-color: {t_color}; }}")
+            # Status suhu dari satu fungsi (status.temp_state): gaya yang sama dengan tab GPU dan TEST 24 JAM
+            t_state = temp_state(cur_t, "cpu", ambient=is_ambient)
+            set_state(self.val_temp, t_state, variant="metric")
+            set_state(self.bar_temp, t_state)
 
             # Emergency safety trip during stress test (skip if ambient-only)
             if self.is_stress_running and not is_ambient and cur_t >= 95.0:
                 self.stop_stress_test()
                 self.lbl_verdict_banner.setText("⚠️ PROTEKSI DARURAT: Suhu CPU mencapai ≥ 95°C! Pengujian dihentikan secara otomatis untuk mengamankan prosesor laptop.")
-                self.lbl_verdict_banner.setStyleSheet(tq("background-color: $danger_bg; color: $danger; font-size: 12px; font-weight: 700; padding: 10px 14px; border: 2px solid $danger; border-radius: 6px;"))
+                set_state(self.lbl_verdict_banner, "danger", variant="alert", emphasis="strong")
                 return
         elif THERMAL in snap.ready:
             self.val_temp.setText("N/A")
-            self.val_temp.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $idle;"))
+            set_state(self.val_temp, "idle", variant="metric")
             self.sub_temp_info.setText("Sensor terbatas")
             self.lbl_sensor_source.setText("Sensor: Jalankan aplikasi sebagai Administrator untuk pembacaan akurat.")
 
@@ -2791,16 +2690,16 @@ class ThermalCpuStressTab(QWidget):
                     # Throttling verdict evaluation
                     if drop_pct >= 15.0 or (cur_t and cur_t >= 88.0):
                         verdict_msg = f"🔴 Thermal Throttling Terdeteksi: Penurunan {drop_pct:.1f}% (Suhu: {cur_t:.1f}°C)"
-                        v_bg = tq("$danger_bg"); v_color = tq("$danger"); v_border = tq("$danger")
+                        v_state = "danger"
                     elif drop_pct >= 6.0 or (cur_t and cur_t >= 78.0):
                         verdict_msg = f"🟡 Beban Tinggi: Suhu CPU {cur_t:.1f}°C, fluktuasi ({drop_pct:.1f}%)"
-                        v_bg = tq("$warning_bg"); v_color = tq("$warning_text"); v_border = tq("$amber_300")
+                        v_state = "warning"
                     else:
                         verdict_msg = f"🟢 Performa Stabil: Efisiensi {efficiency_pct:.1f}%, suhu {cur_t:.1f}°C"
-                        v_bg = tq("$success_bg"); v_color = tq("$success_text"); v_border = tq("$emerald_300")
+                        v_state = "success"
 
                     self.lbl_verdict_banner.setText(verdict_msg)
-                    self.lbl_verdict_banner.setStyleSheet(f"background-color: {v_bg}; color: {v_color}; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid {v_border}; border-radius: 6px;")
+                    set_state(self.lbl_verdict_banner, v_state, variant="alert", emphasis=None)
 
             # Check duration completion
             if self.total_duration > 0 and self.seconds_elapsed >= self.total_duration:
@@ -2828,7 +2727,7 @@ class ThermalCpuStressTab(QWidget):
 
             if not self._has_finished_test:
                 self.lbl_verdict_banner.setText("● Siap Diuji")
-                self.lbl_verdict_banner.setStyleSheet(tq("background-color: $idle_bg; color: $slate_600; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $border; border-radius: 6px;"))
+                set_state(self.lbl_verdict_banner, "idle", variant="alert", emphasis=None)
 
     def availability(self) -> Availability:
         """Suhu CPU yang akurat butuh Administrator bila hanya sensor ambient yang terbaca."""
@@ -2893,18 +2792,10 @@ class ThermalCpuStressTab(QWidget):
         self.combo_threads.setEnabled(False)
 
         self.lbl_status_badge.setText("Beban 100% Aktif")
-        self.lbl_status_badge.setStyleSheet(tq("""
-            background-color: $red_100;
-            color: $danger;
-            font-size: 11px;
-            font-weight: 700;
-            padding: 4px 10px;
-            border: 1px solid $red_300;
-            border-radius: 5px;
-        """))
+        set_state(self.lbl_status_badge, "danger", variant="badge")
         self.sub_cpu_info.setText(f"{threads_count} Threads | 100% Load")
         self.lbl_verdict_banner.setText("● Menguji Performa...")
-        self.lbl_verdict_banner.setStyleSheet(tq("background-color: $info_bg; color: $info_text; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $info_border; border-radius: 6px;"))
+        set_state(self.lbl_verdict_banner, "info", variant="alert", emphasis=None)
 
     def stop_stress_test(self, completed_normally=False):
         if not self.is_stress_running:
@@ -2920,24 +2811,16 @@ class ThermalCpuStressTab(QWidget):
         self.combo_threads.setEnabled(True)
 
         self.lbl_status_badge.setText("Pengujian Selesai")
-        self.lbl_status_badge.setStyleSheet(tq("""
-            background-color: $slate_100;
-            color: $slate_600;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 4px 10px;
-            border: 1px solid $border_strong;
-            border-radius: 5px;
-        """))
+        set_state(self.lbl_status_badge, "idle", variant="badge")
 
         if completed_normally:
             p_text = f" (Puncak: {self.peak_temp:.1f}°C)" if self.peak_temp > 0 else ""
             self.lbl_verdict_banner.setText(f"✓ Lolos Uji Stabilitas{p_text}")
-            self.lbl_verdict_banner.setStyleSheet(tq("background-color: $success_bg; color: $success_text; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $emerald_300; border-radius: 6px;"))
+            set_state(self.lbl_verdict_banner, "success", variant="alert", emphasis=None)
         else:
             if not self.lbl_verdict_banner.text().startswith("⚠️ PROTEKSI DARURAT"):
                 self.lbl_verdict_banner.setText("● Pengujian Dihentikan Manual")
-                self.lbl_verdict_banner.setStyleSheet(tq("background-color: $slate_100; color: $slate_600; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid $border_strong; border-radius: 6px;"))
+                set_state(self.lbl_verdict_banner, "idle", variant="alert", emphasis=None)
 
 
 # Compatibility aliases
@@ -3280,7 +3163,8 @@ class GpuStressTesterTab(QWidget):
         scroll.setStyleSheet(tq("QScrollArea { border: none; background-color: $canvas; }"))
 
         content = QWidget()
-        content.setStyleSheet(tq("background-color: $canvas;"))
+        content.setObjectName("TabContent")
+        content.setStyleSheet(tq("QWidget#TabContent { background-color: $canvas; }"))
         layout = QVBoxLayout(content)
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(10)
@@ -3327,16 +3211,16 @@ class GpuStressTesterTab(QWidget):
         c1_layout.setContentsMargins(10, 8, 10, 8)
         c1_layout.setSpacing(3)
         lbl_c1 = QLabel("SUHU GPU")
-        lbl_c1.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
+        lbl_c1.setProperty("variant", "metric_label")
         self.val_gpu_temp = QLabel("-- °C")
-        self.val_gpu_temp.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $success_text;"))
+        set_state(self.val_gpu_temp, "idle", variant="metric")
         self.bar_gpu_temp = QProgressBar()
         self.bar_gpu_temp.setRange(0, 100)
         self.bar_gpu_temp.setValue(0)
         self.bar_gpu_temp.setFixedHeight(5)
         self.bar_gpu_temp.setTextVisible(False)
         self.sub_gpu_temp = QLabel("Min: --°C | Puncak: --°C")
-        self.sub_gpu_temp.setStyleSheet(tq("color: $idle; font-size: 10px;"))
+        self.sub_gpu_temp.setProperty("variant", "note_xs")
         self.sub_gpu_temp.setWordWrap(True)
         c1_layout.addWidget(lbl_c1)
         c1_layout.addWidget(self.val_gpu_temp)
@@ -3353,16 +3237,16 @@ class GpuStressTesterTab(QWidget):
         c2_layout.setContentsMargins(10, 8, 10, 8)
         c2_layout.setSpacing(3)
         lbl_c2 = QLabel("BEBAN 3D GPU")
-        lbl_c2.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
+        lbl_c2.setProperty("variant", "metric_label")
         self.val_gpu_load = QLabel("-- %")
-        self.val_gpu_load.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
+        set_state(self.val_gpu_load, "success", variant="metric")
         self.bar_gpu_load = QProgressBar()
         self.bar_gpu_load.setRange(0, 100)
         self.bar_gpu_load.setValue(0)
         self.bar_gpu_load.setFixedHeight(5)
         self.bar_gpu_load.setTextVisible(False)
         self.sub_gpu_load = QLabel("Engine: 3D Rasterizer")
-        self.sub_gpu_load.setStyleSheet(tq("color: $idle; font-size: 10px;"))
+        self.sub_gpu_load.setProperty("variant", "note_xs")
         self.sub_gpu_load.setWordWrap(True)
         c2_layout.addWidget(lbl_c2)
         c2_layout.addWidget(self.val_gpu_load)
@@ -3379,13 +3263,13 @@ class GpuStressTesterTab(QWidget):
         c3_layout.setContentsMargins(10, 8, 10, 8)
         c3_layout.setSpacing(3)
         lbl_c3 = QLabel("FRAMERATE / CLOCK")
-        lbl_c3.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
+        lbl_c3.setProperty("variant", "metric_label")
         self.val_gpu_fps = QLabel("-- FPS")
-        self.val_gpu_fps.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
+        set_state(self.val_gpu_fps, "success", variant="metric")
         self.bar_fps_placeholder = QWidget()
         self.bar_fps_placeholder.setFixedHeight(5)
         self.sub_gpu_fps = QLabel("Standby Preview")
-        self.sub_gpu_fps.setStyleSheet(tq("color: $idle; font-size: 10px;"))
+        self.sub_gpu_fps.setProperty("variant", "note_xs")
         self.sub_gpu_fps.setWordWrap(True)
         c3_layout.addWidget(lbl_c3)
         c3_layout.addWidget(self.val_gpu_fps)
@@ -3402,16 +3286,16 @@ class GpuStressTesterTab(QWidget):
         c4_layout.setContentsMargins(10, 8, 10, 8)
         c4_layout.setSpacing(3)
         lbl_c4 = QLabel("PENGGUNAAN VRAM")
-        lbl_c4.setStyleSheet(tq("font-size: 10px; font-weight: 600; color: $idle;"))
+        lbl_c4.setProperty("variant", "metric_label")
         self.val_vram = QLabel("-- MB")
-        self.val_vram.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $slate_900;"))
+        set_state(self.val_vram, "success", variant="metric")
         self.bar_vram = QProgressBar()
         self.bar_vram.setRange(0, 100)
         self.bar_vram.setValue(0)
         self.bar_vram.setFixedHeight(5)
         self.bar_vram.setTextVisible(False)
         self.sub_vram = QLabel("Memori Grafis")
-        self.sub_vram.setStyleSheet(tq("color: $idle; font-size: 10px;"))
+        self.sub_vram.setProperty("variant", "note_xs")
         self.sub_vram.setWordWrap(True)
         c4_layout.addWidget(lbl_c4)
         c4_layout.addWidget(self.val_vram)
@@ -3439,15 +3323,7 @@ class GpuStressTesterTab(QWidget):
         vc_layout.addLayout(vc_header)
 
         self.lbl_verdict_banner = QLabel("● Siap Diuji")
-        self.lbl_verdict_banner.setStyleSheet(tq("""
-            background-color: $idle_bg;
-            color: $slate_600;
-            font-size: 12px;
-            font-weight: 600;
-            padding: 6px 12px;
-            border: 1px solid $border;
-            border-radius: 6px;
-        """))
+        set_state(self.lbl_verdict_banner, "idle", variant="alert", emphasis=None)
         self.lbl_verdict_banner.setWordWrap(True)
         vc_layout.addWidget(self.lbl_verdict_banner)
         layout.addWidget(verdict_card)
@@ -3512,21 +3388,6 @@ class GpuStressTesterTab(QWidget):
         self.btn_fullscreen = QPushButton("Mode Layar Penuh")
         self.btn_fullscreen.setProperty("class", "SecondaryBtn")
         self.btn_fullscreen.setFixedHeight(32)
-        self.btn_fullscreen.setStyleSheet(tq("""
-            QPushButton {
-                background-color: $surface;
-                color: $text;
-                font-size: 13px;
-                font-weight: 600;
-                border: 1px solid $border_strong;
-                border-radius: 6px;
-                padding: 7px 18px;
-            }
-            QPushButton:hover {
-                background-color: $idle_bg;
-                border-color: $slate_400;
-            }
-        """))
         self.btn_fullscreen.clicked.connect(self._open_fullscreen)
         c_layout.addWidget(self.btn_fullscreen)
 
@@ -3534,23 +3395,6 @@ class GpuStressTesterTab(QWidget):
         self.btn_toggle = QPushButton("Mulai Stress Test GPU")
         self.btn_toggle.setProperty("class", "PrimaryBtn")
         self.btn_toggle.setFixedHeight(32)
-        self.btn_toggle.setStyleSheet(tq("""
-            QPushButton {
-                background-color: $primary;
-                color: $surface;
-                font-size: 13px;
-                font-weight: 700;
-                border: none;
-                border-radius: 6px;
-                padding: 7px 18px;
-            }
-            QPushButton:hover {
-                background-color: $primary_hover;
-            }
-            QPushButton:pressed {
-                background-color: $primary_pressed;
-            }
-        """))
         self.btn_toggle.clicked.connect(self.toggle_stress_test)
         c_layout.addWidget(self.btn_toggle)
         if not self.gl.ok:
@@ -3588,7 +3432,7 @@ class GpuStressTesterTab(QWidget):
         self.btn_toggle.setEnabled(False)
         self.btn_fullscreen.setEnabled(False)
         self.lbl_verdict_banner.setText("⚠️ Rendering 3D gagal, uji dihentikan. Detail tersimpan di log; perbarui driver grafis lalu buka ulang aplikasi.")
-        self.lbl_verdict_banner.setStyleSheet(tq("background-color: $danger_bg; color: $danger; font-size: 12px; font-weight: 700; padding: 10px 14px; border: 2px solid $danger; border-radius: 6px;"))
+        set_state(self.lbl_verdict_banner, "danger", variant="alert", emphasis="strong")
 
     def _open_fullscreen(self):
         if not self._gpu_stress_allowed():
@@ -3627,35 +3471,10 @@ class GpuStressTesterTab(QWidget):
         self.combo_intensity.setEnabled(False)
 
         self.btn_toggle.setText("Hentikan Stress Test GPU")
-        self.btn_toggle.setProperty("class", "DangerBtn")
-        self.btn_toggle.setStyleSheet(tq("""
-            QPushButton {
-                background-color: $danger;
-                color: $surface;
-                font-size: 13px;
-                font-weight: 700;
-                border: none;
-                border-radius: 6px;
-                padding: 7px 18px;
-            }
-            QPushButton:hover {
-                background-color: $danger_hover;
-            }
-            QPushButton:pressed {
-                background-color: $red_800;
-            }
-        """))
+        set_class(self.btn_toggle, "DangerBtn")
 
         self.lbl_verdict_banner.setText("● Menguji Performa...")
-        self.lbl_verdict_banner.setStyleSheet(tq("""
-            background-color: $info_bg;
-            color: $info_text;
-            font-size: 12px;
-            font-weight: 600;
-            padding: 6px 12px;
-            border: 1px solid $info_border;
-            border-radius: 6px;
-        """))
+        set_state(self.lbl_verdict_banner, "info", variant="alert", emphasis=None)
 
     def stop_stress_test(self, completed_normally=False):
         if not self.is_stress_running:
@@ -3672,49 +3491,16 @@ class GpuStressTesterTab(QWidget):
         self.combo_intensity.setEnabled(True)
 
         self.btn_toggle.setText("Mulai Stress Test GPU")
-        self.btn_toggle.setProperty("class", "PrimaryBtn")
-        self.btn_toggle.setStyleSheet(tq("""
-            QPushButton {
-                background-color: $primary;
-                color: $surface;
-                font-size: 13px;
-                font-weight: 700;
-                border: none;
-                border-radius: 6px;
-                padding: 7px 18px;
-            }
-            QPushButton:hover {
-                background-color: $primary_hover;
-            }
-            QPushButton:pressed {
-                background-color: $primary_pressed;
-            }
-        """))
+        set_class(self.btn_toggle, "PrimaryBtn")
 
         if completed_normally:
             p_text = f" (Puncak: {self.peak_temp:.1f}°C)" if self.peak_temp > 0 else ""
             self.lbl_verdict_banner.setText(f"✓ Lolos Uji Stabilitas{p_text}")
-            self.lbl_verdict_banner.setStyleSheet(tq("""
-                background-color: $success_bg;
-                color: $success_text;
-                font-size: 12px;
-                font-weight: 600;
-                padding: 6px 12px;
-                border: 1px solid $emerald_300;
-                border-radius: 6px;
-            """))
+            set_state(self.lbl_verdict_banner, "success", variant="alert", emphasis=None)
         else:
             if not self.lbl_verdict_banner.text().startswith("⚠️ PROTEKSI DARURAT"):
                 self.lbl_verdict_banner.setText("● Pengujian Dihentikan Manual")
-                self.lbl_verdict_banner.setStyleSheet(tq("""
-                    background-color: $slate_100;
-                    color: $slate_600;
-                    font-size: 12px;
-                    font-weight: 600;
-                    padding: 6px 12px;
-                    border: 1px solid $border_strong;
-                    border-radius: 6px;
-                """))
+                set_state(self.lbl_verdict_banner, "idle", variant="alert", emphasis=None)
 
     def pause_view(self):
         """Hentikan rendering 3D saat tab tidak dilihat untuk menghemat resource GPU/CPU."""
@@ -3776,36 +3562,28 @@ class GpuStressTesterTab(QWidget):
         if gpu_temp is not None:
             if is_ambient:
                 self.sub_gpu_temp.setText(f"Suhu Ruangan / Ambient (bukan GPU die)")
-                t_col = tq("$idle")
             else:
                 if gpu_temp < self.min_temp:
                     self.min_temp = gpu_temp
                 if gpu_temp > self.peak_temp:
                     self.peak_temp = gpu_temp
                 self.sub_gpu_temp.setText(f"Min: {self.min_temp:.1f}°C | Puncak: {self.peak_temp:.1f}°C")
-                if gpu_temp < 65:
-                    t_col = tq("$success")
-                elif gpu_temp < 78:
-                    t_col = tq("$warning")
-                elif gpu_temp < 88:
-                    t_col = tq("$orange_500")
-                else:
-                    t_col = tq("$danger")
 
             self.val_gpu_temp.setText(f"{gpu_temp:.1f} °C")
             self.bar_gpu_temp.setValue(int(gpu_temp))
-            self.val_gpu_temp.setStyleSheet(f"font-size: 20px; font-weight: 700; color: {t_col};")
-            self.bar_gpu_temp.setStyleSheet(f"QProgressBar::chunk {{ background-color: {t_col}; }}")
+            g_state = temp_state(gpu_temp, "gpu", ambient=is_ambient)
+            set_state(self.val_gpu_temp, g_state, variant="metric")
+            set_state(self.bar_gpu_temp, g_state)
 
             # Emergency Safety Cutoff (only when not ambient)
             if self.is_stress_running and not is_ambient and gpu_temp >= 92.0:
                 self.stop_stress_test(completed_normally=False)
                 self.lbl_verdict_banner.setText("⚠️ PROTEKSI DARURAT: Suhu GPU mencapai ≥ 92°C! Pengujian dihentikan secara otomatis untuk mencegah kerusakan chip grafis.")
-                self.lbl_verdict_banner.setStyleSheet(tq("background-color: $danger_bg; color: $danger; font-size: 12px; font-weight: 700; padding: 10px 14px; border: 2px solid $danger; border-radius: 6px;"))
+                set_state(self.lbl_verdict_banner, "danger", variant="alert", emphasis="strong")
                 return
         else:
             self.val_gpu_temp.setText("N/A")
-            self.val_gpu_temp.setStyleSheet(tq("font-size: 20px; font-weight: 700; color: $idle;"))
+            set_state(self.val_gpu_temp, "idle", variant="metric")
             self.sub_gpu_temp.setText("Sensor GPU Terbatas")
 
         # 2. GPU 3D Load %
@@ -3854,16 +3632,16 @@ class GpuStressTesterTab(QWidget):
 
                     if fps_drop_pct >= 25.0 or (gpu_temp and gpu_temp >= 86.0):
                         v_msg = f"🔴 Thermal Throttling GPU Terdeteksi: Penurunan {fps_drop_pct:.1f}% (Suhu: {gpu_temp:.1f}°C)"
-                        v_bg = tq("$danger_bg"); v_color = tq("$danger"); v_border = tq("$danger")
+                        v_state = "danger"
                     elif fps_drop_pct >= 12.0 or (gpu_temp and gpu_temp >= 78.0):
                         v_msg = f"🟡 Beban Tinggi: Suhu GPU {gpu_temp:.1f}°C, fluktuasi ({fps_drop_pct:.1f}%)"
-                        v_bg = tq("$warning_bg"); v_color = tq("$warning_text"); v_border = tq("$amber_300")
+                        v_state = "warning"
                     else:
                         v_msg = f"🟢 Performa GPU Prima: Rendering stabil ({fps_val:.1f} FPS), suhu {gpu_temp:.1f}°C"
-                        v_bg = tq("$success_bg"); v_color = tq("$success_text"); v_border = tq("$emerald_300")
+                        v_state = "success"
 
                     self.lbl_verdict_banner.setText(v_msg)
-                    self.lbl_verdict_banner.setStyleSheet(f"background-color: {v_bg}; color: {v_color}; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid {v_border}; border-radius: 6px;")
+                    set_state(self.lbl_verdict_banner, v_state, variant="alert", emphasis=None)
 
             if self.total_duration > 0 and self.seconds_elapsed >= self.total_duration:
                 self.stop_stress_test(completed_normally=True)
@@ -4055,6 +3833,7 @@ $results | ConvertTo-Json -Depth 3
             transfer_mode = native_smart.get("transfer_mode", "PCIe 3.0 x4 | PCIe 3.0 x4")
             rotation_rate = native_smart.get("rotation_rate", "---- (SSD)")
             unsafe_shutdowns = native_smart.get("unsafe_shutdowns", None)
+            available_spare = native_smart.get("available_spare")
         else:
             # 2. Second Priority: smartctl if installed
             sctl = StorageDetector._try_smartctl(dev_id)
@@ -4077,6 +3856,7 @@ $results | ConvertTo-Json -Depth 3
             transfer_mode = "SATA/600 | SATA/600" if "SATA" in bus_type else "PCIe"
             rotation_rate = "---- (SSD)" if "SSD" in drive_type else "5400 RPM"
             unsafe_shutdowns = None
+            available_spare = sctl.get("available_spare") if sctl else None
 
         drive_info = {
             "device_id": dev_id,
@@ -4091,6 +3871,8 @@ $results | ConvertTo-Json -Depth 3
             "health_raw": health_raw,
             "temperature": temp,
             "wear_percent": wear,
+            "percentage_used": wear,
+            "available_spare": available_spare,
             "power_on_hours": hours,
             "power_cycles": power_cycles,
             "reallocated_sectors": realloc_sec,
@@ -4219,6 +4001,7 @@ $results | ConvertTo-Json -Depth 3
                     "cycles": power_cycles,
                     "hours": power_on_hours,
                     "unsafe_shutdowns": unsafe_shutdowns,
+                    "available_spare": smart[3],
                     "uncorrectable": media_errors,
                     "reallocated": 0,
                     "pending": 0,
@@ -4374,6 +4157,8 @@ $results | ConvertTo-Json -Depth 3
                     nvme = data["nvme_smart_health_information_log"]
                     if "percentage_used" in nvme:
                         out["wear"] = nvme["percentage_used"]
+                    if "available_spare" in nvme:
+                        out["available_spare"] = nvme["available_spare"]
                     if "data_units_written" in nvme:
                         tbw = (nvme["data_units_written"] * 1000 * 512) / (1024 ** 4)
                         out["tbw"] = f"{tbw:.1f} TB"
@@ -5303,24 +5088,6 @@ class SQLDiskMarkWidget(QFrame):
         self.btn_stop.setFixedSize(65, 34)
         self.btn_stop.setEnabled(False)
         self.btn_stop.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_stop.setStyleSheet(tq("""
-            QPushButton {
-                background-color: $slate_100;
-                color: $idle;
-                border: 1px solid $border_strong;
-                border-radius: 4px;
-                font-weight: 700;
-                font-size: 13px;
-            }
-            QPushButton:enabled {
-                background-color: $danger;
-                color: $surface;
-                border: 1px solid $danger;
-            }
-            QPushButton:enabled:hover {
-                background-color: $danger;
-            }
-        """))
         self.btn_stop.clicked.connect(self.stop_tests)
         top_bar.addWidget(self.btn_stop)
 
@@ -5777,13 +5544,7 @@ class StorageDiagnosticTab(QWidget):
         # 1. Health Status Pill Badge
         self.frame_health = QFrame()
         self.frame_health.setFixedSize(140, 74)
-        self.frame_health.setStyleSheet(tq("""
-            QFrame {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $blue_900, stop:1 $blue_500);
-                border-radius: 8px;
-                border: 1px solid $info_text;
-            }
-        """))
+        set_state(self.frame_health, "info", variant="pill")
         fh_layout = QVBoxLayout(self.frame_health)
         fh_layout.setContentsMargins(8, 8, 8, 8)
         fh_layout.setSpacing(2)
@@ -5791,13 +5552,13 @@ class StorageDiagnosticTab(QWidget):
 
         self.lbl_health_title = QLabel("Health Status")
         self.lbl_health_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_health_title.setStyleSheet(tq("color: $info_border; font-size: 11px; font-weight: 600;"))
+        set_state(self.lbl_health_title, "info", variant="pill_title")
         self.lbl_health_val = QLabel("Good")
         self.lbl_health_val.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_health_val.setStyleSheet(tq("color: $surface; font-size: 15px; font-weight: 800;"))
+        set_state(self.lbl_health_val, "info", variant="pill_value")
         self.lbl_health_pct = QLabel("97 %")
         self.lbl_health_pct.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_health_pct.setStyleSheet(tq("color: $blue_300; font-size: 12px; font-weight: 700;"))
+        set_state(self.lbl_health_pct, "info", variant="pill_sub")
 
         fh_layout.addWidget(self.lbl_health_title)
         fh_layout.addWidget(self.lbl_health_val)
@@ -5807,13 +5568,7 @@ class StorageDiagnosticTab(QWidget):
         # 2. Temperature Pill Badge
         self.frame_temp = QFrame()
         self.frame_temp.setFixedSize(140, 60)
-        self.frame_temp.setStyleSheet(tq("""
-            QFrame {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $blue_800, stop:1 $blue_400);
-                border-radius: 8px;
-                border: 1px solid $blue_600;
-            }
-        """))
+        set_state(self.frame_temp, "info", variant="pill")
         ft_layout = QVBoxLayout(self.frame_temp)
         ft_layout.setContentsMargins(8, 8, 8, 8)
         ft_layout.setSpacing(2)
@@ -5821,10 +5576,10 @@ class StorageDiagnosticTab(QWidget):
 
         self.lbl_temp_title = QLabel("Temperature")
         self.lbl_temp_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_temp_title.setStyleSheet(tq("color: $blue_100; font-size: 11px; font-weight: 600;"))
+        set_state(self.lbl_temp_title, "info", variant="pill_title")
         self.lbl_temp_val = QLabel("-- °C")
         self.lbl_temp_val.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_temp_val.setStyleSheet(tq("color: $surface; font-size: 15px; font-weight: 800;"))
+        set_state(self.lbl_temp_val, "info", variant="pill_value")
 
         ft_layout.addWidget(self.lbl_temp_title)
         ft_layout.addWidget(self.lbl_temp_val)
@@ -5856,6 +5611,8 @@ class StorageDiagnosticTab(QWidget):
         k_dl, self.val_drive_letter = make_kv("Drive Letter :")
         k_std, self.val_standard = make_kv("Standard :")
         k_feat, self.val_features = make_kv("Features :")
+        k_pu, self.val_pct_used = make_kv("Percentage Used :")
+        k_as, self.val_available_spare = make_kv("Available Spare :")
 
         grid_telemetry.addWidget(k_fw, 0, 0); grid_telemetry.addWidget(self.val_firmware, 0, 1)
         grid_telemetry.addWidget(k_sn, 1, 0); grid_telemetry.addWidget(self.val_serial, 1, 1)
@@ -5864,6 +5621,7 @@ class StorageDiagnosticTab(QWidget):
         grid_telemetry.addWidget(k_dl, 4, 0); grid_telemetry.addWidget(self.val_drive_letter, 4, 1)
         grid_telemetry.addWidget(k_std, 5, 0); grid_telemetry.addWidget(self.val_standard, 5, 1)
         grid_telemetry.addWidget(k_feat, 6, 0); grid_telemetry.addWidget(self.val_features, 6, 1)
+        grid_telemetry.addWidget(k_pu, 7, 0); grid_telemetry.addWidget(self.val_pct_used, 7, 1)
 
         # Column 2 Attributes
         k_tr, self.val_total_reads = make_kv("Total Host Reads :")
@@ -5881,6 +5639,7 @@ class StorageDiagnosticTab(QWidget):
         grid_telemetry.addWidget(k_ph, 4, 2); grid_telemetry.addWidget(self.val_power_hours, 4, 3)
         grid_telemetry.addWidget(k_us, 5, 2); grid_telemetry.addWidget(self.val_unsafe_shutdowns, 5, 3)
         grid_telemetry.addWidget(k_me, 6, 2); grid_telemetry.addWidget(self.val_media_errors, 6, 3)
+        grid_telemetry.addWidget(k_as, 7, 2); grid_telemetry.addWidget(self.val_available_spare, 7, 3)
 
         grid_telemetry.setColumnStretch(1, 1)
         grid_telemetry.setColumnStretch(3, 1)
@@ -5978,72 +5737,20 @@ class StorageDiagnosticTab(QWidget):
         is_critical = drive.get("is_critical", False)
         temp_val = drive.get("temperature")
 
-        if verdict == "GOOD":
-            h_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $blue_900, stop:1 $blue_500)")
-            h_border = tq("$info_text")
-            h_title_col = tq("$info_border")
-            h_val_col = tq("$surface")
-            h_pct_col = tq("$blue_300")
-            h_text = "Good"
-        elif verdict == "WARNING":
-            h_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $amber_900, stop:1 $warning)")
-            h_border = tq("$warning_text")
-            h_title_col = tq("$amber_100")
-            h_val_col = tq("$surface")
-            h_pct_col = tq("$warning_border")
-            h_text = "Caution"
-        elif verdict == "CRITICAL":
-            h_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $red_900, stop:1 $danger)")
-            h_border = tq("$danger")
-            h_title_col = tq("$red_100")
-            h_val_col = tq("$surface")
-            h_pct_col = tq("$danger_border")
-            h_text = "Bad"
-        else:
-            h_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $slate_700, stop:1 $idle)")
-            h_border = tq("$slate_600")
-            h_title_col = tq("$border")
-            h_val_col = tq("$surface")
-            h_pct_col = tq("$border_strong")
-            h_text = "Unknown"
-
-        self.frame_health.setStyleSheet(f"""
-            QFrame {{
-                background: {h_bg};
-                border-radius: 8px;
-                border: 1px solid {h_border};
-            }}
-        """)
-        self.lbl_health_title.setStyleSheet(f"color: {h_title_col}; font-size: 11px; font-weight: 600;")
+        h_state = {"GOOD": "info", "WARNING": "warning", "CRITICAL": "danger"}.get(verdict, "idle")
+        h_text = {"GOOD": "Good", "WARNING": "Caution", "CRITICAL": "Bad"}.get(verdict, "Unknown")
+        set_state(self.frame_health, h_state, variant="pill")
+        set_state(self.lbl_health_title, h_state, variant="pill_title")
+        set_state(self.lbl_health_val, h_state, variant="pill_value")
+        set_state(self.lbl_health_pct, h_state, variant="pill_sub")
         self.lbl_health_val.setText(h_text)
-        self.lbl_health_val.setStyleSheet(f"color: {h_val_col}; font-size: 15px; font-weight: 800;")
         self.lbl_health_pct.setText(f"{pct} %" if pct is not None else "-- %")
-        self.lbl_health_pct.setStyleSheet(f"color: {h_pct_col}; font-size: 12px; font-weight: 700;")
 
-        # Temperature Badge styling
-        if temp_val is not None:
-            if temp_val >= 60:
-                t_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $red_800, stop:1 $red_400)")
-                t_border = tq("$danger")
-            elif temp_val >= 50:
-                t_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $orange_800, stop:1 $orange_400)")
-                t_border = tq("$orange_600")
-            else:
-                t_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $blue_800, stop:1 $blue_400)")
-                t_border = tq("$blue_600")
-            self.lbl_temp_val.setText(f"{temp_val} °C")
-        else:
-            t_bg = tq("qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $slate_700, stop:1 $idle)")
-            t_border = tq("$slate_600")
-            self.lbl_temp_val.setText("-- °C")
-
-        self.frame_temp.setStyleSheet(f"""
-            QFrame {{
-                background: {t_bg};
-                border-radius: 8px;
-                border: 1px solid {t_border};
-            }}
-        """)
+        t_state = drive_temp_state(temp_val)
+        set_state(self.frame_temp, t_state, variant="pill")
+        set_state(self.lbl_temp_title, t_state, variant="pill_title")
+        set_state(self.lbl_temp_val, t_state, variant="pill_value")
+        self.lbl_temp_val.setText(f"{temp_val} \u00b0C" if temp_val is not None else "-- \u00b0C")
 
         # 2. Update Column 1 Key-Values (Specifications & Features)
         self.val_firmware.setText(drive.get("firmware", "Standar"))
@@ -6074,6 +5781,10 @@ class StorageDiagnosticTab(QWidget):
             self.val_total_writes.setText("--")
 
         self.val_rotation_rate.setText(drive.get("rotation_rate", "---- (SSD)"))
+        used = drive.get("percentage_used")
+        self.val_pct_used.setText(f"{used} %" if used is not None else "--")
+        spare = drive.get("available_spare")
+        self.val_available_spare.setText(f"{spare} %" if spare is not None else "--")
 
         cycles = drive.get("power_cycles")
         self.val_power_count.setText(f"{cycles:,} count" if cycles is not None else "-- count")
@@ -6088,10 +5799,7 @@ class StorageDiagnosticTab(QWidget):
         realloc = drive.get("reallocated_sectors", 0)
         err_sum = uncorr + realloc
         self.val_media_errors.setText(str(err_sum))
-        if err_sum > 0:
-            self.val_media_errors.setStyleSheet(tq("color: $danger; font-size: 11px; font-weight: 800;"))
-        else:
-            self.val_media_errors.setStyleSheet(tq("color: $success_text; font-size: 11px; font-weight: 700;"))
+        set_state(self.val_media_errors, "danger" if err_sum > 0 else "success", variant="source")
 
         # Critical banner
         if is_critical:
@@ -6131,7 +5839,7 @@ class StorageDiagnosticTab(QWidget):
 
     def copy_diagnostic_report(self):
         if not self.current_drive:
-            QMessageBox.warning(self, "Peringatan", "Belum ada drive yang dipilih.")
+            show_toast(self, "Belum ada drive yang dipilih", "warning")
             return
 
         d = self.current_drive
@@ -6171,7 +5879,7 @@ HASIL BENCHMARK (SQLDISKMARK EQUIVALENT):
 Dihasilkan oleh FixNow Diagnostics v{__version__} Enterprise
 """
         QApplication.clipboard().setText(report)
-        QMessageBox.information(self, "Laporan Disalin", "Ringkasan laporan QC storage telah disalin ke clipboard.")
+        show_toast(self, "Ringkasan laporan storage disalin", "success")
 
 # Aliases
 StorageHealthTab = StorageDiagnosticTab
@@ -6291,7 +5999,7 @@ class MainWindow(QMainWindow):
             ("Webcam Tester", 3),
             ("Microphone Tester", 4),
             ("Battery Health", 5),
-            ("Suhu & Thermal (CPU)", 6),
+            ("Suhu && Thermal (CPU)", 6),
             ("GPU Stress Test", 7),
             ("Storage Diagnostic", 8),
             ("TEST 24 JAM", 9),

@@ -258,6 +258,12 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
 """
 
 _EXTRA = """
+QPushButton.PrimaryBtn:disabled, QPushButton.DangerBtn:disabled, QPushButton.SecondaryBtn:disabled {
+    background-color: $slate_100;
+    color: $slate_400;
+    border: 1px solid $border_strong;
+}
+
 /* ---- Cincin fokus keyboard (Tab / Shift+Tab). Border menggantikan sebagian padding agar ukuran tidak berubah. ---- */
 QPushButton.NavBtn:focus {
     border: 2px solid $primary;
@@ -327,10 +333,28 @@ QLabel[variant="badge"] {
     font-size: $font_sm;
     font-weight: 700;
     border: 1px solid $border_strong;
-    border-radius: $radius_sm;
-    padding: 2px 8px;
+    border-radius: 5px;
+    padding: 4px 10px;
     color: $idle_text;
     background-color: $idle_bg;
+}
+
+QLabel[variant="metric_label"] {
+    font-size: $font_xs;
+    font-weight: 600;
+    color: $idle_text;
+}
+
+QLabel[variant="status_text"] {
+    font-size: $font_lg;
+    font-weight: 700;
+    color: $idle_text;
+}
+
+QLabel[variant="source"] {
+    font-size: $font_sm;
+    font-weight: 600;
+    color: $info_text;
 }
 
 QLabel[variant="note"] {
@@ -359,7 +383,7 @@ QLabel[variant="metric"][state="success"], QLabel[variant="metric_lg"][state="su
     color: $text;
 }
 
-QLabel[variant="text"][state="success"] {
+QLabel[variant="text"][state="success"], QLabel[variant="source"][state="success"], QLabel[variant="status_text"][state="success"] {
     color: $success_text;
 }
 
@@ -382,7 +406,7 @@ QLabel[variant="badge"][state="warning"], QLabel[variant="status"][state="warnin
 }
 
 QLabel[variant="metric"][state="warning"], QLabel[variant="metric_lg"][state="warning"], QLabel[variant="metric_sm"][state="warning"],
-QLabel[variant="text"][state="warning"] {
+QLabel[variant="text"][state="warning"], QLabel[variant="source"][state="warning"], QLabel[variant="status_text"][state="warning"] {
     color: $warning_text;
 }
 
@@ -405,7 +429,7 @@ QLabel[variant="badge"][state="danger"], QLabel[variant="status"][state="danger"
 }
 
 QLabel[variant="metric"][state="danger"], QLabel[variant="metric_lg"][state="danger"], QLabel[variant="metric_sm"][state="danger"],
-QLabel[variant="text"][state="danger"] {
+QLabel[variant="text"][state="danger"], QLabel[variant="source"][state="danger"], QLabel[variant="status_text"][state="danger"] {
     color: $danger_text;
 }
 
@@ -428,7 +452,7 @@ QLabel[variant="badge"][state="info"], QLabel[variant="status"][state="info"] {
 }
 
 QLabel[variant="metric"][state="info"], QLabel[variant="metric_lg"][state="info"], QLabel[variant="metric_sm"][state="info"],
-QLabel[variant="text"][state="info"] {
+QLabel[variant="text"][state="info"], QLabel[variant="source"][state="info"], QLabel[variant="status_text"][state="info"] {
     color: $info_text;
 }
 
@@ -451,7 +475,7 @@ QLabel[variant="badge"][state="idle"], QLabel[variant="status"][state="idle"] {
 }
 
 QLabel[variant="metric"][state="idle"], QLabel[variant="metric_lg"][state="idle"], QLabel[variant="metric_sm"][state="idle"],
-QLabel[variant="text"][state="idle"] {
+QLabel[variant="text"][state="idle"], QLabel[variant="source"][state="idle"], QLabel[variant="status_text"][state="idle"] {
     color: $idle_text;
 }
 
@@ -538,6 +562,28 @@ QLabel[variant="pill_sub"][state="idle"] { color: $border_strong; }
     font-weight: 700;
     padding: 10px 14px;
     border-width: 2px;
+}
+
+/* ---- VU meter (level mikrofon) ---- */
+QProgressBar[variant="vu"] {
+    background-color: $border;
+    border: 1px solid $border_strong;
+    border-radius: $radius;
+}
+
+QProgressBar[variant="vu"]::chunk {
+    background-color: $success;
+    border-radius: 5px;
+}
+
+QProgressBar[variant="vu"][state="warning"]::chunk {
+    background-color: $warning;
+    border-radius: 5px;
+}
+
+QProgressBar[variant="vu"][state="danger"]::chunk {
+    background-color: $danger;
+    border-radius: 5px;
 }
 
 /* ---- Toast: umpan balik non-modal ---- */
