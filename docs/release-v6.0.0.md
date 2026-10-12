@@ -9,12 +9,12 @@ Diisi di laptop pengembangan (Lenovo IdeaPad Flex 5 14IAU7, Intel Core i5-1235U,
 | Perintah | `.venv\Scripts\python.exe -m PyInstaller --clean --noconfirm FixNowDiagnostics.spec` (atau `build_exe.bat`) |
 | Hasil | `dist\FixNowDiagnostics-6.0.0\FixNowDiagnostics.exe`, mode `--onedir`, tanpa UPX, manifest `asInvoker` |
 | Ukuran folder | 159,2 MB |
-| ZIP portable | `FixNowDiagnostics-6.0.0-portable.zip`, 70,7 MB, SHA-256 `a16694ff26a3f4302e77294d5e6f729ccc7e8341f5de64b7ebb1f335485d166e` |
+| ZIP portable | `FixNowDiagnostics-6.0.0-portable.zip`, 70,7 MB, SHA-256 `ac524bf9fdbdfe6aa3af4301b86e95cd0f7c2365137af33fc029dbf5d2bbf545` |
 | `FixNowDiagnostics.exe --self-check` | Kode keluar 0. Semua modul terimpor, berkas data (ikon, `_lhm_lib`, `Suara`) ada, `SensorHub` aktif dengan sumber `cpu_freq`, `gpu`, `thermal` |
 | Folder `licenses\` di dalam build | Ada (`THIRD_PARTY.md` dan teks lisensi) |
 | Berkas `.sys`, `.inf`, `.cat` di dalam build | 0 |
 | Microsoft Defender (`MpCmdRun -Scan -ScanType 3`, mesin 1.1.26080.3, tanda tangan 1.459.688.0) | Folder rilis dan ZIP: "found no threats" |
-| Installer Inno Setup | **Belum dibangun**: Inno Setup 6 tidak terpasang di laptop ini. Skrip `installer\FixNowDiagnostics.iss` dan `tools\make_release.py` siap; uji `test_release_tooling.py` memeriksa `MinVersion=10.0.17763` dan `ArchitecturesAllowed=x64compatible`. Pemindaian Defender atas installer dan uji tolak di Windows 7 atau 32-bit menunggu |
+| Installer Inno Setup | **Ditunda atas keputusan pemilik produk (13 Okt 2026): rilis hanya ZIP portable.** Tidak dibangun: Inno Setup 6 tidak terpasang di laptop ini. Skrip `installer\FixNowDiagnostics.iss` dan `tools\make_release.py` siap; uji `test_release_tooling.py` memeriksa `MinVersion=10.0.17763` dan `ArchitecturesAllowed=x64compatible`. Pemindaian Defender atas installer dan uji tolak di Windows 7 atau 32-bit menunggu |
 
 ## Uji otomatis
 
