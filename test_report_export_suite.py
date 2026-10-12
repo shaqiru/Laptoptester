@@ -174,6 +174,8 @@ class TestReportExportSuite(unittest.TestCase):
         self.assertIn("cycle_count", bat_diag)
 
         # 2. Test BatteryHealthTab numeric attributes
+        from fixnow.sensors.hub import BATTERY, default_hub
+        self.assertTrue(default_hub().wait_for(BATTERY, 20), "SensorHub tidak menghasilkan pembacaan baterai")
         bat_tab = main.BatteryHealthTab()
         bat_tab.update_battery_data()
         if bat_diag.get("has_battery") and bat_diag.get("design_capacity", 0) > 0:

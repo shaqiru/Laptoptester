@@ -3,6 +3,8 @@ import sys
 
 # Must be set before any Qt module creates a platform plugin.
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
+# Uji tidak memuat driver LibreHardwareMonitor; tier suhu berikutnya (PDH/WMI) tetap diuji.
+os.environ["FIXNOW_DISABLE_BG_MONITOR"] = "1"
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 if ROOT not in sys.path:

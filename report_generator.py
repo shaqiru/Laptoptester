@@ -19,6 +19,10 @@ from PySide6.QtCore import Qt, QMarginsF
 from PySide6.QtPrintSupport import QPrinter
 import logging
 
+from fixnow.sensors import wmi_pool
+from fixnow.sensors.battery import read_battery_wmi
+from fixnow.sensors.hub import default_hub
+
 log = logging.getLogger("fixnow.report")
 
 try:
@@ -45,14 +49,9 @@ def get_asset_path(filename: str) -> str:
     return os.path.join(os.path.abspath("."), filename)
 
 
-def scan_device_manager_health():
-    """
-    Memindai status koneksi dan driver hardware via WMI PnP Entity:
-    - Speaker / Audio controller
-    - Microphone
-    - Camera / Webcam (termasuk deteksi Code 45 jika kabel fleksibel terputus)
-    """
-    results = {
+def default_pnp_health() -> dict:
+    """Status PnP bila WMI belum/tidak dapat dibaca."""
+    return {
         "audio_status": "Terdeteksi Normal",
         "audio_device": "-",
         "mic_status": "Terdeteksi Normal",
@@ -63,11 +62,21 @@ def scan_device_manager_health():
         "pnp_errors": []
     }
 
+
+def scan_device_manager_health():
+    """
+    Memindai status koneksi dan driver hardware via WMI PnP Entity:
+    - Speaker / Audio controller
+    - Microphone
+    - Camera / Webcam (termasuk deteksi Code 45 jika kabel fleksibel terputus)
+    """
+    results = default_pnp_health()
+
     if not wmi:
         return results
 
     try:
-        c = wmi.WMI()
+        c = wmi_pool.connection()
 
         # 1. Audio Sound Devices
         sound_devs = c.Win32_SoundDevice()
@@ -156,8 +165,8 @@ def measure_quick_storage_speed(target_dir=None):
         return 0.0, 0.0
 
 
-def collect_system_specs():
-    """Mengumpulkan identitas dan spesifikasi inti laptop secara murni."""
+def default_system_specs() -> dict:
+    """Identitas minimal tanpa WMI (dipakai sebelum hub selesai membaca perangkat)."""
     specs = {
         "brand": "Laptop PC",
         "model": "-",
@@ -171,10 +180,16 @@ def collect_system_specs():
     if psutil:
         mem = psutil.virtual_memory()
         specs["ram"] = f"{mem.total / (1024**3):.1f} GB"
+    return specs
+
+
+def collect_system_specs():
+    """Mengumpulkan identitas dan spesifikasi inti laptop secara murni."""
+    specs = default_system_specs()
 
     if wmi:
         try:
-            c = wmi.WMI()
+            c = wmi_pool.connection()
             # Computer System Product (Brand & Model)
             for cs in c.Win32_ComputerSystemProduct():
                 specs["brand"] = cs.Vendor or specs["brand"]
@@ -200,8 +215,8 @@ def collect_system_specs():
     return specs
 
 
-def collect_battery_diagnostics() -> dict:
-    """Mengumpulkan status riil baterai laptop via WMI (root\\wmi) secara mandiri/fallback."""
+def battery_diagnostics(battery) -> dict:
+    """Ringkasan baterai untuk laporan dari `BatteryData` (atau None) plus status psutil."""
     data = {
         "has_battery": False,
         "health_pct": 100.0,
@@ -219,38 +234,22 @@ def collect_battery_diagnostics() -> dict:
                 data["has_battery"] = True
                 data["is_plugged"] = bool(b.power_plugged)
         except Exception:
-            log.warning("collect_battery_diagnostics gagal", exc_info=True)
+            log.warning("battery_diagnostics gagal", exc_info=True)
 
-    if wmi:
-        try:
-            w_wmi = wmi.WMI(namespace="root\\wmi")
-            static_list = getattr(w_wmi, 'BatteryStaticData', lambda: [])()
-            full_list = getattr(w_wmi, 'BatteryFullChargedCapacity', lambda: [])()
-
-            cycle_count = 0
-            try:
-                cycle_list = getattr(w_wmi, 'BatteryCycleCount', lambda: [])()
-                if cycle_list and hasattr(cycle_list[0], 'CycleCount'):
-                    cycle_count = int(cycle_list[0].CycleCount or 0)
-            except Exception:
-                log.warning("collect_battery_diagnostics gagal (2)", exc_info=True)
-                cycle_count = 0
-
-            if static_list and full_list:
-                d_cap = int(static_list[0].DesignedCapacity or 0)
-                f_cap = int(full_list[0].FullChargedCapacity or 0)
-                if d_cap > 0 and f_cap > 0:
-                    data["has_battery"] = True
-                    data["design_capacity"] = d_cap
-                    data["full_charge_capacity"] = f_cap
-                    health = (f_cap / d_cap) * 100.0
-                    data["health_pct"] = round(health, 1)
-                    data["wear_level_pct"] = round(max(0.0, 100.0 - health), 1)
-                    data["cycle_count"] = cycle_count
-        except Exception:
-            log.warning("collect_battery_diagnostics gagal (3)", exc_info=True)
+    if battery is not None:
+        data["has_battery"] = True
+        data["design_capacity"] = battery.design_capacity
+        data["full_charge_capacity"] = battery.full_charge_capacity
+        data["health_pct"] = round(battery.health_pct, 1)
+        data["wear_level_pct"] = round(battery.wear_pct, 1)
+        data["cycle_count"] = battery.cycle_count
 
     return data
+
+
+def collect_battery_diagnostics() -> dict:
+    """Seperti `battery_diagnostics`, tetapi membaca WMI di thread pemanggil. Jangan dipakai dari thread GUI."""
+    return battery_diagnostics(read_battery_wmi())
 
 
 def build_keyboard_evidence_html(broken_keys: list = None) -> str:
@@ -671,10 +670,11 @@ class DiagnosticReportExportDialog(QDialog):
     """
     Dialog UI Modern bergaya Fluent/iOS HIG untuk preview ringkas dan ekspor Laporan Laptop (PDF).
     """
-    def __init__(self, main_window=None, parent=None):
+    def __init__(self, main_window=None, parent=None, sensor_hub=None):
         dlg_parent = parent if isinstance(parent, QWidget) else (main_window if isinstance(main_window, QWidget) else None)
         super().__init__(dlg_parent)
         self.main_window = main_window
+        self.hub = sensor_hub or getattr(main_window, "hub", None) or default_hub()
         self.keyboard_screenshot_b64 = None
         self.setWindowTitle("Ekspor Laporan Laptop (PDF) - FixNow.id")
         self.resize(600, 560)
@@ -706,8 +706,11 @@ class DiagnosticReportExportDialog(QDialog):
         layout.addLayout(h_row)
 
         # Kumpulkan Data Diagnosa Aktual dari Aplikasi
-        self.specs = collect_system_specs()
-        self.pnp_info = scan_device_manager_health()
+        # Data perangkat dibaca SensorHub di thread-nya; dialog hanya menyalin snapshot (tanpa WMI di thread GUI).
+        snap = self.hub.snapshot()
+        self.specs = dict(snap.device_specs) if snap.device_specs else default_system_specs()
+        self.pnp_info = dict(snap.pnp_health) if snap.pnp_health else default_pnp_health()
+        self._snapshot = snap
         self.test_items = self._aggregate_live_diagnostics()
 
         # Preview Ringkasan Card
@@ -895,7 +898,7 @@ class DiagnosticReportExportDialog(QDialog):
 
         # Fallback query mandiri WMI jika instance tab_battery belum ada data
         if not bat_info:
-            bat_info = collect_battery_diagnostics()
+            bat_info = battery_diagnostics(self._snapshot.battery)
 
         if bat_info.get("has_battery") and bat_info.get("design_capacity", 0) > 0:
             h_val = _safe_float(bat_info.get("health_pct", 100.0), 100.0)

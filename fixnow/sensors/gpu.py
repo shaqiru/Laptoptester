@@ -43,6 +43,10 @@ class NvmlReader:
                     if self.nvml.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(handle)) == 0:
                         self.handle = handle
                         self.available = True
+        except OSError as e:
+            # Tidak ada nvml.dll = bukan GPU NVIDIA; kondisi normal, bukan kegagalan.
+            log.info("NVML tidak tersedia: %s", e)
+            self.available = False
         except Exception:
             log.warning("NvmlReader._init_nvml gagal", exc_info=True)
             self.available = False

@@ -35,6 +35,8 @@ except ImportError:
     wmi = None
 
 from fixnow.__version__ import __version__
+from fixnow.sensors.hub import default_hub
+from fixnow.sensors.pdh import add_counter
 from PySide6.QtCore import Qt, QThread, Signal, QSize, QTimer
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
@@ -42,7 +44,7 @@ from PySide6.QtWidgets import (
     QScrollArea, QGridLayout, QLineEdit, QMessageBox, QApplication
 )
 import logging
-from fixnow.sensors.pdh import add_counter
+
 
 log = logging.getLogger("fixnow.about")
 
@@ -628,11 +630,11 @@ class LaptopSpecCollector:
                                     try:
                                         mem_val, _ = winreg.QueryValueEx(sk, "HardwareInformation.qwMemorySize")
                                     except Exception:
-                                        log.warning("LaptopSpecCollector.get_tier1_fast_specs gagal (5)", exc_info=True)
+                                        log.debug("LaptopSpecCollector.get_tier1_fast_specs gagal (5)", exc_info=True)  # rantai fallback VRAM: kunci tidak selalu ada
                                         try:
                                             mem_val, _ = winreg.QueryValueEx(sk, "HardwareInformation.MemorySize")
                                         except Exception:
-                                            log.warning("LaptopSpecCollector.get_tier1_fast_specs gagal (6)", exc_info=True)
+                                            log.debug("LaptopSpecCollector.get_tier1_fast_specs gagal (6)", exc_info=True)
                                             mem_val = None
 
                                     if isinstance(mem_val, (bytes, bytearray)):
@@ -929,8 +931,9 @@ class AboutLaptopTab(QWidget):
     bebas dari duplikasi fitur tab lain, dan beroperasi instan (< 1ms).
     """
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, sensor_hub=None):
         super().__init__(parent)
+        self.hub = sensor_hub or default_hub()
         self.specs: Dict[str, Any] = {}
         self.worker: Optional[SpecInspectionWorker] = None
         self.all_hig_cards: List[QFrame] = []
@@ -1303,7 +1306,7 @@ class AboutLaptopTab(QWidget):
         """Membuka dialog generator laporan diagnosa PDF resmi."""
         try:
             from report_generator import DiagnosticReportExportDialog
-            dlg = DiagnosticReportExportDialog(self.window())
+            dlg = DiagnosticReportExportDialog(self.window(), sensor_hub=self.hub)
             dlg.exec()
         except Exception as e:
             log.debug("AboutLaptopTab.open_export_report_dialog gagal", exc_info=True)

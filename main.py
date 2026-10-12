@@ -11,6 +11,7 @@ import sys
 from fixnow.__version__ import __version__, APP_ID
 from fixnow.core.logging_setup import ErrorReporter, install_excepthooks, setup_logging
 from fixnow.core.paths import logs_dir
+from fixnow.sensors.hub import BATTERY, THERMAL, default_hub
 from fixnow.sensors.thermal import BackgroundHardwareMonitor, RobustThermalReader, _is_admin, _try_msacpi_admin  # noqa: F401
 from fixnow.sensors.cpu_freq import DynamicCpuFrequencyReader  # noqa: F401
 from fixnow.sensors.gpu import GpuMetricsReader, NvmlReader  # noqa: F401
@@ -724,8 +725,9 @@ class TopSystemInfoBar(QFrame):
     Menampilkan spesifikasi sistem laptop yang sedang diuji secara real-time
     serta quick action 'Tentang FixNow'.
     """
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, sensor_hub=None):
         super().__init__(parent)
+        self.hub = sensor_hub or default_hub()
         self.setObjectName("TopSystemInfoBar")
         self.init_ui()
 
@@ -806,7 +808,7 @@ class TopSystemInfoBar(QFrame):
     def _open_export_report(self):
         try:
             from report_generator import DiagnosticReportExportDialog
-            dlg = DiagnosticReportExportDialog(self.window())
+            dlg = DiagnosticReportExportDialog(self.window(), sensor_hub=self.hub)
             dlg.exec()
         except Exception as e:
             log.debug("TopSystemInfoBar._open_export_report gagal", exc_info=True)
@@ -2320,8 +2322,9 @@ class MicrophoneTesterTab(QWidget):
 # 6. BATTERY HEALTH TAB
 # ============================================================================
 class BatteryHealthTab(QWidget):
-    def __init__(self):
+    def __init__(self, sensor_hub=None):
         super().__init__()
+        self.hub = sensor_hub or default_hub()
         self.battery_health_pct = None
         self.design_capacity = None
         self.full_charge_capacity = None
@@ -2513,56 +2516,38 @@ class BatteryHealthTab(QWidget):
             self.lbl_status.setText("Baterai tidak ditemukan (Desktop PC atau Driver belum terpasang)")
             self.val_time.setText("Tidak ada baterai")
 
-        # 2. WMI metrics for Design, Full Charge Capacity, and Cycle Count
-        if wmi:
-            try:
-                w_wmi = wmi.WMI(namespace="root\\wmi")
-                static_list = w_wmi.BatteryStaticData()
-                full_list = w_wmi.BatteryFullChargedCapacity()
+        # 2. Kapasitas desain/penuh dan siklus dibaca SensorHub (WMI di thread-nya); tab hanya merender snapshot.
+        battery_data = self.hub.snapshot().battery
+        if battery_data is not None:
+            design_cap = battery_data.design_capacity
+            full_cap = battery_data.full_charge_capacity
+            cycle_count = battery_data.cycle_count
+            health = battery_data.health_pct
+            wear = battery_data.wear_pct
 
-                # Baca cycle count jika didukung oleh BIOS/BMS
-                cycle_count = 0
-                try:
-                    cycle_list = getattr(w_wmi, 'BatteryCycleCount', lambda: [])()
-                    if cycle_list and hasattr(cycle_list[0], 'CycleCount'):
-                        cycle_count = int(cycle_list[0].CycleCount or 0)
-                except Exception:
-                    log.debug("BatteryHealthTab.update_battery_data gagal", exc_info=True)
-                    cycle_count = 0
+            # Simpan ke variabel instance untuk akses instan (< 0.001 ms)
+            self.battery_health_pct = round(health, 1)
+            self.design_capacity = design_cap
+            self.full_charge_capacity = full_cap
+            self.wear_level_pct = round(wear, 1)
+            self.cycle_count = cycle_count
 
-                if static_list and full_list:
-                    design_cap = int(static_list[0].DesignedCapacity or 0)
-                    full_cap = int(full_list[0].FullChargedCapacity or 0)
+            self.val_health.setText(f"{health:.1f} %")
+            self.val_design_cap.setText(f"{design_cap:,} mWh")
+            self.val_full_cap.setText(f"{full_cap:,} mWh")
+            self.val_cycle.setText(f"{cycle_count:,} Siklus" if cycle_count > 0 else "0 Siklus (Baterai Baru / Tidak Terlacak)")
+            self.val_wear.setText(f"{wear:.1f} %")
 
-                    if design_cap > 0 and full_cap > 0:
-                        health = (full_cap / design_cap) * 100.0
-                        wear = max(0.0, 100.0 - health)
-
-                        # Simpan ke variabel instance untuk akses instan (< 0.001 ms)
-                        self.battery_health_pct = round(health, 1)
-                        self.design_capacity = design_cap
-                        self.full_charge_capacity = full_cap
-                        self.wear_level_pct = round(wear, 1)
-                        self.cycle_count = cycle_count
-
-                        self.val_health.setText(f"{health:.1f} %")
-                        self.val_design_cap.setText(f"{design_cap:,} mWh")
-                        self.val_full_cap.setText(f"{full_cap:,} mWh")
-                        self.val_cycle.setText(f"{cycle_count:,} Siklus" if cycle_count > 0 else "0 Siklus (Baterai Baru / Tidak Terlacak)")
-                        self.val_wear.setText(f"{wear:.1f} %")
-
-                        if health >= 80:
-                            self.val_health.setStyleSheet("font-size: 28px; font-weight: 700; color: #059669;")
-                            self.sub_health.setText("Kondisi Prima (Good Condition)")
-                        elif health >= 60:
-                            self.val_health.setStyleSheet("font-size: 28px; font-weight: 700; color: #F59E0B;")
-                            self.sub_health.setText("Kondisi Normal (Fair)")
-                        else:
-                            self.val_health.setStyleSheet("font-size: 28px; font-weight: 700; color: #EF4444;")
-                            self.sub_health.setText("Degradasi Tinggi (Perlu Servis)")
-                        return
-            except Exception:
-                log.debug("BatteryHealthTab.update_battery_data gagal (2)", exc_info=True)
+            if health >= 80:
+                self.val_health.setStyleSheet("font-size: 28px; font-weight: 700; color: #059669;")
+                self.sub_health.setText("Kondisi Prima (Good Condition)")
+            elif health >= 60:
+                self.val_health.setStyleSheet("font-size: 28px; font-weight: 700; color: #F59E0B;")
+                self.sub_health.setText("Kondisi Normal (Fair)")
+            else:
+                self.val_health.setStyleSheet("font-size: 28px; font-weight: 700; color: #EF4444;")
+                self.sub_health.setText("Degradasi Tinggi (Perlu Servis)")
+            return
 
         # Fallback if WMI BatteryStaticData is not accessible
         self.battery_health_pct = None
@@ -2572,27 +2557,19 @@ class BatteryHealthTab(QWidget):
         self.cycle_count = None
 
         self.val_health.setText("N/A")
-        self.sub_health.setText("WMI Battery info tidak dapat diakses")
+        self.sub_health.setText("WMI Battery info tidak dapat diakses" if BATTERY in self.hub.snapshot().ready else "Membaca data baterai...")
         self.val_design_cap.setText("N/A")
         self.val_full_cap.setText("N/A")
         self.val_cycle.setText("N/A")
         self.val_wear.setText("N/A")
-_global_thermal_reader = RobustThermalReader()
-
-
-def query_system_cpu_temperature():
-    return _global_thermal_reader.read_temperature()
-
-
 # ============================================================================
 # 7. UNIFIED THERMAL MONITOR & CPU STRESS TEST TAB
 # ============================================================================
 class ThermalCpuStressTab(QWidget):
-    def __init__(self):
+    def __init__(self, sensor_hub=None):
         super().__init__()
-        # Dynamic CPU Frequency Reader (Task Manager precision)
-        self.freq_reader = DynamicCpuFrequencyReader()
-        self.thermal_reader = _global_thermal_reader
+        # Suhu dan frekuensi dibaca SensorHub di thread-nya (satu pembaca per proses); tab hanya membaca snapshot.
+        self.hub = sensor_hub or default_hub()
 
         # Stress worker variables
         self.is_stress_running = False
@@ -2883,7 +2860,7 @@ class ThermalCpuStressTab(QWidget):
         self.val_freq.setStyleSheet("font-size: 20px; font-weight: 700; color: #0F172A;")
         self.bar_freq_placeholder = QWidget()
         self.bar_freq_placeholder.setFixedHeight(5)
-        base_ghz = self.freq_reader.base_mhz / 1000.0
+        base_ghz = self.hub.snapshot().cpu_base_mhz / 1000.0
         self.sub_freq_info = QLabel(f"Base: {base_ghz:.2f} GHz | Turbo Dinamis")
         self.sub_freq_info.setStyleSheet("color: #64748B; font-size: 10px;")
         self.sub_freq_info.setWordWrap(True)
@@ -2960,8 +2937,9 @@ class ThermalCpuStressTab(QWidget):
 
     def _on_dynamic_tick(self):
         # 1. Real-time dynamic temperature reading
-        cur_t, source_name = query_system_cpu_temperature()
-        is_ambient = _global_thermal_reader.is_ambient_only
+        snap = self.hub.snapshot()
+        cur_t, source_name = snap.cpu_temp, snap.cpu_temp_label()
+        is_ambient = snap.is_ambient_only
 
         # Show/hide ambient warning
         if hasattr(self, 'ambient_warning'):
@@ -3006,7 +2984,7 @@ class ThermalCpuStressTab(QWidget):
                 self.lbl_verdict_banner.setText("⚠️ PROTEKSI DARURAT: Suhu CPU mencapai ≥ 95°C! Pengujian dihentikan secara otomatis untuk mengamankan prosesor laptop.")
                 self.lbl_verdict_banner.setStyleSheet("background-color: #FEF2F2; color: #DC2626; font-size: 12px; font-weight: 700; padding: 10px 14px; border: 2px solid #EF4444; border-radius: 6px;")
                 return
-        else:
+        elif THERMAL in snap.ready:
             self.val_temp.setText("N/A")
             self.val_temp.setStyleSheet("font-size: 20px; font-weight: 700; color: #64748B;")
             self.sub_temp_info.setText("Sensor terbatas")
@@ -3018,8 +2996,8 @@ class ThermalCpuStressTab(QWidget):
         self.bar_cpu_load.setValue(int(cpu_load))
 
         # 3. Real-time dynamic CPU frequency (matches Task Manager)
-        cur_freq_ghz = self.freq_reader.get_current_ghz()
-        self.val_freq.setText(f"{cur_freq_ghz:.2f} GHz")
+        cur_freq_ghz = snap.cpu_ghz
+        self.val_freq.setText(f"{cur_freq_ghz:.2f} GHz" if cur_freq_ghz is not None else "-- GHz")
 
         # 4. Stress Test State Processing vs Idle State Processing
         if self.is_stress_running:
@@ -3099,7 +3077,7 @@ class ThermalCpuStressTab(QWidget):
                 except Exception:
                     log.debug("ThermalCpuStressTab._on_dynamic_tick gagal", exc_info=True)
 
-            base_ghz = self.freq_reader.base_mhz / 1000.0
+            base_ghz = self.hub.snapshot().cpu_base_mhz / 1000.0
             self.sub_freq_info.setText(f"Base: {base_ghz:.2f} GHz | Turbo Dinamis")
 
             if not self._has_finished_test:
@@ -3151,14 +3129,14 @@ class ThermalCpuStressTab(QWidget):
         self.prev_total_ops = 0
 
         # Initial temperature
-        init_t, _ = query_system_cpu_temperature()
+        init_t = self.hub.snapshot().cpu_temp
         if init_t:
             self.baseline_temp = init_t
             self.peak_temp = init_t
             self.val_temp.setText(f"{init_t:.1f} °C")
             self.sub_temp_info.setText(f"Awal: {init_t:.1f} °C | Max: {init_t:.1f} °C")
 
-        base_ghz = self.freq_reader.base_mhz / 1000.0
+        base_ghz = self.hub.snapshot().cpu_base_mhz / 1000.0
         self.sub_freq_info.setText(f"Base: {base_ghz:.2f} GHz | Turbo Dinamis")
 
         # Spawn worker threads
@@ -3493,10 +3471,9 @@ class GpuStressTesterTab(QWidget):
     3. Throttling and graphical stability detection.
     4. Emergency safety cutoff at >= 92°C to prevent hardware damage.
     """
-    def __init__(self):
+    def __init__(self, sensor_hub=None):
         super().__init__()
-        self.metrics_reader = GpuMetricsReader()
-        self.thermal_reader = _global_thermal_reader
+        self.hub = sensor_hub or default_hub()
 
         self.is_stress_running = False
         self.seconds_elapsed = 0
@@ -3551,13 +3528,7 @@ class GpuStressTesterTab(QWidget):
         header_top_row.addWidget(title)
         header_top_row.addStretch()
 
-        gpu_desc = f"GPU: {self.metrics_reader.gpu_name}"
-        if self.metrics_reader.gpu_vram_total_mb > 0:
-            gpu_desc += f" ({self.metrics_reader.gpu_vram_total_mb} MB VRAM)"
-        if self.metrics_reader.gpu_driver:
-            gpu_desc += f" | Driver: {self.metrics_reader.gpu_driver}"
-
-        self.sub_header = QLabel(gpu_desc)
+        self.sub_header = QLabel(self._gpu_description())
         self.sub_header.setStyleSheet("color: #5A6578; font-size: 11px;")
         header_top_row.addWidget(self.sub_header)
         h_layout.addLayout(header_top_row)
@@ -3749,7 +3720,7 @@ class GpuStressTesterTab(QWidget):
         self.canvas = GpuStressCanvas()
         self.canvas.setMinimumHeight(240)
         self.canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.canvas.renderer_name = self.metrics_reader.gpu_name
+        self.canvas.renderer_name = self._gpu_name()
         cc_layout.addWidget(self.canvas)
         layout.addWidget(canvas_card)
 
@@ -3850,7 +3821,7 @@ class GpuStressTesterTab(QWidget):
         dlg = GpuFullscreenDialog(
             intensity=self.canvas.intensity,
             is_stressing=self.is_stress_running,
-            renderer_name=self.metrics_reader.gpu_name,
+            renderer_name=self._gpu_name(),
             parent=self
         )
         dlg.exec()
@@ -3992,25 +3963,49 @@ class GpuStressTesterTab(QWidget):
             self.anim_timer.start(0 if self.is_stress_running else 33)
         self._on_dynamic_tick()
 
+    def _gpu_metrics(self):
+        """Metrik GPU terakhir dari SensorHub; nilai awal bila belum ada pembacaan."""
+        base = {"load_3d": 0.0, "vram_used_mb": 0.0, "clock_mhz": None, "nvml_temp": None,
+                "gpu_name": "GPU Terdeteksi", "vram_total_mb": 0, "driver": "", "is_nvml": False}
+        base.update(self.hub.snapshot().gpu)
+        return base
+
+    def _gpu_name(self):
+        return self._gpu_metrics()["gpu_name"]
+
+    def _gpu_description(self):
+        m = self._gpu_metrics()
+        desc = f"GPU: {m['gpu_name']}"
+        if m["vram_total_mb"] > 0:
+            desc += f" ({m['vram_total_mb']} MB VRAM)"
+        if m["driver"]:
+            desc += f" | Driver: {m['driver']}"
+        return desc
+
     def _on_dynamic_tick(self):
-        # 1. GPU Telemetry
-        metrics = self.metrics_reader.read_metrics()
+        # 1. GPU Telemetry (dibaca SensorHub; info adapter tiba beberapa saat setelah aplikasi mulai)
+        snap = self.hub.snapshot()
+        metrics = self._gpu_metrics()
+        gpu_name = metrics["gpu_name"]
+        if gpu_name != self.canvas.renderer_name:
+            self.canvas.renderer_name = gpu_name
+            self.sub_header.setText(self._gpu_description())
 
         # Determine Temperature: NVML (NVIDIA), LHM GPU (DTS), or Package SoC Thermal Zone (Intel/AMD)
         gpu_temp = metrics["nvml_temp"]
         temp_src = "NVIDIA NVML"
         if gpu_temp is None:
-            lhm_gpu, lhm_gpu_src = self.thermal_reader.read_gpu_temperature()
+            lhm_gpu, lhm_gpu_src = snap.gpu_temp, snap.gpu_temp_source
             if lhm_gpu is not None:
                 gpu_temp = lhm_gpu
                 temp_src = lhm_gpu_src
             else:
-                soc_temp, soc_src = self.thermal_reader.read_temperature()
+                soc_temp, soc_src = snap.cpu_temp, snap.cpu_temp_source
                 if soc_temp is not None:
                     gpu_temp = soc_temp
                     temp_src = f"SoC ({soc_src})"
 
-        is_ambient = self.thermal_reader.is_ambient_only and (temp_src.startswith("SoC") or "Ambient" in temp_src)
+        is_ambient = snap.is_ambient_only and (temp_src.startswith("SoC") or "Ambient" in temp_src)
         if hasattr(self, 'ambient_warning'):
             self.ambient_warning.setVisible(is_ambient and not _is_admin())
 
@@ -5846,6 +5841,7 @@ class StorageDiagnosticTab(QWidget):
         super().__init__(parent)
         self.drives = []
         self.current_drive = None
+        self._shutting_down = False
 
         self.init_ui()
         QTimer.singleShot(80, self.refresh_drives)
@@ -6156,6 +6152,8 @@ class StorageDiagnosticTab(QWidget):
         return {"frame": frame, "lbl": lbl, "val": val, "is_health": is_health}
 
     def refresh_drives(self):
+        if self._shutting_down:
+            return
         self.btn_refresh.setEnabled(False)
         self.btn_refresh.setText("Memindai...")
 
@@ -6341,6 +6339,18 @@ class StorageDiagnosticTab(QWidget):
         if hasattr(self, 'cdm_widget') and self.cdm_widget:
             self.cdm_widget.stop_tests()
 
+    def shutdown(self, timeout_ms: int = 3000):
+        """Hentikan benchmark, tolak pemindaian baru, dan tunggu pemindai drive.
+
+        PySide6 membatalkan proses (abort) bila QThread masih berjalan saat proses keluar; pemindaian yang
+        dijadwalkan (80 ms setelah tab dibuat) bisa mulai setelah jendela ditutup bila tidak ditolak di sini.
+        """
+        self._shutting_down = True
+        self.stop_benchmark()
+        scan = getattr(self, 'scan_worker', None)
+        if scan is not None and scan.isRunning():
+            scan.wait(timeout_ms)
+
     def copy_diagnostic_report(self):
         if not self.current_drive:
             QMessageBox.warning(self, "Peringatan", "Belum ada drive yang dipilih.")
@@ -6397,8 +6407,10 @@ from about_laptop_feature import AboutLaptopTab
 # MAIN APPLICATION WINDOW
 # ============================================================================
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, sensor_hub=None):
         super().__init__()
+        # Satu SensorHub untuk seluruh aplikasi: pemilik tunggal pembaca suhu, frekuensi, GPU, dan baterai.
+        self.hub = sensor_hub or default_hub()
         self.setWindowTitle(f"FixNow Diagnostics v{__version__} - Hardware Diagnostic Suite")
         self.resize(1180, 720)
         self.setMinimumSize(980, 620)
@@ -6410,20 +6422,6 @@ class MainWindow(QMainWindow):
             app_icon.addFile(resource_path("app_icon.png"))
         if not app_icon.isNull():
             self.setWindowIcon(app_icon)
-
-        # Start isolated non-blocking background hardware monitor thread (0ms GUI impact)
-        try:
-            from experimental_thermal import is_beta_thermal_enabled, UserModeThermalEngine
-            if is_beta_thermal_enabled():
-                self.bg_monitor = UserModeThermalEngine()
-            else:
-                self.bg_monitor = BackgroundHardwareMonitor()
-        except Exception:
-            log.debug("MainWindow.__init__ gagal", exc_info=True)
-            self.bg_monitor = BackgroundHardwareMonitor()
-
-        self.bg_monitor.start()
-        _global_thermal_reader.set_bg_monitor(self.bg_monitor)
 
         self.init_ui()
 
@@ -6541,7 +6539,7 @@ class MainWindow(QMainWindow):
         right_layout.setSpacing(0)
 
         # Modern Functional Global System Info Bar
-        self.top_sys_bar = TopSystemInfoBar()
+        self.top_sys_bar = TopSystemInfoBar(sensor_hub=self.hub)
         right_layout.addWidget(self.top_sys_bar)
 
         # ----------------------------------------------------
@@ -6554,15 +6552,15 @@ class MainWindow(QMainWindow):
         self.tab_lcd = LCDTesterTab()
         self.tab_webcam = WebcamTesterTab()
         self.tab_mic = MicrophoneTesterTab()
-        self.tab_battery = BatteryHealthTab()
-        self.tab_thermal_stress = ThermalCpuStressTab()
+        self.tab_battery = BatteryHealthTab(sensor_hub=self.hub)
+        self.tab_thermal_stress = ThermalCpuStressTab(sensor_hub=self.hub)
         self.tab_thermal = self.tab_thermal_stress
         self.tab_stress = self.tab_thermal_stress
-        self.tab_gpu_stress = GpuStressTesterTab()
+        self.tab_gpu_stress = GpuStressTesterTab(sensor_hub=self.hub)
         self.tab_storage = StorageDiagnosticTab()
-        self.tab_endurance = EnduranceTestTab()
+        self.tab_endurance = EnduranceTestTab(sensor_hub=self.hub)
         self.tab_crash_analyzer = CrashAnalyzerTab()
-        self.tab_about_laptop = AboutLaptopTab()
+        self.tab_about_laptop = AboutLaptopTab(sensor_hub=self.hub)
 
         self.stack.addWidget(self.tab_keyboard)
         self.stack.addWidget(self.tab_speaker)
@@ -6656,23 +6654,15 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         if hasattr(self, 'tab_storage'):
-            self.tab_storage.stop_benchmark()
-            # PySide6 membongkar QThread yang masih berjalan saat interpreter keluar sehingga proses crash.
-            scan = getattr(self.tab_storage, 'scan_worker', None)
-            if scan is not None and scan.isRunning():
-                scan.wait(3000)
+            self.tab_storage.shutdown()
         if hasattr(self, 'tab_speaker') and hasattr(self.tab_speaker, 'sound_engine'):
             self.tab_speaker.sound_engine.stop()
-        if hasattr(self, 'bg_monitor'):
-            self.bg_monitor.stop()
         if hasattr(self, 'tab_webcam'):
             self.tab_webcam.stop_camera()
         if hasattr(self, 'tab_mic'):
             self.tab_mic.stop_monitoring()
         if hasattr(self, 'tab_thermal_stress'):
             self.tab_thermal_stress.stop_stress_test()
-            if hasattr(self.tab_thermal_stress, 'freq_reader') and self.tab_thermal_stress.freq_reader:
-                self.tab_thermal_stress.freq_reader.close()
         if hasattr(self, 'tab_gpu_stress'):
             self.tab_gpu_stress.stop_stress_test()
         if hasattr(self, 'tab_endurance'):
@@ -6683,6 +6673,7 @@ class MainWindow(QMainWindow):
                 self.tab_crash_analyzer.scan_worker.wait(1000)
         if hasattr(self, 'tab_about_laptop') and self.tab_about_laptop:
             self.tab_about_laptop.stop_worker()
+        self.hub.stop()
         super().closeEvent(event)
 
 
@@ -6729,7 +6720,7 @@ def main():
     reporter = ErrorReporter()
     install_excepthooks(reporter)
 
-    window = MainWindow()
+    window = MainWindow(sensor_hub=default_hub())
     _last_error_dialog = [0.0]
 
     def _show_error(message):

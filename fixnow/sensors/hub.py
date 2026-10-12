@@ -15,6 +15,7 @@ from typing import Any, Dict, FrozenSet, Mapping, Optional
 
 from PySide6.QtCore import QObject, Signal
 
+from fixnow.core import gc_guard
 from fixnow.sensors import wmi_pool
 from fixnow.sensors.battery import BatteryData, read_battery_wmi
 
@@ -24,6 +25,7 @@ THERMAL = "thermal"
 CPU_FREQ = "cpu_freq"
 GPU = "gpu"
 BATTERY = "battery"
+DEVICE = "device"
 
 STALE_AFTER_S = 5.0
 ENV_DISABLE_BG_MONITOR = "FIXNOW_DISABLE_BG_MONITOR"
@@ -44,11 +46,19 @@ class SensorSnapshot:
     cpu_base_mhz: float = 2000.0
     gpu: Mapping[str, Any] = _EMPTY
     battery: Optional[BatteryData] = None
+    device_specs: Optional[Mapping[str, Any]] = None
+    pnp_health: Optional[Mapping[str, Any]] = None
     stale: FrozenSet[str] = field(default_factory=frozenset)
     ready: FrozenSet[str] = field(default_factory=frozenset)
 
     def is_stale(self, sensor: str) -> bool:
         return sensor in self.stale
+
+    def cpu_temp_label(self) -> str:
+        """Nama sumber suhu CPU untuk ditampilkan; sama di semua modul. Diberi penanda bila data tertunda."""
+        if self.is_stale(THERMAL):
+            return f"{self.cpu_temp_source} - data tertunda"
+        return self.cpu_temp_source
 
 
 _FIELD_NAMES = {f.name for f in fields(SensorSnapshot)} - {"stale", "ready"}
@@ -59,6 +69,8 @@ class Source:
 
     name = ""
     interval = 1.0
+    # True untuk sumber yang lambat (detik) dan jarang: dijalankan di thread sendiri agar tidak menahan sensor 1 detik.
+    own_thread = False
 
     def setup(self) -> None:  # pragma: no cover - default kosong
         pass
@@ -160,8 +172,24 @@ class BatterySource(Source):
         return {"battery": read_battery_wmi()}
 
 
+class DeviceInfoSource(Source):
+    """Identitas perangkat dan status PnP (WMI). Jarang berubah, jadi dibaca saat mulai lalu tiap 5 menit."""
+
+    name = DEVICE
+    interval = 300.0
+    own_thread = True  # enumerasi PnP lewat WMI memakan sekitar 9 detik
+
+    def read(self) -> Dict[str, Any]:
+        import report_generator
+
+        return {
+            "device_specs": MappingProxyType(report_generator.collect_system_specs()),
+            "pnp_health": MappingProxyType(report_generator.scan_device_manager_health()),
+        }
+
+
 def default_sources(use_bg_monitor: bool = True):
-    return [ThermalSource(use_bg_monitor), CpuFreqSource(), GpuSource(), BatterySource()]
+    return [ThermalSource(use_bg_monitor), CpuFreqSource(), GpuSource(), BatterySource(), DeviceInfoSource()]
 
 
 class SensorHub(QObject):
@@ -177,6 +205,7 @@ class SensorHub(QObject):
         self._stop = threading.Event()
         self._cond = threading.Condition()
         self._thread: Optional[threading.Thread] = None
+        self._extra_threads: list = []
         self._values: Dict[str, Any] = {}
         self._last_ok: Dict[str, float] = {}
         self._ready = set()
@@ -188,19 +217,30 @@ class SensorHub(QObject):
     def start(self) -> None:
         if self._thread is not None:
             return
+        # Thread hub banyak mengalokasi objek; cegah ia membongkar objek Qt milik thread GUI lewat GC siklik.
+        gc_guard.install()
         self._started_at = self._clock()
         self._stop.clear()
-        self._thread = threading.Thread(target=self._run, name="SensorHub", daemon=True)
+        main_group = [src for src in self._sources if not src.own_thread]
+        self._thread = threading.Thread(target=self._run, args=(main_group, True), name="SensorHub", daemon=True)
+        self._extra_threads = [
+            threading.Thread(target=self._run, args=([src], False), name=f"SensorHub-{src.name}", daemon=True)
+            for src in self._sources if src.own_thread
+        ]
         self._thread.start()
+        for t in self._extra_threads:
+            t.start()
 
     def stop(self, timeout: float = 3.0) -> None:
         self._stop.set()
-        thread = self._thread
-        if thread is not None and thread is not threading.current_thread():
-            thread.join(timeout)
-            if thread.is_alive():
-                log.warning("SensorHub tidak berhenti dalam %.1f detik (query sensor macet)", timeout)
+        deadline = time.monotonic() + timeout
+        for thread in [self._thread] + self._extra_threads:
+            if thread is not None and thread is not threading.current_thread():
+                thread.join(max(0.0, deadline - time.monotonic()))
+                if thread.is_alive():
+                    log.warning("%s tidak berhenti dalam %.1f detik (query sensor macet)", thread.name, timeout)
         self._thread = None
+        self._extra_threads = []
 
     @property
     def running(self) -> bool:
@@ -214,11 +254,12 @@ class SensorHub(QObject):
             values = dict(self._values)
             last_ok = dict(self._last_ok)
             ready = frozenset(self._ready)
-            sources = [s.name for s in self._sources if s.name not in self._disabled]
+            sources = [(s.name, s.interval) for s in self._sources if s.name not in self._disabled]
         stale = set()
-        for name in sources:
+        for name, interval in sources:
+            # Tertunda = melewati jadwalnya sendiri lebih dari `stale_after`; sensor 10 s tidak tertunda pada detik ke-6.
             ref = last_ok.get(name, self._started_at)
-            if self._thread is not None and now - ref > self._stale_after:
+            if self._thread is not None and now - ref > interval + self._stale_after:
                 stale.add(name)
         self._log_stale_transitions(stale)
         return SensorSnapshot(stale=frozenset(stale), ready=ready, **values)
@@ -235,13 +276,14 @@ class SensorHub(QObject):
         return True
 
     # --- thread hub -----------------------------------------------------------------------
-    def _run(self) -> None:
+    def _run(self, sources, emit: bool = True) -> None:
+        """Loop satu thread hub untuk sekelompok sumber (COM diinisialisasi di thread ini)."""
         try:
             wmi_pool.ensure_com()
         except Exception:
             log.warning("SensorHub: CoInitialize gagal", exc_info=True)
         active = []
-        for src in self._sources:
+        for src in sources:
             try:
                 src.setup()
                 active.append(src)
@@ -258,7 +300,8 @@ class SensorHub(QObject):
                         continue
                     self._read_one(src)
                     due[src.name] = self._clock() + src.interval
-                self.snapshot_ready.emit(self.snapshot())
+                if emit:
+                    self.snapshot_ready.emit(self.snapshot())
                 wait = max(0.02, min(due.values()) - self._clock()) if due else 0.5
                 self._stop.wait(min(wait, 0.25))
         finally:
@@ -306,6 +349,9 @@ def default_hub() -> SensorHub:
             hub.start()
             atexit.register(hub.stop)
             _default = hub
+        elif not _default.running:
+            # Jendela sebelumnya menghentikan hub saat ditutup; jendela/tab berikutnya menghidupkannya lagi.
+            _default.start()
         return _default
 
 

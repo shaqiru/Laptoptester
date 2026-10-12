@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QProgressBar, QScrollArea, QComboBox, QMessageBox
 )
 import logging
+from fixnow.sensors.hub import default_hub
 
 log = logging.getLogger("fixnow.endurance")
 
@@ -318,8 +319,9 @@ class SyntheticVideoCanvas(QWidget):
 
 
 class EnduranceTestTab(QWidget):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, sensor_hub=None):
         super().__init__(parent)
+        self.hub = sensor_hub or default_hub()
         self.session_mgr = SessionCheckpointManager()
         self.is_running = False
         self.is_paused = False
@@ -503,7 +505,8 @@ class EnduranceTestTab(QWidget):
         t_layout.setSpacing(16)
 
         self.val_elapsed = self._add_metric_tile(t_layout, "Waktu Berjalan", "00:00:00")
-        self.val_cpu_temp = self._add_metric_tile(t_layout, "Suhu CPU", "-- °C")
+        self.val_cpu_temp = self._add_metric_tile(t_layout, "Suhu CPU", "-- °C", caption=True)
+        self.lbl_cpu_temp_source = self.val_cpu_temp.caption_label
         self.val_power = self._add_metric_tile(t_layout, "Daya / Charger", "--")
         self.val_cpu_usage = self._add_metric_tile(t_layout, "Utilisasi CPU", "-- %")
 
@@ -513,7 +516,7 @@ class EnduranceTestTab(QWidget):
         scroll.setWidget(content)
         root_layout.addWidget(scroll)
 
-    def _add_metric_tile(self, parent_layout: QHBoxLayout, label: str, default_val: str) -> QLabel:
+    def _add_metric_tile(self, parent_layout: QHBoxLayout, label: str, default_val: str, caption: bool = False) -> QLabel:
         box = QVBoxLayout()
         box.setSpacing(2)
         lbl = QLabel(label)
@@ -522,6 +525,11 @@ class EnduranceTestTab(QWidget):
         val.setStyleSheet("font-size: 16px; font-weight: 700; color: #000000;")
         box.addWidget(lbl)
         box.addWidget(val)
+        if caption:
+            # Keterangan kecil di bawah nilai (mis. sumber sensor)
+            val.caption_label = QLabel("")
+            val.caption_label.setStyleSheet("font-size: 10px; color: #5A6578;")
+            box.addWidget(val.caption_label)
         parent_layout.addLayout(box)
         return val
 
@@ -748,10 +756,12 @@ class EnduranceTestTab(QWidget):
                 log.debug("EnduranceTestTab._update_telemetry gagal", exc_info=True)
 
         try:
-            from main import _global_thermal_reader
-            temp, source = _global_thermal_reader.read_temperature()
+            # Nilai yang sama dengan tab Thermal: keduanya membaca snapshot SensorHub.
+            snap = self.hub.snapshot()
+            temp = snap.cpu_temp
             if temp is not None and temp > 0:
                 self.val_cpu_temp.setText(f"{temp:.1f} °C")
+                self.lbl_cpu_temp_source.setText(f"Sensor: {snap.cpu_temp_label()}")
         except Exception:
             log.debug("EnduranceTestTab._update_telemetry gagal (2)", exc_info=True)
 

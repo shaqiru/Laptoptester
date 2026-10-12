@@ -89,8 +89,12 @@ class TestFunctionalQA(unittest.TestCase):
 
     def test_06_thermal_reader(self):
         """Memastikan thermal sensing membaca atau fallback dengan graceful (tidak crash)."""
-        reader = main._global_thermal_reader
-        temp, source = reader.read_temperature()
+        # Suhu dibaca SensorHub (satu pembaca per proses); uji membaca snapshot-nya.
+        from fixnow.sensors.hub import THERMAL, default_hub
+        hub = default_hub()
+        self.assertTrue(hub.wait_for(THERMAL, 20), "SensorHub tidak menghasilkan pembacaan suhu")
+        snap = hub.snapshot()
+        temp, source = snap.cpu_temp, snap.cpu_temp_source
         self.assertIsInstance(source, str)
         print(f"  [PASS] Robust Thermal Reader: Temp={temp}°C | Source={source}")
 

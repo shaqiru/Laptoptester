@@ -95,6 +95,21 @@ class TestSnapshotBasics(unittest.TestCase):
 
 
 class TestStale(unittest.TestCase):
+    def test_slow_schedule_sensor_is_not_stale_before_its_own_deadline(self):
+        # Sensor 10 s (seperti baterai) dibaca sekali lalu menunggu jadwal berikutnya: bukan "tertunda" setelah 5 s.
+        src = FakeSource(hubmod.BATTERY, {"battery": None}, interval=10.0)
+        clock = [100.0]
+        hub = SensorHub(sources=[src], stale_after=5.0, clock=lambda: clock[0])
+        hub.start()
+        try:
+            self.assertTrue(hub.wait_for(hubmod.BATTERY, 3))
+            clock[0] += 6.0
+            self.assertFalse(hub.snapshot().is_stale(hubmod.BATTERY))
+            clock[0] += 10.0  # lewat jadwal (10 s) + 5 s tanpa pembacaan baru
+            self.assertTrue(hub.snapshot().is_stale(hubmod.BATTERY))
+        finally:
+            hub.stop()
+
     def test_slow_query_marks_sensor_stale_keeps_last_value_and_logs_once(self):
         src = FakeSource(hubmod.THERMAL, {"cpu_temp": 70.0, "cpu_temp_source": "Fake"})
         hub = SensorHub(sources=[src], stale_after=0.3)
@@ -156,8 +171,28 @@ class TestNoComOnGuiThread(unittest.TestCase):
             finally:
                 hub.stop()
         self.assertTrue(calls, "tidak ada koneksi WMI sama sekali; uji tidak bermakna")
-        self.assertEqual(set(calls), {"SensorHub"}, f"WMI dipanggil dari thread lain: {set(calls)}")
+        self.assertTrue(all(c.startswith("SensorHub") for c in calls), f"WMI dipanggil dari thread lain: {set(calls)}")
         self.assertLessEqual(len(calls) - after_first, 1, "koneksi WMI dibuat ulang tiap siklus")
+
+
+class TestSlowSourceIsolation(unittest.TestCase):
+    def test_slow_own_thread_source_does_not_stall_fast_sensors(self):
+        slow = FakeSource(hubmod.DEVICE, {"device_specs": {"brand": "X"}}, interval=300.0)
+        slow.own_thread = True
+        slow.block.clear()  # sumber lambat macet (seperti enumerasi PnP 9 detik)
+        fast = FakeSource(hubmod.THERMAL, {"cpu_temp": 50.0}, interval=0.05)
+        hub = SensorHub(sources=[slow, fast], stale_after=0.5)
+        hub.start()
+        try:
+            time.sleep(1.2)
+            snap = hub.snapshot()
+            self.assertGreater(fast.reads, 5, "sensor cepat ikut tertahan oleh sumber lambat")
+            self.assertFalse(snap.is_stale(hubmod.THERMAL))
+            self.assertNotIn(hubmod.DEVICE, snap.ready)
+        finally:
+            slow.block.set()
+            hub.stop()
+        self.assertFalse(hub.running)
 
 
 class TestSnapshotFields(unittest.TestCase):

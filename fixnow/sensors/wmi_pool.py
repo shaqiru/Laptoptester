@@ -21,10 +21,14 @@ def _state():
     return _local
 
 
+def _on_gui_thread() -> bool:
+    return threading.current_thread() is threading.main_thread()
+
+
 def ensure_com() -> None:
-    """Panggil `CoInitialize` untuk thread ini bila belum."""
+    """Panggil `CoInitialize` untuk thread ini bila belum. Thread utama sudah diinisialisasi oleh Qt."""
     st = _state()
-    if st.com_initialized:
+    if st.com_initialized or _on_gui_thread():
         return
     import pythoncom
 
@@ -36,6 +40,9 @@ def connection(namespace: str = DEFAULT_NAMESPACE):
     """Koneksi WMI untuk namespace di thread pemanggil (dibuat sekali, lalu dipakai ulang)."""
     import wmi
 
+    if _on_gui_thread():
+        # Thread utama (uji, pustaka): objek COM tidak disimpan, dilepas segera seperti pemakaian wmi.WMI() biasa.
+        return wmi.WMI() if namespace == DEFAULT_NAMESPACE else wmi.WMI(namespace=namespace)
     st = _state()
     ensure_com()
     conn = st.conns.get(namespace)

@@ -95,7 +95,7 @@ def contrast(fg, bg):
 def is_admin():
     try:
         return bool(ctypes.windll.shell32.IsUserAnAdmin())
-    except Exception:
+    except (OSError, AttributeError):
         return False
 
 
@@ -211,8 +211,8 @@ def r4():
         import psutil
         b = psutil.sensors_battery()
         on_battery = " Laptop memakai baterai." if b and not b.power_plugged else " Laptop memakai charger."
-    except Exception:
-        pass
+    except (ImportError, OSError, AttributeError):
+        on_battery = " Status daya tidak terbaca."
     # v4.6 Gagal: putusan throttling dihitung dari fluktuasi Ops/s, bukan frekuensi. Kode tetap sama.
     src = inspect.getsource(main.ThermalCpuStressTab._on_dynamic_tick)
     from_ops = "drop_pct = max(0.0, 100.0 - efficiency_pct)" in src and "ops_sec / float(self.baseline_ops)" in src
@@ -462,9 +462,9 @@ class _FakeWmi:
 @row(20)
 def r20():
     cam45 = [_Dev(Name="Integrated Camera", PNPClass="Camera", ConfigManagerErrorCode=45)]
-    with mock.patch.object(report_generator, "wmi", _FakeWmi(cam45)):
+    with mock.patch.object(report_generator.wmi_pool, "connection", lambda *a, **k: _FakeWmi(cam45)):
         a = report_generator.scan_device_manager_health()["camera_status"]
-    with mock.patch.object(report_generator, "wmi", _FakeWmi([])):
+    with mock.patch.object(report_generator.wmi_pool, "connection", lambda *a, **k: _FakeWmi([])):
         b = report_generator.scan_device_manager_health()["camera_status"]
     real = report_generator.scan_device_manager_health()
     ok = "Code 45" in a and "Tidak Terdeteksi" in b
@@ -682,9 +682,12 @@ def r32():
 
 @row(33)
 def r33():
+    from fixnow.sensors.hub import THERMAL, default_hub
+    hub = default_hub()
+    hub.wait_for(THERMAL, 20)
     tab = endurance_tab()
     tab._update_telemetry()
-    t, src = main._global_thermal_reader.read_temperature()
+    src = hub.snapshot().cpu_temp_source
     txt = tab.val_cpu_temp.text()
     ok = "°C" in txt
     return (LULUS if ok else GAGAL), f"{txt} dari \"{src}\""
@@ -810,8 +813,9 @@ def r40():
 def r41():
     t = main.ThermalCpuStressTab()
     t.start_stress_test()
-    with mock.patch.object(main, "query_system_cpu_temperature", return_value=(96.0, "CPU Package (tiruan)")), \
-            mock.patch.object(type(main._global_thermal_reader), "is_ambient_only", new_callable=mock.PropertyMock, return_value=False):
+    from fixnow.sensors.hub import SensorSnapshot
+    fake = SensorSnapshot(cpu_temp=96.0, cpu_temp_source="CPU Package (tiruan)", is_ambient_only=False, cpu_ghz=3.0, ready=frozenset({"thermal"}))
+    with mock.patch.object(t.hub, "snapshot", return_value=fake):
         t._on_dynamic_tick()
     style = t.lbl_verdict_banner.styleSheet()
     ok = not t.is_stress_running and t.lbl_verdict_banner.text().startswith("⚠️ PROTEKSI DARURAT") and "2px solid" in style and "#DC2626" in style
@@ -1110,7 +1114,10 @@ def r60():
     th.join(timeout=10)
     gone = not os.path.exists(tmp)
     sw = "stop_benchmark" in inspect.getsource(main.MainWindow.switch_tab)
-    ce = "stop_benchmark" in inspect.getsource(main.MainWindow.closeEvent)
+    # closeEvent memanggil StorageDiagnosticTab.shutdown(), yang memanggil stop_benchmark().
+    ce = ("stop_benchmark" in inspect.getsource(main.MainWindow.closeEvent)
+          or ("tab_storage.shutdown()" in inspect.getsource(main.MainWindow.closeEvent)
+              and "stop_benchmark" in inspect.getsource(main.StorageDiagnosticTab.shutdown)))
     ok = gone and not th.is_alive() and sw and ce
     return (LULUS if ok else GAGAL), (
         f"Stop di tengah uji: berkas sementara {'ada' if mid else 'tidak terlihat'} saat berjalan, {'terhapus' if gone else 'tertinggal'} setelah stop; "
