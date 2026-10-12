@@ -1,0 +1,370 @@
+{
+ "1": {
+  "auto": [
+   "test_qa_suite.py::TestFunctionalQA::test_05_dynamic_cpu_frequency_reader"
+  ],
+  "manual": "Manual (bandingkan base clock dengan spesifikasi resmi CPU)"
+ },
+ "2": {
+  "auto": [
+   "test_parity_auto.py::test_row02_base_clock_falls_back_tier_by_tier_without_crashing"
+  ],
+  "manual": null
+ },
+ "3": {
+  "auto": [],
+  "manual": "Manual (bandingkan dengan Task Manager)"
+ },
+ "4": {
+  "auto": [
+   "test_throttle_verdict.py::TestThrottleVerdict::test_frequency_drop_is_detected_as_throttling",
+   "test_throttle_verdict.py::TestThrottleVerdict::test_ops_drop_with_steady_frequency_is_not_throttling"
+  ],
+  "manual": "Manual"
+ },
+ "5": {
+  "auto": [
+   "test_crash_analyzer_suite.py::test_04_crash_control_status_and_event_log_fallback"
+  ],
+  "manual": "Keduanya"
+ },
+ "6": {
+  "auto": [
+   "test_parity_auto.py::test_row06_disabled_crash_dump_shows_inactive_status_and_enable_button"
+  ],
+  "manual": null
+ },
+ "7": {
+  "auto": [
+   "test_crash_analyzer_suite.py::test_03_synthetic_minidump_generator_and_binary_parser"
+  ],
+  "manual": "Keduanya"
+ },
+ "8": {
+  "auto": [
+   "test_parity_auto.py::test_row08_empty_minidump_folder_reports_no_dump"
+  ],
+  "manual": null
+ },
+ "9": {
+  "auto": [
+   "test_crash_analyzer_suite.py::test_04_crash_control_status_and_event_log_fallback"
+  ],
+  "manual": "Keduanya"
+ },
+ "10": {
+  "auto": [
+   "test_crash_analyzer_suite.py::test_02_driver_lookup_and_crash_correlation",
+   "test_parity_fixes.py::test_row10_tdr_recommendation_mentions_thermal_ddu_and_vrm"
+  ],
+  "manual": null
+ },
+ "11": {
+  "auto": [
+   "test_crash_analyzer_suite.py::test_05_crash_simulator_dry_run"
+  ],
+  "manual": "Keduanya (dry run otomatis; crash sungguhan hanya di VM)"
+ },
+ "12": {
+  "auto": [
+   "test_crash_analyzer_suite.py::test_06_crash_analyzer_ui_tab_initialization",
+   "test_qa_suite.py::TestStabilityQA::test_01_main_window_lifecycle_and_tab_navigation"
+  ],
+  "manual": null
+ },
+ "13": {
+  "auto": [
+   "test_report_export_suite.py::test_02_html_generation_structure"
+  ],
+  "manual": "Keduanya (periksa PDF secara visual)"
+ },
+ "14": {
+  "auto": [
+   "test_report_export_suite.py::test_01_specs_and_pnp_scan"
+  ],
+  "manual": "Keduanya"
+ },
+ "15": {
+  "auto": [
+   "test_report_export_suite.py::test_02_html_generation_structure"
+  ],
+  "manual": "Keduanya"
+ },
+ "16": {
+  "auto": [
+   "test_report_export_suite.py::test_06_battery_health_and_cycle_count_accuracy"
+  ],
+  "manual": "Keduanya (laptop dengan baterai aus)"
+ },
+ "17": {
+  "auto": [
+   "test_parity_auto.py::test_row17_overheat_peak_shows_throttling_status_and_advice"
+  ],
+  "manual": null
+ },
+ "18": {
+  "auto": [
+   "test_report_export_suite.py::test_05_keyboard_screenshot_capture_and_html_pdf"
+  ],
+  "manual": "Keduanya"
+ },
+ "19": {
+  "auto": [
+   "test_report_export_suite.py::test_05_keyboard_screenshot_capture_and_html_pdf"
+  ],
+  "manual": "Keduanya"
+ },
+ "20": {
+  "auto": [
+   "test_report_export_suite.py::test_01_specs_and_pnp_scan"
+  ],
+  "manual": "Keduanya (fake tanpa kamera; manual dengan kamera dinonaktifkan di Device Manager)"
+ },
+ "21": {
+  "auto": [
+   "test_report_export_suite.py::test_03_pdf_export_rendering"
+  ],
+  "manual": "Keduanya (PDF terbuka di viewer default)"
+ },
+ "22": {
+  "auto": [
+   "test_endurance_suite.py::test_endurance_tab_ui_and_pause_resume"
+  ],
+  "manual": "Keduanya"
+ },
+ "23": {
+  "auto": [
+   "test_parity_auto.py::test_row23_manual_stop_asks_for_confirmation_and_respects_no"
+  ],
+  "manual": "Keduanya"
+ },
+ "24": {
+  "auto": [
+   "test_endurance_suite.py::test_endurance_tab_ui_and_pause_resume"
+  ],
+  "manual": null
+ },
+ "25": {
+  "auto": [
+   "test_parity_auto.py::test_row25_countdown_runs_in_real_time"
+  ],
+  "manual": "Keduanya"
+ },
+ "26": {
+  "auto": [
+   "test_parity_auto.py::test_row26_completed_run_reports_passed_and_releases_wake_lock"
+  ],
+  "manual": "Keduanya (preset durasi terpendek)"
+ },
+ "27": {
+  "auto": [
+   "test_endurance_suite.py::test_wake_lock"
+  ],
+  "manual": "Keduanya (`powercfg /requests`)"
+ },
+ "28": {
+  "auto": [
+   "test_endurance_suite.py::test_wake_lock"
+  ],
+  "manual": "Keduanya (`powercfg /requests`)"
+ },
+ "29": {
+  "auto": [
+   "test_endurance_suite.py::test_checkpoint_io",
+   "test_qa_suite.py::TestStabilityQA::test_05_endurance_test_session_and_crash_diagnostics"
+  ],
+  "manual": null
+ },
+ "30": {
+  "auto": [
+   "test_endurance_suite.py::test_crash_diagnostics_normal_clean"
+  ],
+  "manual": null
+ },
+ "31": {
+  "auto": [
+   "test_endurance_suite.py::test_crash_diagnostics_abnormal"
+  ],
+  "manual": "Keduanya (matikan paksa VM saat uji berjalan)"
+ },
+ "32": {
+  "auto": [
+   "test_endurance_suite.py::test_crash_diagnostics_normal_clean"
+  ],
+  "manual": null
+ },
+ "33": {
+  "auto": [
+   "test_endurance_suite.py::test_thermal_telemetry_reading"
+  ],
+  "manual": "Keduanya"
+ },
+ "34": {
+  "auto": [
+   "test_parity_auto.py::test_row34_brand_colors_and_white_cards",
+   "test_ui_theme.py::test_generated_qss_contains_five_brand_colors"
+  ],
+  "manual": "Keduanya (uji QSS memuat 5 warna + tangkapan layar)"
+ },
+ "35": {
+  "auto": [
+   "test_parity_auto.py::test_row35_card_rule_has_light_border_8px_radius_and_no_shadow"
+  ],
+  "manual": "Manual (tangkapan layar)"
+ },
+ "36": {
+  "auto": [
+   "test_parity_auto.py::test_row36_active_nav_pill_is_white_with_blue_left_border"
+  ],
+  "manual": "Manual (tangkapan layar)"
+ },
+ "37": {
+  "auto": [
+   "test_ui_audit.py::test_metric_values_are_24_to_28_px",
+   "test_ui_theme.py::test_status_text_contrast_at_least_4_5"
+  ],
+  "manual": "Keduanya (uji kontras token + tangkapan layar)"
+ },
+ "38": {
+  "auto": [
+   "test_qa_suite.py::TestStabilityQA::test_01_main_window_lifecycle_and_tab_navigation"
+  ],
+  "manual": null
+ },
+ "39": {
+  "auto": [
+   "test_parity_auto.py::test_row39_nav_header_and_card_titles_are_enterprise_labels",
+   "test_ui_audit.py::test_nav_label_shows_ampersand"
+  ],
+  "manual": null
+ },
+ "40": {
+  "auto": [
+   "test_parity_auto.py::test_row40_standby_modules_show_short_badge_without_instructions"
+  ],
+  "manual": "Keduanya"
+ },
+ "41": {
+  "auto": [
+   "test_parity_auto.py::test_row41_temperature_above_95_stops_stress_and_shows_emergency_banner"
+  ],
+  "manual": null
+ },
+ "42": {
+  "auto": [
+   "test_parity_auto.py::test_row42_report_card_has_one_title_and_one_button"
+  ],
+  "manual": "Manual"
+ },
+ "43": {
+  "auto": [
+   "test_qa_suite.py::TestFunctionalQA::test_10_about_laptop_specifications"
+  ],
+  "manual": "Keduanya"
+ },
+ "44": {
+  "auto": [
+   "test_parity_fixes.py::test_row44_placeholder_values_are_not_shown_verbatim",
+   "test_parity_fixes.py::test_row44_clipboard_text_uses_fallback_too"
+  ],
+  "manual": null
+ },
+ "45": {
+  "auto": [],
+  "manual": "Manual (laptop dengan dGPU)"
+ },
+ "46": {
+  "auto": [],
+  "manual": "Manual"
+ },
+ "47": {
+  "auto": [
+   "test_qa_suite.py::TestFunctionalQA::test_10_about_laptop_specifications",
+   "test_parity_fixes.py::test_row47_tier1_specs_include_network_adapters",
+   "test_parity_fixes.py::test_row47_network_card_shows_adapter_status"
+  ],
+  "manual": "Keduanya"
+ },
+ "48": {
+  "auto": [
+   "test_qa_suite.py::TestStabilityQA::test_01_main_window_lifecycle_and_tab_navigation"
+  ],
+  "manual": null
+ },
+ "49": {
+  "auto": [
+   "test_qa_suite.py::TestStabilityQA::test_01_main_window_lifecycle_and_tab_navigation"
+  ],
+  "manual": null
+ },
+ "50": {
+  "auto": [
+   "test_qa_suite.py::TestFunctionalQA::test_10_about_laptop_specifications"
+  ],
+  "manual": "Keduanya"
+ },
+ "51": {
+  "auto": [
+   "test_parity_auto.py::test_row51_about_tab_fast_path_is_instant_and_does_not_block_gui"
+  ],
+  "manual": "Keduanya"
+ },
+ "52": {
+  "auto": [
+   "test_qa_suite.py::TestFunctionalQA::test_04_storage_detector"
+  ],
+  "manual": "Keduanya (colok flashdisk USB)"
+ },
+ "53": {
+  "auto": [
+   "test_parity_auto.py::test_row53_drive_selection_is_faster_than_one_second"
+  ],
+  "manual": "Manual"
+ },
+ "54": {
+  "auto": [],
+  "manual": "Manual (perlu HDD)"
+ },
+ "55": {
+  "auto": [
+   "test_parity_auto.py::test_row55_nvme_shows_percentage_used_and_available_spare"
+  ],
+  "manual": "Manual"
+ },
+ "56": {
+  "auto": [
+   "test_parity_auto.py::test_row56_clean_drive_verdict_is_good"
+  ],
+  "manual": null
+ },
+ "57": {
+  "auto": [
+   "test_parity_auto.py::test_row57_bad_sectors_make_verdict_critical_and_badge_bad"
+  ],
+  "manual": null
+ },
+ "58": {
+  "auto": [
+   "test_parity_auto.py::test_row58_critical_drive_shows_banner_and_plays_alarm"
+  ],
+  "manual": "Keduanya"
+ },
+ "59": {
+  "auto": [
+   "test_qa_suite.py::TestStabilityQA::test_04_time_bounded_benchmark_execution_and_telemetry"
+  ],
+  "manual": "Keduanya"
+ },
+ "60": {
+  "auto": [
+   "test_qa_suite.py::TestStabilityQA::test_03_benchmark_unbuffered_io_temporary_cleanup"
+  ],
+  "manual": null
+ },
+ "61": {
+  "auto": [
+   "test_parity_auto.py::test_row61_recommendation_for_bad_sectors_mentions_backup_and_replacement"
+  ],
+  "manual": null
+ }
+}

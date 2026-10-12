@@ -23,7 +23,7 @@ Jalankan dari `FixNowDiagnostic-V5\`:
 | 9 | Storage Diagnostic | Drive terdaftar, S.M.A.R.T tampil; benchmark pendek berjalan dan bisa dihentikan |
 | 10 | TEST 24 JAM | Mulai lalu Stop (jawab Yes): countdown berjalan, status kembali STOPPED |
 | 11 | Crash Analyzer | Scan berjalan; jangan tekan Simulasi Crash |
-| 12 | About Laptop | Spesifikasi tampil; Salin Spesifikasi mengubah tombol sesaat |
+| 12 | About Laptop | Spesifikasi tampil, termasuk kartu Jaringan; Salin Spesifikasi memunculkan toast "Spesifikasi disalin" di pojok kanan bawah |
 
 Lalu tutup jendela dengan tombol X di tengah salah satu pengujian (mis. benchmark Storage berjalan). Aplikasi harus tertutup dalam beberapa detik tanpa jendela error.
 
@@ -47,3 +47,14 @@ Cukup balas dengan nomor yang ada masalahnya, atau "semua oke".
 | Cetak Laporan (PDF) setelah itu | Merek, model, dan nomor seri di PDF benar (bukan "Laptop PC") |
 | Tutup jendela segera setelah dibuka (di bawah 1 detik) | Aplikasi keluar tanpa jendela error |
 | (Opsional, VM/PC Windows berbahasa non-Inggris) Tab Suhu & Thermal dan GPU Stress | Frekuensi dan beban GPU terbaca, bukan nilai cadangan; catat di `docs/compat-notes.md` (tugas 3.4) |
+
+## D. Tambahan kelompok 6 (tampilan)
+
+| Langkah | Harapan |
+|---|---|
+| Tab Storage Diagnostic | Hanya "Mulai Tes" yang biru; empat sub-uji abu-abu dengan nama teknis di tooltip; baris Percentage Used dan Available Spare terisi |
+| Tab Keyboard Tester, tekan beberapa tombol | Tombol yang sudah diuji bertanda centang kecil di pojok kanan atas, bukan hanya berubah warna |
+| Tab Battery Health dan Storage, tekan Tab berulang | Fokus berpindah sesuai urutan visual; kontrol yang terfokus berbingkai biru |
+| Tab Suhu & Thermal dan GPU Stress | Kartu putih, angka 26 px hitam; suhu 60 derajat ke atas berwarna oranye tua, 88 derajat ke atas merah |
+| Tab Crash Analyzer | Hanya "Scan & Analisis Dump" yang biru; "Simulasi BSOD" abu-abu bernada merah, perilakunya tidak berubah |
+| Bandingkan `docs/screenshots/after/` dengan jendela asli | Tidak ada teks terpotong atau tombol keluar kartu |
