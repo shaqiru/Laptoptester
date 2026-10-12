@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
     QScrollArea, QGridLayout, QLineEdit, QMessageBox, QApplication
 )
 import logging
+from fixnow.sensors.pdh import add_counter
 
 log = logging.getLogger("fixnow.about")
 
@@ -399,7 +400,7 @@ def detect_cpu_nominal_base_mhz() -> int:
     try:
         import win32pdh
         q_freq = win32pdh.OpenQuery()
-        c_freq = win32pdh.AddCounter(
+        c_freq = add_counter(
             q_freq,
             r"\Processor Information(_Total)\Processor Frequency"
         )

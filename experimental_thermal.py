@@ -12,6 +12,7 @@ import time
 import ctypes
 from typing import Tuple, Optional, Dict, List
 import logging
+from fixnow.sensors.pdh import add_counter
 
 log = logging.getLogger("fixnow.thermal_beta")
 
@@ -82,7 +83,7 @@ class UserModeThermalEngine(QThread):
         try:
             self._pdh_query = win32pdh.OpenQuery()
             # Mencoba counter wildcard untuk semua thermal zones
-            self._pdh_counter = win32pdh.AddCounter(
+            self._pdh_counter = add_counter(
                 self._pdh_query, r'\Thermal Zone Information(*)\Temperature'
             )
             win32pdh.CollectQueryData(self._pdh_query)

@@ -29,3 +29,9 @@ Intel SDE 10.13.1 (`tools/sde/`, tidak masuk git) dijalankan dengan `.venv\Scrip
 Kesimpulan: aplikasi tidak memakai AVX2 sendiri, tetapi kompatibilitas CPU tanpa AVX (AMD E1 Bobcat) **belum terbukti**. Cara yang valid: laptop E1 asli, atau VM (VMware/VirtualBox) dengan CPUID AVX dimatikan sehingga Windows tamu melaporkan fitur yang benar. Tugas 2.3(c) tetap terbuka; rencana cadangan di design (Risks) belum diperlukan karena belum ada kegagalan di aplikasi.
 
 Uji tutup aplikasi saat worker berjalan (`startup`, `storage-rescan`, `crash-scan`, `about-refresh`): keluar bersih (kode 0) pada PySide6 setelah perbaikan `closeEvent`, sama dengan v4.6/PyQt6.
+
+## Counter PDH tidak bergantung bahasa (tugas 3.4)
+
+- Delapan `win32pdh.AddCounter` diganti `fixnow.sensors.pdh.add_counter` (memakai `AddEnglishCounter`). Keenam path counter yang dipakai (suhu zona termal, frekuensi, % Processor Performance, GPU Engine 3D, GPU Adapter Memory dedicated/shared) diterima di Windows 11 en-US.
+- Otomatis: `test_pdh.py` mensimulasikan `AddCounter` yang gagal (seperti Windows non-Inggris) dan tetap memperoleh nilai.
+- **Belum**: uji di VM atau PC Windows berbahasa non-Inggris (mis. Indonesia atau Jerman). Langkah: jalankan `python main.py`, buka tab Suhu & Thermal dan GPU Stress, pastikan frekuensi dan beban GPU terbaca (bukan nilai fallback), dan catat hasilnya di sini.

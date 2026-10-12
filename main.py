@@ -5,6 +5,7 @@ Designed for Windows 10/11 with Modern Dark Fluent UI.
 """
 
 import logging
+from fixnow.sensors.pdh import add_counter
 import sys
 
 from fixnow.__version__ import __version__, APP_ID
@@ -2761,7 +2762,7 @@ class RobustThermalReader:
             return
         try:
             self._pdh_query = win32pdh.OpenQuery()
-            self._pdh_counter = win32pdh.AddCounter(
+            self._pdh_counter = add_counter(
                 self._pdh_query, r'\Thermal Zone Information(*)\Temperature'
             )
             win32pdh.CollectQueryData(self._pdh_query)
@@ -2921,7 +2922,7 @@ class DynamicCpuFrequencyReader:
         if win32pdh:
             try:
                 q_freq = win32pdh.OpenQuery()
-                c_freq = win32pdh.AddCounter(
+                c_freq = add_counter(
                     q_freq,
                     r"\Processor Information(_Total)\Processor Frequency"
                 )
@@ -3007,7 +3008,7 @@ class DynamicCpuFrequencyReader:
             try:
                 self.pdh_query = win32pdh.OpenQuery()
                 # Counter standard Windows Task Manager
-                self.pdh_counter = win32pdh.AddCounter(
+                self.pdh_counter = add_counter(
                     self.pdh_query,
                     r"\Processor Information(_Total)\% Processor Performance"
                 )
@@ -3877,19 +3878,19 @@ class GpuMetricsReader:
         try:
             self.pdh_query = win32pdh.OpenQuery()
             try:
-                self.h_gpu_3d = win32pdh.AddCounter(
+                self.h_gpu_3d = add_counter(
                     self.pdh_query, r'\GPU Engine(*_engtype_3D)\Utilization Percentage'
                 )
             except Exception:
                 log.warning("GpuMetricsReader._init_pdh gagal", exc_info=True)
             try:
-                self.h_vram_ded = win32pdh.AddCounter(
+                self.h_vram_ded = add_counter(
                     self.pdh_query, r'\GPU Adapter Memory(*)\Dedicated Usage'
                 )
             except Exception:
                 log.warning("GpuMetricsReader._init_pdh gagal (2)", exc_info=True)
             try:
-                self.h_vram_sh = win32pdh.AddCounter(
+                self.h_vram_sh = add_counter(
                     self.pdh_query, r'\GPU Adapter Memory(*)\Shared Usage'
                 )
             except Exception:
