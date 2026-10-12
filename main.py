@@ -11,7 +11,9 @@ import sys
 from fixnow.__version__ import __version__, APP_ID
 from fixnow.core.logging_setup import ErrorReporter, install_excepthooks, setup_logging
 from fixnow.core.platform_info import log_platform_info
+from fixnow.core.elevation import Availability, is_admin
 from fixnow.core.gl_probe import GlProbeResult, probe_opengl
+from fixnow.ui.admin_banner import AdminNeededBanner
 from fixnow.core.paths import logs_dir
 from fixnow.sensors.hub import BATTERY, CPU_FREQ, THERMAL, default_hub
 from fixnow.sensors.thermal import BackgroundHardwareMonitor, RobustThermalReader, _is_admin, _try_msacpi_admin  # noqa: F401
@@ -127,7 +129,7 @@ QPushButton.NavBtn {
     color: #4A5568;
     border: none;
     border-radius: 6px;
-    padding: 10px 12px;
+    padding: 6px 12px;
     text-align: left;
     font-size: 12px;
     font-weight: 500;
@@ -807,6 +809,32 @@ class TopSystemInfoBar(QFrame):
         """)
         btn_about.clicked.connect(self._open_about)
         layout.addWidget(btn_about)
+
+        # Chip informasi disembunyikan dari yang paling tidak penting bila bilah terlalu sempit (jendela kecil);
+        # model laptop dan kedua tombol aksi selalu tampil.
+        self._droppable_chips = [wa_badge, b_os, b_ram, b_cpu]
+        self._fixed_widgets = [b_model, btn_report, btn_about]
+        self._bar_margins = 32
+        self._bar_spacing = 10
+
+    def _fit_chips(self):
+        widgets = self._fixed_widgets + self._droppable_chips
+        shown = list(self._droppable_chips)
+        fixed = sum(w.sizeHint().width() for w in self._fixed_widgets)
+
+        def needed(chips):
+            n = len(self._fixed_widgets) + len(chips)
+            return fixed + sum(c.sizeHint().width() for c in chips) + self._bar_spacing * n + self._bar_margins + 20
+
+        while shown and needed(shown) > self.width():
+            shown.pop(0)  # buang yang paling awal di daftar prioritas rendah (WA, lalu OS, RAM, CPU)
+        for chip in self._droppable_chips:
+            chip.setVisible(chip in shown)
+        return len(widgets)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_chips()
 
     def _open_export_report(self):
         try:
@@ -2640,41 +2668,10 @@ class ThermalCpuStressTab(QWidget):
         header_top_row.addWidget(self.lbl_sensor_source)
         h_layout.addLayout(header_top_row)
 
-        # Ambient sensor warning banner (hidden by default)
-        self.ambient_warning = QFrame()
-        self.ambient_warning.setStyleSheet("""
-            QFrame {
-                background-color: #FFFBEB;
-                border: 1px solid #FCD34D;
-                border-radius: 6px;
-                padding: 8px 12px;
-            }
-        """)
-        aw_layout = QHBoxLayout(self.ambient_warning)
-        aw_layout.setContentsMargins(10, 6, 10, 6)
-        aw_layout.setSpacing(10)
-        aw_text = QLabel(
-            "⚠ Sensor ACPI laptop ini hanya melaporkan suhu ambient (ruangan), "
-            "bukan suhu die/package prosesor. Untuk pembacaan suhu CPU yang akurat, "
-            "jalankan aplikasi sebagai Administrator."
+        # Penanda "Butuh Administrator" (tersembunyi bila pembacaan sudah akurat)
+        self.ambient_warning = AdminNeededBanner(
+            "Sensor ACPI laptop ini hanya melaporkan suhu ambient (ruangan), bukan suhu die/package prosesor. Untuk pembacaan suhu CPU yang akurat, jalankan ulang sebagai Administrator."
         )
-        aw_text.setStyleSheet("color: #92400E; font-size: 11px; font-weight: 500;")
-        aw_text.setWordWrap(True)
-        aw_layout.addWidget(aw_text, 1)
-
-        btn_admin = QPushButton("Jalankan sebagai Admin")
-        btn_admin.setStyleSheet("""
-            background-color: #F59E0B;
-            color: #FFFFFF;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 6px 14px;
-            border-radius: 5px;
-            border: none;
-        """)
-        btn_admin.clicked.connect(self._relaunch_as_admin)
-        aw_layout.addWidget(btn_admin)
-
         self.ambient_warning.setVisible(False)
         h_layout.addWidget(self.ambient_warning)
 
@@ -2945,9 +2942,9 @@ class ThermalCpuStressTab(QWidget):
         cur_t, source_name = snap.cpu_temp, snap.cpu_temp_label()
         is_ambient = snap.is_ambient_only
 
-        # Show/hide ambient warning
+        # Show/hide penanda "Butuh Administrator"
         if hasattr(self, 'ambient_warning'):
-            self.ambient_warning.setVisible(is_ambient and not _is_admin())
+            self.ambient_warning.setVisible(self.availability().needs_admin)
 
         if cur_t is not None:
             if cur_t < self.min_temp:
@@ -3097,24 +3094,11 @@ class ThermalCpuStressTab(QWidget):
                 self.lbl_verdict_banner.setText("● Siap Diuji")
                 self.lbl_verdict_banner.setStyleSheet("background-color: #F8FAFC; color: #475569; font-size: 12px; font-weight: 600; padding: 6px 12px; border: 1px solid #E2E8F0; border-radius: 6px;")
 
-    def _relaunch_as_admin(self):
-        """Restart aplikasi dengan hak Administrator (UAC elevation)."""
-        try:
-            exe = sys.executable
-            script = os.path.abspath(sys.argv[0]) if sys.argv[0] else ""
-            if getattr(sys, '_MEIPASS', None):
-                # Running as PyInstaller EXE
-                ctypes.windll.shell32.ShellExecuteW(
-                    None, "runas", exe, "", None, 1
-                )
-            else:
-                # Running as Python script
-                ctypes.windll.shell32.ShellExecuteW(
-                    None, "runas", exe, f'"{script}"', None, 1
-                )
-            QApplication.instance().quit()
-        except Exception:
-            log.debug("ThermalCpuStressTab._relaunch_as_admin gagal", exc_info=True)
+    def availability(self) -> Availability:
+        """Suhu CPU yang akurat butuh Administrator bila hanya sensor ambient yang terbaca."""
+        snap = self.hub.snapshot()
+        needs = not is_admin() and (snap.is_ambient_only or (THERMAL in snap.ready and snap.cpu_temp is None))
+        return Availability(needs_admin=needs, reason="Suhu CPU akurat butuh hak Administrator" if needs else "")
 
     def start_stress_test(self):
         if self.is_stress_running:
@@ -3585,40 +3569,10 @@ class GpuStressTesterTab(QWidget):
         header_top_row.addWidget(self.sub_header)
         h_layout.addLayout(header_top_row)
 
-        # Ambient sensor warning banner (hidden by default)
-        self.ambient_warning = QFrame()
-        self.ambient_warning.setStyleSheet("""
-            QFrame {
-                background-color: #FFFBEB;
-                border: 1px solid #FCD34D;
-                border-radius: 6px;
-                padding: 8px 12px;
-            }
-        """)
-        aw_layout = QHBoxLayout(self.ambient_warning)
-        aw_layout.setContentsMargins(10, 6, 10, 6)
-        aw_layout.setSpacing(10)
-        aw_text = QLabel(
-            "⚠ Sensor GPU laptop ini hanya membaca suhu ambient motherboard (24-27°C). "
-            "Untuk membaca suhu GPU/SoC hardware sesungguhnya, jalankan aplikasi sebagai Administrator."
+        # Penanda "Butuh Administrator" (tersembunyi bila pembacaan sudah akurat)
+        self.ambient_warning = AdminNeededBanner(
+            "Sensor GPU laptop ini hanya membaca suhu ambient motherboard (24-27°C). Untuk membaca suhu GPU/SoC hardware sesungguhnya, jalankan ulang sebagai Administrator."
         )
-        aw_text.setStyleSheet("color: #92400E; font-size: 11px; font-weight: 500;")
-        aw_text.setWordWrap(True)
-        aw_layout.addWidget(aw_text, 1)
-
-        btn_admin = QPushButton("Jalankan sebagai Admin")
-        btn_admin.setStyleSheet("""
-            background-color: #F59E0B;
-            color: #FFFFFF;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 6px 14px;
-            border-radius: 5px;
-            border: none;
-        """)
-        btn_admin.clicked.connect(self._relaunch_as_admin)
-        aw_layout.addWidget(btn_admin)
-
         self.ambient_warning.setVisible(False)
         h_layout.addWidget(self.ambient_warning)
 
@@ -3882,6 +3836,14 @@ class GpuStressTesterTab(QWidget):
     def _gpu_stress_allowed(self) -> bool:
         return self.gl.ok and not self._gl_failed
 
+    def availability(self) -> Availability:
+        """Uji 3D butuh OpenGL; suhu GPU yang akurat butuh Administrator bila hanya sensor ambient yang terbaca."""
+        if not self.gl.ok:
+            return Availability(ok=False, reason=self.gl.reason)
+        snap = self.hub.snapshot()
+        needs = not is_admin() and snap.is_ambient_only and snap.gpu_temp is None and not snap.gpu.get("nvml_temp")
+        return Availability(needs_admin=needs, reason="Suhu GPU akurat butuh hak Administrator" if needs else "")
+
     def _on_render_failed(self, message: str):
         """Konteks OpenGL gagal saat berjalan: hentikan uji, tampilkan pesan, aplikasi tetap hidup."""
         self._gl_failed = True
@@ -3902,19 +3864,6 @@ class GpuStressTesterTab(QWidget):
             parent=self
         )
         dlg.exec()
-
-    def _relaunch_as_admin(self):
-        """Restart aplikasi dengan hak Administrator (UAC elevation)."""
-        try:
-            exe = sys.executable
-            script = os.path.abspath(sys.argv[0]) if sys.argv[0] else ""
-            if getattr(sys, '_MEIPASS', None):
-                ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, "", None, 1)
-            else:
-                ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, f'"{script}"', None, 1)
-            QApplication.instance().quit()
-        except Exception:
-            log.debug("GpuStressTesterTab._relaunch_as_admin gagal", exc_info=True)
 
     def toggle_stress_test(self):
         if self.is_stress_running:
@@ -4086,7 +4035,7 @@ class GpuStressTesterTab(QWidget):
 
         is_ambient = snap.is_ambient_only and (temp_src.startswith("SoC") or "Ambient" in temp_src)
         if hasattr(self, 'ambient_warning'):
-            self.ambient_warning.setVisible(is_ambient and not _is_admin())
+            self.ambient_warning.setVisible(is_ambient and not is_admin())
 
         if gpu_temp is not None:
             if is_ambient:
@@ -5940,6 +5889,13 @@ class StorageDiagnosticTab(QWidget):
         layout.setContentsMargins(20, 16, 20, 20)
         layout.setSpacing(14)
 
+        self.admin_banner = AdminNeededBanner(
+            "Data S.M.A.R.T drive ini tidak dapat dibaca penuh tanpa hak Administrator; "
+            "jalankan ulang sebagai Administrator untuk kesehatan dan sensor yang lengkap."
+        )
+        self.admin_banner.setVisible(False)
+        layout.addWidget(self.admin_banner)
+
         # ----------------------------------------------------
         # Top Header Bar
         # ----------------------------------------------------
@@ -6250,6 +6206,7 @@ class StorageDiagnosticTab(QWidget):
         self.btn_refresh.setEnabled(True)
         self.btn_refresh.setText("↻ Pindai Ulang Drive")
         self.drives = drives
+        self.admin_banner.setVisible(self.availability().needs_admin)
 
         self.cmb_drives.blockSignals(True)
         self.cmb_drives.clear()
@@ -6418,6 +6375,12 @@ class StorageDiagnosticTab(QWidget):
         if hasattr(self, 'cdm_widget') and self.cdm_widget:
             self.cdm_widget.stop_tests()
 
+    def availability(self) -> Availability:
+        """S.M.A.R.T yang tidak terbaca (verdict UNKNOWN) tanpa Administrator ditandai butuh admin."""
+        limited = any(d.get("verdict") == "UNKNOWN" for d in self.drives)
+        needs = not is_admin() and limited
+        return Availability(needs_admin=needs, reason="Data S.M.A.R.T terbatas tanpa hak Administrator" if needs else "")
+
     def shutdown(self, timeout_ms: int = 3000):
         """Hentikan benchmark, tolak pemindaian baru, dan tunggu pemindai drive.
 
@@ -6485,14 +6448,41 @@ from about_laptop_feature import AboutLaptopTab
 # ============================================================================
 # MAIN APPLICATION WINDOW
 # ============================================================================
+MIN_WINDOW_SIZE = (860, 520)
+DEFAULT_WINDOW_SIZE = (1180, 720)
+
+
 class MainWindow(QMainWindow):
+    @staticmethod
+    def _scrollable(tab: QWidget) -> QScrollArea:
+        """Bungkus tab yang belum menggulir sendiri: konten lebih besar dari jendela menggulir, tidak terpotong."""
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        area.viewport().setAutoFillBackground(False)
+        area.setWidget(tab)
+        return area
+
+    @staticmethod
+    def _initial_size():
+        """Ukuran awal: 1180x720, atau selebar area kerja layar (tanpa taskbar) bila layar lebih kecil."""
+        w, h = DEFAULT_WINDOW_SIZE
+        screen = QApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            w, h = min(w, avail.width()), min(h, avail.height())
+        return max(w, MIN_WINDOW_SIZE[0]), max(h, MIN_WINDOW_SIZE[1])
+
     def __init__(self, sensor_hub=None):
         super().__init__()
         # Satu SensorHub untuk seluruh aplikasi: pemilik tunggal pembaca suhu, frekuensi, GPU, dan baterai.
         self.hub = sensor_hub or default_hub()
         self.setWindowTitle(f"FixNow Diagnostics v{__version__} - Hardware Diagnostic Suite")
-        self.resize(1180, 720)
-        self.setMinimumSize(980, 620)
+        # Muat di area kerja laptop kecil (mis. 1366x768 @125% = sekitar 1092x574 logis): ukuran awal mengikuti
+        # layar, ukuran minimum rendah, dan konten tab menggulir bila lebih besar dari jendela.
+        self.setMinimumSize(*MIN_WINDOW_SIZE)
+        self.resize(*self._initial_size())
 
         app_icon = QIcon()
         if os.path.exists(resource_path("app_icon.ico")):
@@ -6641,18 +6631,18 @@ class MainWindow(QMainWindow):
         self.tab_crash_analyzer = CrashAnalyzerTab()
         self.tab_about_laptop = AboutLaptopTab(sensor_hub=self.hub)
 
-        self.stack.addWidget(self.tab_keyboard)
-        self.stack.addWidget(self.tab_speaker)
-        self.stack.addWidget(self.tab_lcd)
-        self.stack.addWidget(self.tab_webcam)
-        self.stack.addWidget(self.tab_mic)
-        self.stack.addWidget(self.tab_battery)
+        self.stack.addWidget(self._scrollable(self.tab_keyboard))
+        self.stack.addWidget(self._scrollable(self.tab_speaker))
+        self.stack.addWidget(self._scrollable(self.tab_lcd))
+        self.stack.addWidget(self._scrollable(self.tab_webcam))
+        self.stack.addWidget(self._scrollable(self.tab_mic))
+        self.stack.addWidget(self._scrollable(self.tab_battery))
         self.stack.addWidget(self.tab_thermal_stress)
         self.stack.addWidget(self.tab_gpu_stress)
         self.stack.addWidget(self.tab_storage)
         self.stack.addWidget(self.tab_endurance)
         self.stack.addWidget(self.tab_crash_analyzer)
-        self.stack.addWidget(self.tab_about_laptop)
+        self.stack.addWidget(self._scrollable(self.tab_about_laptop))
 
         right_layout.addWidget(self.stack)
         main_layout.addWidget(right_panel)

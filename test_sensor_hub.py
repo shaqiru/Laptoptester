@@ -195,6 +195,23 @@ class TestSlowSourceIsolation(unittest.TestCase):
         self.assertFalse(hub.running)
 
 
+    def test_stop_does_not_wait_for_a_stuck_slow_source(self):
+        # Pembacaan PnP 9 detik masih berjalan saat aplikasi ditutup: penutupan tidak boleh menunggunya.
+        slow = FakeSource(hubmod.DEVICE, {"device_specs": {"brand": "X"}}, interval=300.0)
+        slow.own_thread = True
+        slow.block.clear()
+        fast = FakeSource(hubmod.THERMAL, {"cpu_temp": 50.0}, interval=0.05)
+        hub = SensorHub(sources=[slow, fast])
+        hub.start()
+        try:
+            hub.wait_for(hubmod.THERMAL, 3)
+            t0 = time.perf_counter()
+            hub.stop()
+            self.assertLess(time.perf_counter() - t0, 1.5, "stop() menunggu sumber lambat yang macet")
+        finally:
+            slow.block.set()
+
+
 class TestSnapshotFields(unittest.TestCase):
     def test_unknown_field_from_source_is_dropped_with_error(self):
         src = FakeSource(hubmod.THERMAL, {"cpu_temp": 40.0, "bukan_field": 1})

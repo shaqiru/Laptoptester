@@ -231,14 +231,23 @@ class SensorHub(QObject):
         for t in self._extra_threads:
             t.start()
 
-    def stop(self, timeout: float = 3.0) -> None:
+    def stop(self, timeout: float = 3.0, slow_timeout: float = 0.3) -> None:
+        """Hentikan hub. Loop sensor ditunggu hingga `timeout`; sumber lambat (thread sendiri) hanya `slow_timeout`.
+
+        Pembacaan lambat seperti enumerasi PnP (sekitar 9 detik) tidak dapat dibatalkan; thread-nya daemon,
+        jadi dilepas saja saat aplikasi keluar agar penutupan tidak menunggu query itu selesai.
+        """
         self._stop.set()
         deadline = time.monotonic() + timeout
-        for thread in [self._thread] + self._extra_threads:
-            if thread is not None and thread is not threading.current_thread():
-                thread.join(max(0.0, deadline - time.monotonic()))
+        if self._thread is not None and self._thread is not threading.current_thread():
+            self._thread.join(max(0.0, deadline - time.monotonic()))
+            if self._thread.is_alive():
+                log.warning("%s tidak berhenti dalam %.1f detik (query sensor macet)", self._thread.name, timeout)
+        for thread in self._extra_threads:
+            if thread is not threading.current_thread():
+                thread.join(slow_timeout)
                 if thread.is_alive():
-                    log.warning("%s tidak berhenti dalam %.1f detik (query sensor macet)", thread.name, timeout)
+                    log.info("%s dilepas saat keluar: pembacaan lambat masih berjalan", thread.name)
         self._thread = None
         self._extra_threads = []
 

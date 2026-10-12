@@ -29,7 +29,33 @@ from PySide6.QtWidgets import (
 )
 import logging
 
+from fixnow.core.elevation import Availability, is_admin
+from fixnow.ui.admin_banner import AdminNeededBanner
+
 log = logging.getLogger("fixnow.crash")
+
+ACCESS_DENIED_TEXT = "Akses ditolak (butuh Administrator)"
+
+
+def minidump_access_denied(directory: str) -> bool:
+    """True bila folder minidump ada tetapi berkas dump tidak dapat dibaca akun ini (butuh Administrator).
+
+    `os.access` di Windows tidak memeriksa ACL, jadi dicoba benar-benar membuka satu berkas.
+    """
+    try:
+        names = [n for n in os.listdir(directory) if n.lower().endswith(".dmp")]
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    for name in names[:1]:
+        try:
+            open(os.path.join(directory, name), "rb").close()
+        except PermissionError:
+            return True
+        except OSError:
+            log.debug("minidump_access_denied: %s tidak dapat dibuka", name, exc_info=True)
+    return False
 
 
 class BugCheckDatabase:
@@ -802,6 +828,7 @@ class MinidumpDecoder:
             "auto_reboot": True,
             "log_event": True,
             "minidump_dir_exists": False,
+            "access_denied": False,
             "is_ready": False,
             "message": ""
         }
@@ -864,6 +891,8 @@ class MinidumpDecoder:
         # Periksa keberadaan direktori Minidump
         dir_path = status["minidump_dir"]
         status["minidump_dir_exists"] = os.path.exists(dir_path) and os.path.isdir(dir_path)
+        if status["minidump_dir_exists"]:
+            status["access_denied"] = minidump_access_denied(dir_path)
         status["is_ready"] = status["dump_enabled"] and status["minidump_dir_exists"]
 
         if status["is_ready"]:
@@ -958,6 +987,12 @@ class MinidumpDecoder:
         try:
             with open(filepath, "rb") as f:
                 data = f.read()
+        except PermissionError:
+            log.warning("MinidumpDecoder.parse_dmp_file: akses ditolak untuk %s", filename)
+            result["status"] = ACCESS_DENIED_TEXT
+            result["bugcheck_name"] = ACCESS_DENIED_TEXT
+            result["needs_admin"] = True
+            return result
         except Exception as e:
             log.warning("MinidumpDecoder.parse_dmp_file gagal (2)", exc_info=True)
             result["status"] = f"Gagal Membaca File: {e}"
@@ -1536,6 +1571,13 @@ class CrashAnalyzerTab(QWidget):
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(14)
 
+        self.admin_banner = AdminNeededBanner(
+            "Berkas crash dump di folder Minidump Windows hanya dapat dibaca dengan hak Administrator; "
+            "tanpa itu analisis BSOD tidak lengkap. Jalankan ulang sebagai Administrator."
+        )
+        self.admin_banner.setVisible(False)
+        layout.addWidget(self.admin_banner)
+
         # -------------------------------------------------------------
         # 1. HEADER SECTION
         # -------------------------------------------------------------
@@ -1833,6 +1875,7 @@ class CrashAnalyzerTab(QWidget):
     def refresh_dump_status(self) -> None:
         """Memperbarui banner kesiapan konfigurasi Windows crash dump."""
         status = MinidumpDecoder.get_crash_control_status()
+        self.admin_banner.setVisible(not is_admin() and bool(status.get("access_denied")))
         is_ready = status.get("is_ready", False)
         dump_type = status.get("dump_type_label", "Tidak Diketahui")
         minidump_dir = status.get("minidump_dir", r"C:\Windows\Minidump")
@@ -1855,6 +1898,11 @@ class CrashAnalyzerTab(QWidget):
             self.lbl_pill_val.setText("PERINGATAN")
             self.lbl_status_desc.setText(f"Folder Minidump Belum Ada ({minidump_dir})")
             self.lbl_dir_info.setText("Sistem belum pernah membuat berkas crash dump pertama.")
+
+    def availability(self) -> Availability:
+        """Dump yang tidak terbaca akun ini (tanpa Administrator) ditandai butuh admin; modul tetap berfungsi."""
+        denied = not is_admin() and bool(MinidumpDecoder.get_crash_control_status().get("access_denied"))
+        return Availability(needs_admin=denied, reason="Berkas dump butuh hak Administrator" if denied else "")
 
     def start_scan(self) -> None:
         """Memulai proses pemindaian berkas minidump dan Event Log secara asinkron."""
