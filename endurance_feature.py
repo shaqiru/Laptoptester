@@ -17,6 +17,9 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QFrame,
     QProgressBar, QScrollArea, QComboBox, QMessageBox
 )
+import logging
+
+log = logging.getLogger("fixnow.endurance")
 
 try:
     import psutil
@@ -38,6 +41,7 @@ class WakeLockManager:
             )
             return bool(res)
         except Exception:
+            log.warning("WakeLockManager.acquire gagal", exc_info=True)
             return False
 
     @staticmethod
@@ -46,6 +50,7 @@ class WakeLockManager:
             res = ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS)
             return bool(res)
         except Exception:
+            log.warning("WakeLockManager.release gagal", exc_info=True)
             return False
 
 
@@ -64,11 +69,12 @@ class SessionCheckpointManager:
             os.rename(temp_path, self.filepath)
             return True
         except Exception:
+            log.warning("SessionCheckpointManager.write_checkpoint gagal", exc_info=True)
             if 'temp_path' in locals() and os.path.exists(temp_path):
                 try:
                     os.remove(temp_path)
                 except Exception:
-                    pass
+                    log.warning("SessionCheckpointManager.write_checkpoint gagal (2)", exc_info=True)
             return False
 
     def read_checkpoint(self) -> Optional[Dict[str, Any]]:
@@ -78,6 +84,7 @@ class SessionCheckpointManager:
             with open(self.filepath, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
+            log.warning("SessionCheckpointManager.read_checkpoint gagal", exc_info=True)
             return None
 
     def clear_checkpoint(self) -> bool:
@@ -86,6 +93,7 @@ class SessionCheckpointManager:
                 os.remove(self.filepath)
                 return True
             except Exception:
+                log.warning("SessionCheckpointManager.clear_checkpoint gagal", exc_info=True)
                 return False
         return True
 
@@ -168,6 +176,7 @@ class CrashDiagnosticService:
                 "event_source": "Windows Minidump"
             }
         except Exception:
+            log.warning("CrashDiagnosticService._scan_minidump gagal", exc_info=True)
             return None
 
     @staticmethod
@@ -195,7 +204,7 @@ class CrashDiagnosticService:
                             "event_source": "System Event Log (Kernel-Power)"
                         }
         except Exception:
-            pass
+            log.warning("CrashDiagnosticService._scan_event_log gagal", exc_info=True)
         return None
 
     @staticmethod
@@ -736,7 +745,7 @@ class EnduranceTestTab(QWidget):
                     pwr_str = f"{'AC Charger' if bat.power_plugged else 'Battery'} ({bat.percent}%)"
                     self.val_power.setText(pwr_str)
             except Exception:
-                pass
+                log.debug("EnduranceTestTab._update_telemetry gagal", exc_info=True)
 
         try:
             from main import _global_thermal_reader
@@ -744,7 +753,7 @@ class EnduranceTestTab(QWidget):
             if temp is not None and temp > 0:
                 self.val_cpu_temp.setText(f"{temp:.1f} °C")
         except Exception:
-            pass
+            log.debug("EnduranceTestTab._update_telemetry gagal (2)", exc_info=True)
 
     def _save_heartbeat(self, status_override: Optional[str] = None):
         cur_temp = self.val_cpu_temp.text().replace(" °C", "")

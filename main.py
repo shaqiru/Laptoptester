@@ -4,9 +4,12 @@ Tech Stack: Python, PySide6, psutil, wmi, winsound
 Designed for Windows 10/11 with Modern Dark Fluent UI.
 """
 
+import logging
 import sys
 
 from fixnow.__version__ import __version__, APP_ID
+from fixnow.core.logging_setup import ErrorReporter, install_excepthooks, setup_logging
+from fixnow.core.paths import logs_dir
 import os
 import math
 import time
@@ -43,6 +46,8 @@ from PySide6.QtMultimedia import (
 )
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
+
+log = logging.getLogger("fixnow.main")
 
 # System Monitoring Libraries
 try:
@@ -384,7 +389,7 @@ def get_fallback_audio_wav_path(channel: str) -> str:
         with open(filepath, 'wb') as f:
             f.write(data)
     except Exception:
-        pass
+        log.warning("get_fallback_audio_wav_path gagal", exc_info=True)
     return filepath
 
 
@@ -446,7 +451,7 @@ class FixNowSoundEngine:
                     else:
                         self.short_files.append((fname, full_p, dur))
         except Exception:
-            pass
+            log.warning("FixNowSoundEngine.scan_suara_folder gagal", exc_info=True)
 
     def play(self, channel: str):
         self.stop()
@@ -483,7 +488,7 @@ class FixNowSoundEngine:
                 self.current_duration = dur
                 return True, fname, dur
             except Exception:
-                pass
+                log.warning("FixNowSoundEngine.play gagal", exc_info=True)
 
         try:
             wav_path = get_fallback_audio_wav_path(channel)
@@ -493,6 +498,7 @@ class FixNowSoundEngine:
             self.current_duration = 1.2
             return True, self.current_track, 1.2
         except Exception as e:
+            log.warning("FixNowSoundEngine.play gagal (2)", exc_info=True)
             return False, str(e), 0.0
 
     def stop(self):
@@ -501,11 +507,11 @@ class FixNowSoundEngine:
             self.winmm.mciSendStringA(f'stop {self.alias}'.encode('utf-8'), buf, 256, 0)
             self.winmm.mciSendStringA(f'close {self.alias}'.encode('utf-8'), buf, 256, 0)
         except Exception:
-            pass
+            log.warning("FixNowSoundEngine.stop gagal", exc_info=True)
         try:
             winsound.PlaySound(None, winsound.SND_PURGE)
         except Exception:
-            pass
+            log.warning("FixNowSoundEngine.stop gagal (2)", exc_info=True)
         self.is_playing = False
         self.current_track = ""
         self.current_duration = 0.0
@@ -525,29 +531,31 @@ def get_system_specs():
         import psutil
         ram_gb = round(psutil.virtual_memory().total / (1024**3), 1)
     except Exception:
-        pass
+        log.warning("get_system_specs gagal", exc_info=True)
 
     try:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\BIOS") as k:
             mfg = ""
             prod = ""
             try: mfg, _ = winreg.QueryValueEx(k, "SystemManufacturer")
-            except Exception: pass
+            except Exception:
+                log.warning("get_system_specs gagal (2)", exc_info=True)
             try: prod, _ = winreg.QueryValueEx(k, "SystemProductName")
-            except Exception: pass
+            except Exception:
+                log.warning("get_system_specs gagal (3)", exc_info=True)
             
             combined = f"{mfg} {prod}".strip()
             if combined and not combined.lower().startswith("system"):
                 model_str = combined
     except Exception:
-        pass
+        log.warning("get_system_specs gagal (4)", exc_info=True)
 
     try:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
             cname, _ = winreg.QueryValueEx(k, "ProcessorNameString")
             cpu_name = cname.strip()
     except Exception:
-        pass
+        log.warning("get_system_specs gagal (5)", exc_info=True)
 
     try:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") as k:
@@ -555,7 +563,7 @@ def get_system_specs():
             disp_ver, _ = winreg.QueryValueEx(k, "DisplayVersion")
             os_ver = f"{pname} {disp_ver}"
     except Exception:
-        pass
+        log.warning("get_system_specs gagal (6)", exc_info=True)
 
     return {
         "model": model_str,
@@ -692,6 +700,12 @@ class AboutFixNowDialog(QDialog):
         btn_wa.clicked.connect(lambda: webbrowser.open("https://wa.me/6285139506080"))
         btn_box.addWidget(btn_wa)
 
+        btn_logs = QPushButton("Buka Folder Log")
+        btn_logs.setProperty("class", "SecondaryBtn")
+        btn_logs.setStyleSheet("padding: 10px 18px; border-radius: 6px;")
+        btn_logs.clicked.connect(self.open_log_folder)
+        btn_box.addWidget(btn_logs)
+
         btn_close = QPushButton("Tutup")
         btn_close.setProperty("class", "SecondaryBtn")
         btn_close.setStyleSheet("padding: 10px 18px; border-radius: 6px;")
@@ -699,6 +713,14 @@ class AboutFixNowDialog(QDialog):
         btn_box.addWidget(btn_close)
 
         layout.addLayout(btn_box)
+
+    def open_log_folder(self):
+        """Buka folder log di Windows Explorer agar teknisi bisa mengirim log untuk diagnosis."""
+        try:
+            os.startfile(logs_dir())
+        except OSError:
+            log.warning("Gagal membuka folder log", exc_info=True)
+            QMessageBox.warning(self, "Folder Log", f"Folder log tidak dapat dibuka: {logs_dir()}")
 
 
 class TopSystemInfoBar(QFrame):
@@ -792,6 +814,7 @@ class TopSystemInfoBar(QFrame):
             dlg = DiagnosticReportExportDialog(self.window())
             dlg.exec()
         except Exception as e:
+            log.debug("TopSystemInfoBar._open_export_report gagal", exc_info=True)
             QMessageBox.critical(self, "Error", f"Gagal membuka dialog laporan: {e}")
 
     def _open_about(self):
@@ -1498,6 +1521,7 @@ class KeyboardTesterTab(QWidget):
             if pixmap and not pixmap.isNull():
                 return pixmap
         except Exception as e:
+            log.debug("KeyboardTesterTab.capture_keyboard_pixmap gagal", exc_info=True)
             print(f"[Warning] Gagal mengambil snapshot pixmap keyboard: {e}")
         return None
 
@@ -1514,6 +1538,7 @@ class KeyboardTesterTab(QWidget):
                     b64_str = ba.toBase64().data().decode("ascii")
                     return f"data:image/png;base64,{b64_str}"
         except Exception as e:
+            log.debug("KeyboardTesterTab.capture_keyboard_base64 gagal", exc_info=True)
             print(f"[Warning] Gagal mengonversi snapshot keyboard ke Base64: {e}")
         return None
 
@@ -1960,6 +1985,7 @@ class WebcamTesterTab(QWidget):
             self.lbl_status_badge.setStyleSheet("background-color: #DCFCE7; color: #15803D; border: 1px solid #86EFAC; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 6px;")
             self.lbl_info.setText(f"Feed Aktif: {device.description()}")
         except Exception as e:
+            log.debug("WebcamTesterTab.start_camera gagal", exc_info=True)
             self.lbl_info.setText(f"Gagal memulai kamera: {e}")
 
     def stop_camera(self):
@@ -1967,7 +1993,7 @@ class WebcamTesterTab(QWidget):
             try:
                 self.camera.stop()
             except Exception:
-                pass
+                log.debug("WebcamTesterTab.stop_camera gagal", exc_info=True)
             self.camera = None
             self.capture_session = None
 
@@ -2178,6 +2204,7 @@ class MicrophoneTesterTab(QWidget):
             self.btn_toggle_mon.setStyleSheet("background-color: #E2E8F0; color: #1E293B;")
             self.lbl_mic_hint.setText(f"Monitoring aktif: {device.description()}")
         except Exception as e:
+            log.debug("MicrophoneTesterTab.start_monitoring gagal", exc_info=True)
             self.lbl_mic_hint.setText(f"Gagal membuka mikrofon: {e}")
 
     def stop_monitoring(self):
@@ -2185,7 +2212,7 @@ class MicrophoneTesterTab(QWidget):
             try:
                 self.audio_source.stop()
             except Exception:
-                pass
+                log.debug("MicrophoneTesterTab.stop_monitoring gagal", exc_info=True)
             self.audio_source = None
             self.io_device = None
 
@@ -2278,6 +2305,7 @@ class MicrophoneTesterTab(QWidget):
             # Reset status after 5.5s
             QTimer.singleShot(5500, self._playback_finished)
         except Exception as e:
+            log.debug("MicrophoneTesterTab._save_and_play_rec gagal", exc_info=True)
             self.lbl_rec_status.setText(f"Gagal memproses rekaman: {e}")
             self.btn_rec_test.setEnabled(True)
 
@@ -2504,6 +2532,7 @@ class BatteryHealthTab(QWidget):
                     if cycle_list and hasattr(cycle_list[0], 'CycleCount'):
                         cycle_count = int(cycle_list[0].CycleCount or 0)
                 except Exception:
+                    log.debug("BatteryHealthTab.update_battery_data gagal", exc_info=True)
                     cycle_count = 0
 
                 if static_list and full_list:
@@ -2538,7 +2567,7 @@ class BatteryHealthTab(QWidget):
                             self.sub_health.setText("Degradasi Tinggi (Perlu Servis)")
                         return
             except Exception:
-                pass
+                log.debug("BatteryHealthTab.update_battery_data gagal (2)", exc_info=True)
 
         # Fallback if WMI BatteryStaticData is not accessible
         self.battery_health_pct = None
@@ -2563,6 +2592,7 @@ def _is_admin():
     try:
         return bool(ctypes.windll.shell32.IsUserAnAdmin())
     except Exception:
+        log.debug("_is_admin gagal", exc_info=True)
         return False
 
 
@@ -2585,7 +2615,7 @@ def _try_msacpi_admin():
                 max_t = max(valid_temps)
                 return round(max_t, 1), f"ACPI WMI Admin ({len(valid_temps)} Zone)"
     except Exception:
-        pass
+        log.warning("_try_msacpi_admin gagal", exc_info=True)
     return None
 
 
@@ -2673,7 +2703,7 @@ class BackgroundHardwareMonitor(QThread):
                                 elif "Gpu" in hw_type:
                                     gpu_cand.append(val)
                     except Exception:
-                        pass
+                        log.warning("BackgroundHardwareMonitor.run gagal", exc_info=True)
 
                 if cpu_cand:
                     self.latest_cpu_temp = cpu_cand[0]
@@ -2685,13 +2715,14 @@ class BackgroundHardwareMonitor(QThread):
                 time.sleep(1.0)
 
         except BaseException as e:
+            log.warning("BackgroundHardwareMonitor.run gagal (2)", exc_info=True)
             self.sensor_source = f"Fallback ({type(e).__name__})"
         finally:
             if computer:
                 try:
                     computer.Close()
                 except BaseException:
-                    pass
+                    log.warning("BackgroundHardwareMonitor.run gagal (3)", exc_info=True)
 
     def stop(self):
         self._running = False
@@ -2720,7 +2751,7 @@ class RobustThermalReader:
             if is_beta_thermal_enabled() and self._bg_monitor is None:
                 self._bg_monitor = UserModeThermalEngine()
         except Exception:
-            pass
+            log.warning("RobustThermalReader.__init__ gagal", exc_info=True)
 
     def set_bg_monitor(self, bg_monitor):
         self._bg_monitor = bg_monitor
@@ -2735,6 +2766,7 @@ class RobustThermalReader:
             )
             win32pdh.CollectQueryData(self._pdh_query)
         except Exception:
+            log.warning("RobustThermalReader._init_pdh gagal", exc_info=True)
             self._pdh_query = None
             self._pdh_counter = None
 
@@ -2804,7 +2836,7 @@ class RobustThermalReader:
                         self._is_ambient_only = False
                         return temp_c, f"Thermal Zone ({short_name})"
             except Exception:
-                pass
+                log.warning("RobustThermalReader.read_temperature gagal", exc_info=True)
 
         # Tier 3: Administrator MSAcpi fallback
         if _is_admin():
@@ -2828,7 +2860,7 @@ class RobustThermalReader:
                         self._is_ambient_only = val < 35.0
                         return val, "psutil.sensors"
             except Exception:
-                pass
+                log.warning("RobustThermalReader.read_temperature gagal (2)", exc_info=True)
 
         # Tier 5: WMI Safe Single-Instance Fallback
         if wmi:
@@ -2847,7 +2879,7 @@ class RobustThermalReader:
                     self._is_ambient_only = val < 35.0
                     return val, "WMI ThermalZone"
             except Exception:
-                pass
+                log.warning("RobustThermalReader.read_temperature gagal (3)", exc_info=True)
 
         return None, "Sensor Terbatas"
 
@@ -2900,7 +2932,7 @@ class DynamicCpuFrequencyReader:
                     base_clock_resolved = True
                 win32pdh.CloseQuery(q_freq)
             except Exception:
-                pass
+                log.warning("DynamicCpuFrequencyReader.__init__ gagal", exc_info=True)
 
         # Tier 2: Windows Power Management API CallNtPowerInformation (<0.05ms)
         if not base_clock_resolved:
@@ -2927,7 +2959,7 @@ class DynamicCpuFrequencyReader:
                     self.base_mhz = float(max_nominal)
                     base_clock_resolved = True
             except Exception:
-                pass
+                log.warning("DynamicCpuFrequencyReader.__init__ gagal (2)", exc_info=True)
 
         # Tier 3: psutil / WMI Win32_Processor.MaxClockSpeed
         if not base_clock_resolved:
@@ -2941,7 +2973,7 @@ class DynamicCpuFrequencyReader:
                         self.base_mhz = float(f.current)
                         base_clock_resolved = True
                 except Exception:
-                    pass
+                    log.warning("DynamicCpuFrequencyReader.__init__ gagal (3)", exc_info=True)
 
             if not base_clock_resolved and wmi:
                 try:
@@ -2953,7 +2985,7 @@ class DynamicCpuFrequencyReader:
                             base_clock_resolved = True
                             break
                 except Exception:
-                    pass
+                    log.warning("DynamicCpuFrequencyReader.__init__ gagal (4)", exc_info=True)
 
         # Tier 4 (Fallback Terakhir): Registry ~MHz
         if not base_clock_resolved:
@@ -2965,7 +2997,7 @@ class DynamicCpuFrequencyReader:
                         self.base_mhz = float(mhz)
                         base_clock_resolved = True
             except Exception:
-                pass
+                log.warning("DynamicCpuFrequencyReader.__init__ gagal (5)", exc_info=True)
 
         self.pdh_query = None
         self.pdh_counter = None
@@ -2982,11 +3014,12 @@ class DynamicCpuFrequencyReader:
                 win32pdh.CollectQueryData(self.pdh_query)
                 self._last_collect_time = time.time()
             except Exception:
+                log.warning("DynamicCpuFrequencyReader.__init__ gagal (6)", exc_info=True)
                 if self.pdh_query:
                     try:
                         win32pdh.CloseQuery(self.pdh_query)
                     except Exception:
-                        pass
+                        log.warning("DynamicCpuFrequencyReader.__init__ gagal (7)", exc_info=True)
                 self.pdh_query = None
                 self.pdh_counter = None
 
@@ -3014,7 +3047,7 @@ class DynamicCpuFrequencyReader:
                         self._last_val_ghz = ghz
                         return ghz
             except Exception:
-                pass
+                log.warning("DynamicCpuFrequencyReader.get_current_ghz gagal", exc_info=True)
 
         # 2. Fallback WMI PerfFormattedData
         if wmi:
@@ -3028,7 +3061,7 @@ class DynamicCpuFrequencyReader:
                             self._last_val_ghz = ghz
                             return ghz
             except Exception:
-                pass
+                log.warning("DynamicCpuFrequencyReader.get_current_ghz gagal (2)", exc_info=True)
 
         # 3. Fallback psutil
         if psutil:
@@ -3039,7 +3072,7 @@ class DynamicCpuFrequencyReader:
                     self._last_val_ghz = ghz
                     return ghz
             except Exception:
-                pass
+                log.warning("DynamicCpuFrequencyReader.get_current_ghz gagal (3)", exc_info=True)
 
         return self.base_mhz / 1000.0
 
@@ -3048,7 +3081,7 @@ class DynamicCpuFrequencyReader:
             try:
                 win32pdh.CloseQuery(self.pdh_query)
             except Exception:
-                pass
+                log.warning("DynamicCpuFrequencyReader.close gagal", exc_info=True)
             self.pdh_query = None
             self.pdh_counter = None
 
@@ -3569,7 +3602,7 @@ class ThermalCpuStressTab(QWidget):
                     max_logical = psutil.cpu_count(logical=True)
                     self.sub_cpu_info.setText(f"{max_logical} Threads | Real-time")
                 except Exception:
-                    pass
+                    log.debug("ThermalCpuStressTab._on_dynamic_tick gagal", exc_info=True)
 
             base_ghz = self.freq_reader.base_mhz / 1000.0
             self.sub_freq_info.setText(f"Base: {base_ghz:.2f} GHz | Turbo Dinamis")
@@ -3595,7 +3628,7 @@ class ThermalCpuStressTab(QWidget):
                 )
             QApplication.instance().quit()
         except Exception:
-            pass
+            log.debug("ThermalCpuStressTab._relaunch_as_admin gagal", exc_info=True)
 
     def start_stress_test(self):
         if self.is_stress_running:
@@ -3758,6 +3791,7 @@ class NvmlReader:
                         self.handle = handle
                         self.available = True
         except Exception:
+            log.warning("NvmlReader._init_nvml gagal", exc_info=True)
             self.available = False
 
     def get_temperature(self):
@@ -3768,7 +3802,7 @@ class NvmlReader:
             if self.nvml.nvmlDeviceGetTemperature(self.handle, 0, ctypes.byref(temp)) == 0:
                 return float(temp.value)
         except Exception:
-            pass
+            log.warning("NvmlReader.get_temperature gagal", exc_info=True)
         return None
 
     def get_clock_mhz(self):
@@ -3779,7 +3813,7 @@ class NvmlReader:
             if self.nvml.nvmlDeviceGetClockInfo(self.handle, 0, ctypes.byref(clock)) == 0:
                 return int(clock.value)
         except Exception:
-            pass
+            log.warning("NvmlReader.get_clock_mhz gagal", exc_info=True)
         return None
 
     def get_gpu_load(self):
@@ -3792,7 +3826,7 @@ class NvmlReader:
             if self.nvml.nvmlDeviceGetUtilizationRates(self.handle, ctypes.byref(util)) == 0:
                 return float(util.gpu)
         except Exception:
-            pass
+            log.warning("NvmlReader.get_gpu_load gagal", exc_info=True)
         return None
 
 
@@ -3835,7 +3869,7 @@ class GpuMetricsReader:
                     self.gpu_vram_total_mb = int(raw_ram) // (1024 * 1024)
                     self.gpu_driver = getattr(chosen, "DriverVersion", "")
             except Exception:
-                pass
+                log.warning("GpuMetricsReader._detect_gpu_info gagal", exc_info=True)
 
     def _init_pdh(self):
         if not win32pdh:
@@ -3847,21 +3881,22 @@ class GpuMetricsReader:
                     self.pdh_query, r'\GPU Engine(*_engtype_3D)\Utilization Percentage'
                 )
             except Exception:
-                pass
+                log.warning("GpuMetricsReader._init_pdh gagal", exc_info=True)
             try:
                 self.h_vram_ded = win32pdh.AddCounter(
                     self.pdh_query, r'\GPU Adapter Memory(*)\Dedicated Usage'
                 )
             except Exception:
-                pass
+                log.warning("GpuMetricsReader._init_pdh gagal (2)", exc_info=True)
             try:
                 self.h_vram_sh = win32pdh.AddCounter(
                     self.pdh_query, r'\GPU Adapter Memory(*)\Shared Usage'
                 )
             except Exception:
-                pass
+                log.warning("GpuMetricsReader._init_pdh gagal (3)", exc_info=True)
             win32pdh.CollectQueryData(self.pdh_query)
         except Exception:
+            log.warning("GpuMetricsReader._init_pdh gagal (4)", exc_info=True)
             self.pdh_query = None
 
     def read_metrics(self):
@@ -3876,6 +3911,7 @@ class GpuMetricsReader:
                 total = sum(v for v in res.values() if v > 0)
                 load_3d = min(100.0, total)
             except Exception:
+                log.warning("GpuMetricsReader.read_metrics gagal", exc_info=True)
                 load_3d = 0.0
 
         if load_3d is None:
@@ -3891,7 +3927,7 @@ class GpuMetricsReader:
                     res_sh = win32pdh.GetFormattedCounterArray(self.h_vram_sh, win32pdh.PDH_FMT_DOUBLE)
                     vram_used_mb += sum(v for v in res_sh.values()) / (1024 * 1024)
             except Exception:
-                pass
+                log.warning("GpuMetricsReader.read_metrics gagal (2)", exc_info=True)
 
         clock_mhz = self.nvml.get_clock_mhz() if self.nvml.available else None
         nvml_temp = self.nvml.get_temperature() if self.nvml.available else None
@@ -3971,7 +4007,7 @@ class GpuStressCanvas(QOpenGLWidget):
                 wglSwapIntervalEXT = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_int)(proc)
                 wglSwapIntervalEXT(0)
         except Exception:
-            pass
+            log.debug("GpuStressCanvas.initializeGL gagal", exc_info=True)
 
         _gl.glClearColor(0.06, 0.09, 0.16, 1.0)
         _gl.glEnable(0x0B71)  # GL_DEPTH_TEST
@@ -4509,7 +4545,7 @@ class GpuStressTesterTab(QWidget):
                 ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, f'"{script}"', None, 1)
             QApplication.instance().quit()
         except Exception:
-            pass
+            log.debug("GpuStressTesterTab._relaunch_as_admin gagal", exc_info=True)
 
     def toggle_stress_test(self):
         if self.is_stress_running:
@@ -4863,6 +4899,7 @@ $results | ConvertTo-Json -Depth 3
                     if parsed:
                         drives.append(parsed)
         except Exception as e:
+            log.warning("StorageDetector.get_all_drives gagal", exc_info=True)
             print(f"[StorageDetector] Query error: {e}")
 
         # Fallback via WMI
@@ -5001,6 +5038,7 @@ $results | ConvertTo-Json -Depth 3
         try:
             dev_id = int(dev_id_str)
         except Exception:
+            log.warning("StorageDetector._get_native_nvme_smart gagal", exc_info=True)
             return None
 
         IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400
@@ -5112,6 +5150,7 @@ $results | ConvertTo-Json -Depth 3
                 }
             return None
         except Exception:
+            log.warning("StorageDetector._get_native_nvme_smart gagal (2)", exc_info=True)
             return None
         finally:
             kernel32.CloseHandle(h)
@@ -5218,6 +5257,7 @@ $results | ConvertTo-Json -Depth 3
                     "recommendation": "✅ Kondisi drive terdeteksi baik oleh WMI OS."
                 })
         except Exception as e:
+            log.warning("StorageDetector._fallback_wmi gagal", exc_info=True)
             print("[StorageDetector] WMI fallback error:", e)
         return drives
 
@@ -5270,7 +5310,7 @@ $results | ConvertTo-Json -Depth 3
                         elif aid == 194: out["temp"] = val
                 return out
         except Exception:
-            pass
+            log.warning("StorageDetector._try_smartctl gagal", exc_info=True)
         return None
 
 
@@ -5316,6 +5356,7 @@ class CdmBenchmarkWorker(QThread):
                 self.error_msg.emit(f"Kapasitas kosong pada {self.target_volume} tidak mencukupi ({free_mb:.0f} MB tersisa).")
                 return
         except Exception as e:
+            log.warning("CdmBenchmarkWorker.run gagal", exc_info=True)
             self.error_msg.emit(f"Gagal memeriksa kapasitas: {e}")
             return
 
@@ -5337,7 +5378,7 @@ class CdmBenchmarkWorker(QThread):
             else:
                 kernel32.CloseHandle(test_h)
         except Exception:
-            pass
+            log.warning("CdmBenchmarkWorker.run gagal (2)", exc_info=True)
 
         buf_1m = kernel32.VirtualAlloc(None, 1024 * 1024, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)
         buf_4k = kernel32.VirtualAlloc(None, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)
@@ -5480,7 +5521,8 @@ class CdmBenchmarkWorker(QThread):
             if buf_4k: kernel32.VirtualFree(buf_4k, 0, MEM_RELEASE)
             if os.path.exists(bench_file):
                 try: os.remove(bench_file)
-                except Exception: pass
+                except Exception:
+                    log.warning("CdmBenchmarkWorker.run gagal (3)", exc_info=True)
 
     def _emit_telemetry(self, test_key: str, mode: str, speed: float, elapsed: float, target_sec: float):
         self.test_update.emit(test_key, mode, speed)
@@ -6372,7 +6414,7 @@ class SQLDiskMarkWidget(QFrame):
                         selected_idx = cur_idx
                     cur_idx += 1
                 except Exception:
-                    pass
+                    log.debug("SQLDiskMarkWidget.update_drive_dropdown gagal", exc_info=True)
             bitmask >>= 1
         if self.cmb_drive.count() == 0:
             self.cmb_drive.addItem("C: (System)", "C:")
@@ -6965,7 +7007,8 @@ class StorageDiagnosticTab(QWidget):
             self.banner_critical.setVisible(True)
             if self.chk_audio_alert.isChecked():
                 try: winsound.MessageBeep(winsound.MB_ICONHAND)
-                except Exception: pass
+                except Exception:
+                    log.debug("StorageDiagnosticTab._update_drive_ui gagal", exc_info=True)
         else:
             self.banner_critical.setVisible(False)
 
@@ -7055,6 +7098,7 @@ class MainWindow(QMainWindow):
             else:
                 self.bg_monitor = BackgroundHardwareMonitor()
         except Exception:
+            log.debug("MainWindow.__init__ gagal", exc_info=True)
             self.bg_monitor = BackgroundHardwareMonitor()
 
         self.bg_monitor.start()
@@ -7334,14 +7378,14 @@ def main():
         if is_beta_thermal_enabled():
             print("[FixNow Beta] Experimental Safe Thermal Engine (Driverless User-Mode) Aktif.")
     except Exception:
-        pass
+        log.debug("main gagal", exc_info=True)
 
     # Set explicit Windows AppUserModelID so Taskbar uses the application icon instead of python/generic host
     try:
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     except Exception:
-        pass
+        log.debug("main gagal (2)", exc_info=True)
 
     # Configure global OpenGL surface format to disable VSync (swapInterval 0)
     gl_format = QSurfaceFormat()
@@ -7359,7 +7403,21 @@ def main():
 
     app.setStyleSheet(MODERN_STYLE)
 
+    log_path = setup_logging()
+    logging.getLogger('fixnow').info('FixNow Diagnostics v%s dimulai, log: %s', __version__, log_path)
+    reporter = ErrorReporter()
+    install_excepthooks(reporter)
+
     window = MainWindow()
+    _last_error_dialog = [0.0]
+
+    def _show_error(message):
+        # Satu dialog per 30 detik agar loop yang gagal terus tidak membanjiri layar.
+        if time.monotonic() - _last_error_dialog[0] >= 30.0:
+            _last_error_dialog[0] = time.monotonic()
+            QMessageBox.warning(window, 'FixNow Diagnostics', message)
+
+    reporter.message.connect(_show_error)
     window.show()
 
     sys.exit(app.exec())

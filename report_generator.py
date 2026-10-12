@@ -17,6 +17,9 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QTextDocument, QPageSize, QPageLayout, QIcon, QPixmap
 from PySide6.QtCore import Qt, QMarginsF
 from PySide6.QtPrintSupport import QPrinter
+import logging
+
+log = logging.getLogger("fixnow.report")
 
 try:
     import psutil
@@ -102,7 +105,7 @@ def scan_device_manager_health():
                 results["pnp_errors"].append(f"{p_name} (Code {err})")
 
     except Exception:
-        pass
+        log.warning("scan_device_manager_health gagal", exc_info=True)
 
     return results
 
@@ -128,7 +131,7 @@ def measure_quick_storage_speed(target_dir=None):
             try:
                 os.fsync(f.fileno())
             except Exception:
-                pass
+                log.warning("measure_quick_storage_speed gagal", exc_info=True)
         t1 = time.perf_counter()
         dt_w = t1 - t0
         w_spd = (32.0 / dt_w) if dt_w > 0 else 0.0
@@ -145,10 +148,11 @@ def measure_quick_storage_speed(target_dir=None):
             try:
                 os.remove(tmp_path)
             except Exception:
-                pass
+                log.warning("measure_quick_storage_speed gagal (2)", exc_info=True)
 
         return r_spd, w_spd
     except Exception:
+        log.warning("measure_quick_storage_speed gagal (3)", exc_info=True)
         return 0.0, 0.0
 
 
@@ -188,9 +192,10 @@ def collect_system_specs():
                     cap_gb = (float(raw_size) / (1024**3)) if raw_size is not None else 0.0
                     specs["storage"] = f"{getattr(d, 'Model', 'Storage') or 'Storage'} ({cap_gb:.0f} GB)"
                 except Exception:
+                    log.warning("collect_system_specs gagal", exc_info=True)
                     specs["storage"] = str(getattr(d, 'Model', 'Storage') or 'Storage')
         except Exception:
-            pass
+            log.warning("collect_system_specs gagal (2)", exc_info=True)
 
     return specs
 
@@ -214,7 +219,7 @@ def collect_battery_diagnostics() -> dict:
                 data["has_battery"] = True
                 data["is_plugged"] = bool(b.power_plugged)
         except Exception:
-            pass
+            log.warning("collect_battery_diagnostics gagal", exc_info=True)
 
     if wmi:
         try:
@@ -228,6 +233,7 @@ def collect_battery_diagnostics() -> dict:
                 if cycle_list and hasattr(cycle_list[0], 'CycleCount'):
                     cycle_count = int(cycle_list[0].CycleCount or 0)
             except Exception:
+                log.warning("collect_battery_diagnostics gagal (2)", exc_info=True)
                 cycle_count = 0
 
             if static_list and full_list:
@@ -242,7 +248,7 @@ def collect_battery_diagnostics() -> dict:
                     data["wear_level_pct"] = round(max(0.0, 100.0 - health), 1)
                     data["cycle_count"] = cycle_count
         except Exception:
-            pass
+            log.warning("collect_battery_diagnostics gagal (3)", exc_info=True)
 
     return data
 
@@ -295,6 +301,7 @@ def generate_report_html(
                 b64_str = base64.b64encode(f.read()).decode("utf-8")
                 logo_uri = f"data:image/png;base64,{b64_str}"
         except Exception:
+            log.debug("<modul> gagal", exc_info=True)
             logo_uri = logo_file.replace("\\", "/")
 
     # Timestamp presisi jam:menit WIB
@@ -655,6 +662,7 @@ def export_pdf_file(html_content: str, output_path: str) -> bool:
         doc.print_(printer)
         return True
     except Exception as e:
+        log.debug("export_pdf_file gagal", exc_info=True)
         print(f"Error rendering PDF: {e}")
         return False
 
@@ -1045,7 +1053,7 @@ class DiagnosticReportExportDialog(QDialog):
             try:
                 os.startfile(file_path)
             except Exception:
-                pass
+                log.debug("DiagnosticReportExportDialog.do_export gagal", exc_info=True)
             self.accept()
         else:
             QMessageBox.critical(self, "Gagal", "Gagal merender dokumen PDF. Silakan coba kembali.")

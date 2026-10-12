@@ -122,7 +122,7 @@ Satu baris per scenario dari 7 spec utama di `openspec/specs/` (61 scenario). v6
 | N/A | 2 | 45, 54 |
 | Belum diuji | 0 | - |
 
-Temuan di luar 61 scenario (tidak masuk hitungan): bilah atas menampilkan "Windows 10 Hom..." di Windows 11; teks "Cetak Laporan (PDF)" dan nomor WA di bilah atas terpotong pada lebar 1180 px.
+Temuan di luar 61 scenario (tidak masuk hitungan): bilah atas menampilkan "Windows 10 Hom..." di Windows 11; teks "Cetak Laporan (PDF)" dan nomor WA di bilah atas terpotong pada lebar 1180 px. Dialog Tentang FixNow: kartu servis tampil sebagai kotak kosong (alamat, telepon, jam kerja tak terbaca) karena aturan `QFrame { border; padding }` ikut mengenai label di dalamnya; sama di v4.6 dan v6 (terlihat di tangkapan layar offscreen), untuk diperbaiki di kelompok UI (tugas 6.x).
 
 ## Ringkasan v6 (tugas 2.2, otomatis)
 

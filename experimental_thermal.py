@@ -11,6 +11,9 @@ import sys
 import time
 import ctypes
 from typing import Tuple, Optional, Dict, List
+import logging
+
+log = logging.getLogger("fixnow.thermal_beta")
 
 # PySide6 imports for background worker integration
 try:
@@ -86,6 +89,7 @@ class UserModeThermalEngine(QThread):
             self._pdh_initialized = True
             return True
         except Exception:
+            log.warning("UserModeThermalEngine._init_pdh gagal", exc_info=True)
             self._pdh_query = None
             self._pdh_counter = None
             self._pdh_initialized = False
@@ -103,7 +107,7 @@ class UserModeThermalEngine(QThread):
                 self._nvml_initialized = True
                 return True
         except Exception:
-            pass
+            log.warning("UserModeThermalEngine._init_nvml gagal", exc_info=True)
 
         # 2. Coba lewat ctypes langsung memuat nvml.dll bawaan driver NVIDIA
         possible_dll_paths = [
@@ -125,6 +129,7 @@ class UserModeThermalEngine(QThread):
                     self._nvml_initialized = True
                     return True
             except Exception:
+                log.warning("UserModeThermalEngine._init_nvml gagal (2)", exc_info=True)
                 continue
 
         self._nvml_initialized = False
@@ -195,6 +200,7 @@ class UserModeThermalEngine(QThread):
                 return temp_c, f"{label_prefix} ({short_name})"
 
         except Exception:
+            log.warning("UserModeThermalEngine._read_cpu_pdh gagal", exc_info=True)
             return None, "Sensor Terbatas oleh BIOS OEM"
 
     def _read_gpu_nvml(self) -> Optional[float]:
@@ -211,7 +217,7 @@ class UserModeThermalEngine(QThread):
                 if 10.0 <= float(temp) <= 125.0:
                     return float(temp)
         except Exception:
-            pass
+            log.warning("UserModeThermalEngine._read_gpu_nvml gagal", exc_info=True)
 
         # Jika ctypes CDLL langsung
         try:
@@ -230,7 +236,7 @@ class UserModeThermalEngine(QThread):
                 if ret_t == 0 and 10 <= temp.value <= 125:
                     return float(temp.value)
         except Exception:
-            pass
+            log.warning("UserModeThermalEngine._read_gpu_nvml gagal (2)", exc_info=True)
 
         return None
 
@@ -257,7 +263,7 @@ class UserModeThermalEngine(QThread):
         try:
             super().start(*args, **kwargs)
         except Exception:
-            pass
+            log.warning("UserModeThermalEngine.start gagal", exc_info=True)
 
     def run(self):
         """Worker thread loop untuk background monitoring non-blocking (0ms GUI impact)."""
@@ -277,7 +283,7 @@ class UserModeThermalEngine(QThread):
                 self.latest_gpu_temp = gpu_t
 
             except Exception:
-                pass
+                log.warning("UserModeThermalEngine.run gagal", exc_info=True)
 
             # Polling periodik 1 detik
             for _ in range(10):
@@ -292,14 +298,14 @@ class UserModeThermalEngine(QThread):
             if hasattr(self, "wait"):
                 self.wait(1500)
         except Exception:
-            pass
+            log.warning("UserModeThermalEngine.stop gagal", exc_info=True)
         # Bersihkan NVML jika ada
         if self._nvml_initialized and self._nvml_lib:
             try:
                 if hasattr(self._nvml_lib, "nvmlShutdown"):
                     self._nvml_lib.nvmlShutdown()
             except Exception:
-                pass
+                log.warning("UserModeThermalEngine.stop gagal (2)", exc_info=True)
 
 
 def is_beta_thermal_enabled() -> bool:

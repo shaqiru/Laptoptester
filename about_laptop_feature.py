@@ -41,6 +41,9 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QFrame,
     QScrollArea, QGridLayout, QLineEdit, QMessageBox, QApplication
 )
+import logging
+
+log = logging.getLogger("fixnow.about")
 
 
 # ============================================================================
@@ -213,7 +216,7 @@ def read_raw_smbios_tables() -> Dict[str, Any]:
 
             idx = strings_end
     except Exception:
-        pass
+        log.warning("read_raw_smbios_tables gagal", exc_info=True)
 
     return res
 
@@ -256,7 +259,7 @@ def get_physical_ram_total_gb(smbios_modules: Optional[List[Dict[str, Any]]] = N
                         return float(std_size)
                 return round(raw_gb, 1)
         except Exception:
-            pass
+            log.warning("get_physical_ram_total_gb gagal", exc_info=True)
 
     # 3. Fallback psutil
     if psutil:
@@ -267,7 +270,7 @@ def get_physical_ram_total_gb(smbios_modules: Optional[List[Dict[str, Any]]] = N
                     return float(std_size)
             return round(raw_gb, 1)
         except Exception:
-            pass
+            log.warning("get_physical_ram_total_gb gagal (2)", exc_info=True)
 
     return 0.0
 
@@ -315,7 +318,7 @@ def get_primary_display_mode() -> str:
                     return f"{w} x {h} @ {hz}Hz"
                 return f"{w} x {h}"
         except Exception:
-            pass
+            log.warning("get_primary_display_mode gagal", exc_info=True)
 
     if ctypes:
         try:
@@ -324,7 +327,7 @@ def get_primary_display_mode() -> str:
             if w > 0 and h > 0:
                 return f"{w} x {h}"
         except Exception:
-            pass
+            log.warning("get_primary_display_mode gagal (2)", exc_info=True)
 
     return "-"
 
@@ -342,6 +345,7 @@ def get_storage_drives_fast() -> List[Dict[str, Any]]:
                         try:
                             fn, _ = winreg.QueryValueEx(dk, "FriendlyName")
                         except Exception:
+                            log.warning("get_storage_drives_fast gagal", exc_info=True)
                             fn = "Storage Device"
 
                         is_nvme = "nvme" in enum_path.lower() or "nvme" in fn.lower()
@@ -355,7 +359,7 @@ def get_storage_drives_fast() -> List[Dict[str, Any]]:
                             "size_gb": 0
                         })
         except Exception:
-            pass
+            log.warning("get_storage_drives_fast gagal (2)", exc_info=True)
 
     # Estimasi kapasitas drive utama dari partisi C: jika drive terdeteksi
     if psutil:
@@ -378,7 +382,7 @@ def get_storage_drives_fast() -> List[Dict[str, Any]]:
                     "size_gb": est_size
                 })
         except Exception:
-            pass
+            log.warning("get_storage_drives_fast gagal (3)", exc_info=True)
 
     return drives
 
@@ -405,7 +409,7 @@ def detect_cpu_nominal_base_mhz() -> int:
         if val and float(val) > 200.0:
             return int(round(float(val)))
     except Exception:
-        pass
+        log.debug("detect_cpu_nominal_base_mhz gagal", exc_info=True)
 
     # Tier 2: Windows Power Management API CallNtPowerInformation (powrprof.dll)
     if ctypes:
@@ -428,7 +432,7 @@ def detect_cpu_nominal_base_mhz() -> int:
                 max_nominal = max(p.MaxMhz for p in ppi_array if p.MaxMhz > 200)
                 return int(max_nominal)
         except Exception:
-            pass
+            log.debug("detect_cpu_nominal_base_mhz gagal (2)", exc_info=True)
 
     # Tier 3: psutil / WMI Win32_Processor.MaxClockSpeed
     if psutil:
@@ -437,7 +441,7 @@ def detect_cpu_nominal_base_mhz() -> int:
             if f and f.max and f.max > 200:
                 return int(round(f.max))
         except Exception:
-            pass
+            log.debug("detect_cpu_nominal_base_mhz gagal (3)", exc_info=True)
 
     if wmi:
         try:
@@ -447,7 +451,7 @@ def detect_cpu_nominal_base_mhz() -> int:
                 if max_speed and float(max_speed) > 200:
                     return int(round(float(max_speed)))
         except Exception:
-            pass
+            log.debug("detect_cpu_nominal_base_mhz gagal (4)", exc_info=True)
 
     # Tier 4: Fallback Registry ~MHz
     if winreg:
@@ -457,7 +461,7 @@ def detect_cpu_nominal_base_mhz() -> int:
                 if mhz and float(mhz) > 200:
                     return int(round(float(mhz)))
         except Exception:
-            pass
+            log.debug("detect_cpu_nominal_base_mhz gagal (5)", exc_info=True)
 
     return 0
 
@@ -566,7 +570,7 @@ class LaptopSpecCollector:
                     specs["bios_version"] = reg_data.get("BIOSVersion", specs["bios_version"])
                     specs["bios_release_date"] = reg_data.get("BIOSReleaseDate", specs["bios_release_date"])
             except Exception:
-                pass
+                log.warning("LaptopSpecCollector.get_tier1_fast_specs gagal", exc_info=True)
 
             # Model formatting logic
             fam = specs.get("family", "")
@@ -584,6 +588,7 @@ class LaptopSpecCollector:
                     cname, _ = winreg.QueryValueEx(k, "ProcessorNameString")
                     specs["cpu_name"] = " ".join(cname.split())
             except Exception:
+                log.warning("LaptopSpecCollector.get_tier1_fast_specs gagal (2)", exc_info=True)
                 specs["cpu_name"] = platform.processor() or "Generic Processor"
 
             specs["cpu_base_mhz"] = detect_cpu_nominal_base_mhz()
@@ -595,10 +600,12 @@ class LaptopSpecCollector:
                     try:
                         disp_ver, _ = winreg.QueryValueEx(k, "DisplayVersion")
                     except Exception:
+                        log.warning("LaptopSpecCollector.get_tier1_fast_specs gagal (3)", exc_info=True)
                         disp_ver = ""
                     specs["os_name"] = pname
                     specs["os_display_version"] = disp_ver
             except Exception:
+                log.warning("LaptopSpecCollector.get_tier1_fast_specs gagal (4)", exc_info=True)
                 specs["os_name"] = f"Windows {platform.release()}"
 
             # 6. Baca Registry GPU Display (Fast-path)
@@ -620,9 +627,11 @@ class LaptopSpecCollector:
                                     try:
                                         mem_val, _ = winreg.QueryValueEx(sk, "HardwareInformation.qwMemorySize")
                                     except Exception:
+                                        log.warning("LaptopSpecCollector.get_tier1_fast_specs gagal (5)", exc_info=True)
                                         try:
                                             mem_val, _ = winreg.QueryValueEx(sk, "HardwareInformation.MemorySize")
                                         except Exception:
+                                            log.warning("LaptopSpecCollector.get_tier1_fast_specs gagal (6)", exc_info=True)
                                             mem_val = None
 
                                     if isinstance(mem_val, (bytes, bytearray)):
@@ -655,9 +664,9 @@ class LaptopSpecCollector:
                                         "resolution": disp_mode
                                     })
                             except Exception:
-                                pass
+                                log.warning("LaptopSpecCollector.get_tier1_fast_specs gagal (7)", exc_info=True)
             except Exception:
-                pass
+                log.warning("LaptopSpecCollector.get_tier1_fast_specs gagal (8)", exc_info=True)
 
         # 7. Psutil CPU Cores & Threads
         if psutil:
@@ -665,7 +674,7 @@ class LaptopSpecCollector:
                 specs["cpu_cores_physical"] = psutil.cpu_count(logical=False) or 0
                 specs["cpu_threads_logical"] = psutil.cpu_count(logical=True) or 0
             except Exception:
-                pass
+                log.warning("LaptopSpecCollector.get_tier1_fast_specs gagal (9)", exc_info=True)
         else:
             specs["cpu_threads_logical"] = os.cpu_count() or 1
             specs["cpu_cores_physical"] = max(1, specs["cpu_threads_logical"] // 2)
@@ -721,7 +730,7 @@ class LaptopSpecCollector:
                         elif sn and deep_data["serial_number"] == "Tidak Terdeteksi":
                             deep_data["serial_number"] = sn
                 except Exception:
-                    pass
+                    log.warning("LaptopSpecCollector.get_tier2_deep_specs gagal", exc_info=True)
 
                 try:
                     for bb in c.Win32_BaseBoard():
@@ -738,7 +747,7 @@ class LaptopSpecCollector:
                             deep_data["motherboard_serial"] = m_sn
                         break
                 except Exception:
-                    pass
+                    log.warning("LaptopSpecCollector.get_tier2_deep_specs gagal (2)", exc_info=True)
 
                 try:
                     for csp in c.Win32_ComputerSystemProduct():
@@ -751,7 +760,7 @@ class LaptopSpecCollector:
                                 deep_data["serial_number"] = id_num
                         break
                 except Exception:
-                    pass
+                    log.warning("LaptopSpecCollector.get_tier2_deep_specs gagal (3)", exc_info=True)
 
                 # 2. Storage Drives
                 try:
@@ -771,12 +780,13 @@ class LaptopSpecCollector:
                     if disks:
                         deep_data["storage_drives"] = disks
                 except Exception:
-                    pass
+                    log.warning("LaptopSpecCollector.get_tier2_deep_specs gagal (4)", exc_info=True)
 
             finally:
                 pythoncom.CoUninitialize()
 
         except Exception as e:
+            log.warning("LaptopSpecCollector.get_tier2_deep_specs gagal (5)", exc_info=True)
             deep_data["error"] = str(e)
 
         return deep_data
@@ -1295,6 +1305,7 @@ class AboutLaptopTab(QWidget):
             dlg = DiagnosticReportExportDialog(self.window())
             dlg.exec()
         except Exception as e:
+            log.debug("AboutLaptopTab.open_export_report_dialog gagal", exc_info=True)
             QMessageBox.critical(self, "Error", f"Gagal membuka dialog laporan: {e}")
 
     def create_cpu_card(self) -> QFrame:
@@ -1483,7 +1494,7 @@ class AboutLaptopTab(QWidget):
                 du = psutil.disk_usage("C:\\")
                 c_free = f"{du.free / (1024**3):.1f} GB Bebas / {du.total / (1024**3):.1f} GB"
             except Exception:
-                pass
+                log.debug("AboutLaptopTab.update_ui_with_specs gagal", exc_info=True)
 
         self.lbl_storage_model.setText(d_model)
         self.lbl_storage_type.setText(f"{d_iface} ({d_size} GB)" if d_size else d_iface)

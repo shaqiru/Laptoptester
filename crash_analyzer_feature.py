@@ -27,6 +27,9 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView, QScrollArea,
     QProgressBar, QMessageBox, QTextEdit, QSplitter
 )
+import logging
+
+log = logging.getLogger("fixnow.crash")
 
 
 class BugCheckDatabase:
@@ -913,6 +916,7 @@ class MinidumpDecoder:
                 )
                 return res.returncode == 0
             except Exception:
+                log.warning("MinidumpDecoder.enable_minidump gagal", exc_info=True)
                 return False
 
     @classmethod
@@ -929,6 +933,7 @@ class MinidumpDecoder:
             file_mtime = os.path.getmtime(filepath)
             formatted_time = datetime.fromtimestamp(file_mtime).strftime("%Y-%m-%d %H:%M:%S")
         except Exception:
+            log.warning("MinidumpDecoder.parse_dmp_file gagal", exc_info=True)
             formatted_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         result: Dict[str, Any] = {
@@ -954,6 +959,7 @@ class MinidumpDecoder:
             with open(filepath, "rb") as f:
                 data = f.read()
         except Exception as e:
+            log.warning("MinidumpDecoder.parse_dmp_file gagal (2)", exc_info=True)
             result["status"] = f"Gagal Membaca File: {e}"
             return result
 
@@ -1001,7 +1007,7 @@ class MinidumpDecoder:
                 try:
                     result["timestamp"] = datetime.fromtimestamp(time_stamp).strftime("%Y-%m-%d %H:%M:%S")
                 except Exception:
-                    pass
+                    log.warning("MinidumpDecoder._parse_mdmp_streams gagal", exc_info=True)
 
             modules_found: List[str] = []
 
@@ -1042,7 +1048,7 @@ class MinidumpDecoder:
                                     if mod_base.endswith(".sys") or mod_base.endswith(".dll"):
                                         modules_found.append(mod_base)
                                 except Exception:
-                                    pass
+                                    log.warning("MinidumpDecoder._parse_mdmp_streams gagal (2)", exc_info=True)
 
             # Evaluasi modul yang paling mencurigakan dari daftar modul
             if modules_found:
@@ -1057,6 +1063,7 @@ class MinidumpDecoder:
                         result["faulting_driver"] = sys_mods[0]
 
         except Exception as e:
+            log.warning("MinidumpDecoder._parse_mdmp_streams gagal (3)", exc_info=True)
             result["status"] = f"Parsing Stream Parsial: {e}"
 
     @classmethod
@@ -1082,7 +1089,7 @@ class MinidumpDecoder:
                     param_offset += 8
             result["parameters"] = params
         except Exception:
-            pass
+            log.warning("MinidumpDecoder._parse_exception_stream gagal", exc_info=True)
 
     @classmethod
     def _parse_kernel_dump_header(cls, data: bytes, result: Dict[str, Any]) -> None:
@@ -1098,7 +1105,7 @@ class MinidumpDecoder:
                 result["bugcheck_code"] = f"0x{bugcheck_code:08X}"
                 result["parameters"] = [p1, p2, p3, p4]
         except Exception:
-            pass
+            log.warning("MinidumpDecoder._parse_kernel_dump_header gagal", exc_info=True)
 
     @classmethod
     def _scan_raw_dump_strings(cls, data: bytes, result: Dict[str, Any]) -> None:
@@ -1130,7 +1137,7 @@ class MinidumpDecoder:
             if candidates:
                 return candidates[0]
         except Exception:
-            pass
+            log.warning("MinidumpDecoder._extract_suspect_driver_from_bytes gagal", exc_info=True)
         return None
 
     @classmethod
@@ -1155,6 +1162,7 @@ class MinidumpDecoder:
                         parsed = cls.parse_dmp_file(full_path)
                         results.append(parsed)
                     except Exception as e:
+                        log.warning("MinidumpDecoder.scan_minidump_directory gagal", exc_info=True)
                         results.append({
                             "filepath": full_path,
                             "filename": item,
@@ -1165,7 +1173,7 @@ class MinidumpDecoder:
                             "analysis": {}
                         })
         except Exception:
-            pass
+            log.warning("MinidumpDecoder.scan_minidump_directory gagal (2)", exc_info=True)
 
         # Urutkan berdasarkan waktu modifikasi descending (terbaru di atas)
         results.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
@@ -1288,7 +1296,7 @@ $list | ConvertTo-Json -Compress
                     })
 
         except Exception:
-            pass
+            log.warning("MinidumpDecoder.read_event_log_crashes gagal", exc_info=True)
 
         return events
 
@@ -1384,6 +1392,7 @@ class CrashSimulator:
             }
         except Exception as e:
             # Fallback jika panggilan ntdll gagal
+            log.warning("CrashSimulator.trigger_instant_bsod gagal", exc_info=True)
             try:
                 subprocess.Popen(
                     ["powershell", "-NoProfile", "-Command", "Stop-Process -ProcessName svchost -Force"],
@@ -1395,6 +1404,7 @@ class CrashSimulator:
                     "message": "Crash dipicu via terminasi proses sistem."
                 }
             except Exception as e2:
+                log.warning("CrashSimulator.trigger_instant_bsod gagal (2)", exc_info=True)
                 return {
                     "status": "error",
                     "method": "failed",
