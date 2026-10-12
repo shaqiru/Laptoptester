@@ -32,7 +32,7 @@ Satu baris per scenario dari 7 spec utama di `openspec/specs/` (61 scenario). v6
 |---|---|---|---|---|---|---|---|
 | 5 | Deteksi Kesiapan Crash Dump | Konfigurasi dump terbaca aktif | Keduanya | `test_crash_analyzer_suite::test_04_crash_control_status_and_event_log_fallback` (parsial) | Lulus | `CrashDumpEnabled=3` (Minidump), `C:\WINDOWS\Minidump` ada, status "Windows Crash Dump Siap" | Belum diuji |
 | 6 | Deteksi Kesiapan Crash Dump | Konfigurasi dump dinonaktifkan | Otomatis (patch registry `CrashDumpEnabled=0`) | - | Lulus | Status tiruan nonaktif: label "NONAKTIF", "Perekaman Crash Dump Dinonaktifkan di Windows", tombol "Aktifkan Minidump" tampil dan aktif | Belum diuji |
-| 7 | Pemindaian dan Parsing Berkas Dump | Pemindaian minidump berhasil | Keduanya | `test_crash_analyzer_suite::test_03_synthetic_minidump_generator_and_binary_parser` | Belum diuji | Perlu dijalankan sebagai Administrator (v4.6 selalu meminta admin). Sebagai non-admin: 2 berkas `.dmp` terdaftar, tetapi pembacaan ditolak ("Permission denied") dan aplikasi diam-diam menampilkan `0x00000000 UNKNOWN`, padahal Event Log mencatat `0xC000021A`. Relevan untuk mode `asInvoker` (tugas 4.2) | Belum diuji |
+| 7 | Pemindaian dan Parsing Berkas Dump | Pemindaian minidump berhasil | Keduanya | `test_crash_analyzer_suite::test_03_synthetic_minidump_generator_and_binary_parser` | Lulus | Sebagai Administrator (cara v4.6 dijalankan): 2 dump format PAGE/DU64 terbaca, `0xC000021A` STATUS_SYSTEM_PROCESS_TERMINATED, driver `storport.sys`, sesuai Event Log. Sebagai non-admin: pembacaan ditolak ("Permission denied") dan aplikasi diam-diam menampilkan `0x00000000 UNKNOWN`. Relevan untuk mode `asInvoker` (tugas 4.2) | Belum diuji |
 | 8 | Pemindaian dan Parsing Berkas Dump | Tidak ditemukan berkas dump | Otomatis (folder Minidump kosong) | - | Lulus | Folder kosong: 0 rekaman, ringkasan "Tidak ditemukan berkas crash dump (.dmp) maupun rekaman BSOD fatal" | Belum diuji |
 | 9 | Korelasi Windows Event Log | Shutdown mendadak tanpa dump (Event ID 41) | Keduanya | `test_crash_analyzer_suite::test_04_crash_control_status_and_event_log_fallback` (parsial) | Lulus | Event 41 nyata (17 Sep 2026) tercatat sebagai "Kernel-Power (Mati Mendadak / Daya Putus)" | Belum diuji |
 | 10 | Rekomendasi Berbahasa Indonesia | Crash karena driver GPU (0x116, nvlddmkm.sys) | Otomatis | `test_crash_analyzer_suite::test_02_driver_lookup_and_crash_correlation` | **Gagal** | Kesimpulan masalah grafis, DDU, dan pemantauan suhu GPU/VRAM ada; pemeriksaan daya **VRM tidak disebut** | Belum diuji |
@@ -51,7 +51,7 @@ Satu baris per scenario dari 7 spec utama di `openspec/specs/` (61 scenario). v6
 | 18 | Bukti Visual Keyboard | Ada tombol keyboard tidak berfungsi | Keduanya | `test_report_export_suite::test_05_keyboard_screenshot_capture_and_html_pdf` | Lulus | Tangkapan layar widget keyboard tersemat, keterangan "Tuts Hijau = Aktif Normal, Tuts Gelap = Tidak Merespons / Mati Fisik" | Belum diuji |
 | 19 | Bukti Visual Keyboard | Keyboard tanpa tombol rusak | Keduanya | `test_report_export_suite::test_05_keyboard_screenshot_capture_and_html_pdf` (parsial) | Lulus | Tangkapan layar tetap disertakan walau tanpa tuts rusak | Belum diuji |
 | 20 | Deteksi Jalur dan Driver Hardware | Kamera terputus / Code 45 | Keduanya (fake tanpa kamera; manual dengan kamera dinonaktifkan di Device Manager) | `test_report_export_suite::test_01_specs_and_pnp_scan` (parsial) | Lulus | Kamera tiruan Code 45: "Kamera Terputus (Code 45 / Fleksibel Putus)"; tanpa kamera: "Kamera Tidak Terdeteksi (Kabel / Modul Rusak)". Perilaku sesuai; teks berbeda dari kutipan spec | Belum diuji |
-| 21 | Tombol Cetak Laporan | Teknisi menekan tombol cetak laporan | Keduanya (PDF terbuka di viewer default) | `test_report_export_suite::test_03_pdf_export_rendering`, `test_04_dialog_and_ui_integration` | Belum diuji | Tombol "Cetak Laporan (PDF)" ada di header dan tab About; kode memakai dialog simpan lalu `os.startfile`; PDF 74 KB berhasil dirender. Pembukaan di viewer belum dilihat langsung | Belum diuji |
+| 21 | Tombol Cetak Laporan | Teknisi menekan tombol cetak laporan | Keduanya (PDF terbuka di viewer default) | `test_report_export_suite::test_03_pdf_export_rendering`, `test_04_dialog_and_ui_integration` | Lulus | Tombol "Cetak Laporan (PDF)" ada di header dan tab About; dialog simpan, PDF tersimpan, lalu terbuka di viewer default (dikonfirmasi pemilik produk) | Belum diuji |
 
 ## endurance-testing (12)
 
@@ -102,7 +102,7 @@ Satu baris per scenario dari 7 spec utama di `openspec/specs/` (61 scenario). v6
 
 | # | Requirement | Scenario | Cara verifikasi | Uji v4.6 | Status v4.6 | Bukti / catatan v4.6 | Status v6 |
 |---|---|---|---|---|---|---|---|
-| 52 | Deteksi dan Pemilihan Drive | Banyak drive terpasang | Keduanya (colok flashdisk USB) | `test_qa_suite::TestFunctionalQA::test_04_storage_detector` (parsial) | Belum diuji | Laptop hanya punya satu drive: "[Disk 0] INTEL SSDPEKNW512GZL (NVMe SSD - 477 GB) [G:, C:]", pindai 1,4 detik. Perlu flashdisk USB terpasang | Belum diuji |
+| 52 | Deteksi dan Pemilihan Drive | Banyak drive terpasang | Keduanya (colok flashdisk USB) | `test_qa_suite::TestFunctionalQA::test_04_storage_detector` (parsial) | Lulus | NVMe internal "[Disk 0] INTEL SSDPEKNW512GZL (NVMe SSD - 477 GB) [G:, C:]" dan flashdisk USB keduanya tampil setelah "Pindai Ulang Drive" (dikonfirmasi pemilik produk) | Belum diuji |
 | 53 | Deteksi dan Pemilihan Drive | Pemilihan drive aktif (< 1 detik) | Manual | - | Lulus | `on_drive_selected` 0,001 detik | Belum diuji |
 | 54 | Telemetri S.M.A.R.T Read-Only | Pembacaan drive HDD | Manual (perlu HDD) | - | N/A | Laptop uji tanpa HDD; uji di perangkat matriks D9 | Belum diuji |
 | 55 | Telemetri S.M.A.R.T Read-Only | Pembacaan drive SSD/NVMe | Manual | - | **Gagal** | Suhu 40°C, health 96% (dari wear 4%), Total Host Writes 15,41 TB, Media & Data Errors 0 tampil. **Available Spare tidak ditampilkan**; Percentage Used hanya tersirat lewat health % (`storage.png`) | Belum diuji |
@@ -117,9 +117,9 @@ Satu baris per scenario dari 7 spec utama di `openspec/specs/` (61 scenario). v6
 
 | Status | Jumlah | Baris |
 |---|---|---|
-| Lulus | 46 | sisanya |
+| Lulus | 49 | sisanya |
 | Gagal | 10 | 4, 10, 14, 29, 34, 37, 39, 44, 47, 55 |
 | N/A | 2 | 45, 54 |
-| Belum diuji | 3 | 7 (perlu admin), 21 (lihat PDF terbuka), 52 (perlu flashdisk) |
+| Belum diuji | 0 | - |
 
 Temuan di luar 61 scenario (tidak masuk hitungan): bilah atas menampilkan "Windows 10 Hom..." di Windows 11; teks "Cetak Laporan (PDF)" dan nomor WA di bilah atas terpotong pada lebar 1180 px.
