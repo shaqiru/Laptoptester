@@ -155,6 +155,33 @@ class TestHubInjection(unittest.TestCase):
         self.assertIn("87.8%", battery_item["description"])
         self.assertIn("411 Siklus", battery_item["description"])
 
+    def test_report_dialog_waits_for_device_data_then_enables_export(self):
+        import time
+        device = FakeSource(hubmod.DEVICE, {
+            "device_specs": {"brand": "ACME", "model": "Fake 2", "serial": "SN-9", "cpu": "CPU", "ram": "8 GB", "storage": "SSD", "os": "Win"},
+            "pnp_health": {"audio_status": "Terdeteksi Normal", "audio_device": "-", "mic_status": "Terdeteksi Normal", "mic_device": "-",
+                           "camera_status": "Terdeteksi Normal", "camera_device": "-", "has_pnp_errors": False, "pnp_errors": []}})
+        device.block.clear()  # pembacaan perangkat belum selesai (9 detik di laptop nyata)
+        hub = SensorHub(sources=[device])
+        hub.start()
+        try:
+            dlg = report_generator.DiagnosticReportExportDialog(sensor_hub=hub)
+            self.assertFalse(dlg.btn_export.isEnabled(), "ekspor harus ditahan sebelum data perangkat siap")
+            self.assertFalse(dlg.lbl_device_wait.isHidden())
+            dlg._device_timer.setInterval(30)
+            device.block.set()
+            end = time.time() + 5
+            while not dlg.btn_export.isEnabled() and time.time() < end:
+                self.app.processEvents()
+                time.sleep(0.02)
+            self.assertTrue(dlg.btn_export.isEnabled())
+            self.assertTrue(dlg.lbl_device_wait.isHidden())
+            self.assertIn("Fake 2", dlg.lbl_unit.text())
+            self.assertEqual(dlg.specs["serial"], "SN-9")
+        finally:
+            device.block.set()
+            hub.stop()
+
     def test_main_window_shares_one_hub_with_all_tabs(self):
         win = main.MainWindow(sensor_hub=self.hub)
         try:

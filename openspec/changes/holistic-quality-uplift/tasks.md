@@ -27,7 +27,7 @@ Aturan kerja untuk semua kelompok: semua penulisan hanya di `FixNowDiagnostic-V5
 - [ ] 3.4 Buat `fixnow/sensors/pdh.py` berbasis `AddEnglishCounter` dan ganti delapan pemanggilan `AddCounter`; verifikasi uji yang mem-patch `AddCounter` agar gagal tetap mendapat nilai, dan uji manual di VM Windows non-Inggris dicatat di `docs/compat-notes.md`
   - Catatan: kode dan uji otomatis selesai (8 pemanggilan diganti, `test_pdh.py`). Menunggu hanya uji manual di VM Windows non-Inggris oleh pemilik produk.
 - [x] 3.5 Pindahkan pembaca thermal, frekuensi, baterai, dan GPU ke `fixnow/sensors/`, lalu implementasikan `SensorHub` + `SensorSnapshot` (`stale` setelah 5 s) dan `wmi_pool.py`; verifikasi uji yang gagal bila `wmi.WMI` dipanggil dari thread GUI, dan uji snapshot `stale`
-- [ ] 3.6 Injeksi `SensorHub` ke semua tab dan `TopSystemInfoBar`, hapus `from main import` dan WMI di `report_generator.py`; verifikasi uji bahwa tab Thermal dan TEST 24 JAM menerima nilai dan sumber identik, serta `grep "from main import"` kosong
+- [x] 3.6 Injeksi `SensorHub` ke semua tab dan `TopSystemInfoBar`, hapus `from main import` dan WMI di `report_generator.py`; verifikasi uji bahwa tab Thermal dan TEST 24 JAM menerima nilai dan sumber identik, serta `grep "from main import"` kosong
 - [ ] 3.7 Perbarui `docs/parity-matrix.md` untuk baris sensor, baterai, endurance, dan laporan PDF; verifikasi semua baris terkait hijau
 
 ## 4. Kompatibilitas Platform (Fase 3)

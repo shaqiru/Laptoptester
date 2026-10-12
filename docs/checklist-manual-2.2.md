@@ -36,3 +36,14 @@ Lalu tutup jendela dengan tombol X di tengah salah satu pengujian (mis. benchmar
 | 52 | Colok flashdisk USB, Storage Diagnostic, Pindai Ulang Drive: flashdisk muncul di daftar | |
 
 Cukup balas dengan nomor yang ada masalahnya, atau "semua oke".
+
+## C. Tambahan setelah SensorHub (tugas 3.x)
+
+| Langkah | Harapan |
+|---|---|
+| Menu Tentang FixNow, Buka Folder Log | Windows Explorer terbuka di `%LOCALAPPDATA%\FixNow\logs` dan ada `fixnow.log` |
+| Tab Suhu & Thermal dan TEST 24 JAM berdampingan | Angka suhu CPU dan teks "Sensor: ..." sama di kedua tab |
+| Buka dialog Cetak Laporan dalam 10 detik pertama setelah aplikasi dibuka | Tombol "Simpan & Buka PDF" nonaktif dengan keterangan "Membaca data perangkat...", lalu aktif sendiri; UI tidak beku |
+| Cetak Laporan (PDF) setelah itu | Merek, model, dan nomor seri di PDF benar (bukan "Laptop PC") |
+| Tutup jendela segera setelah dibuka (di bawah 1 detik) | Aplikasi keluar tanpa jendela error |
+| (Opsional, VM/PC Windows berbahasa non-Inggris) Tab Suhu & Thermal dan GPU Stress | Frekuensi dan beban GPU terbaca, bukan nilai cadangan; catat di `docs/compat-notes.md` (tugas 3.4) |

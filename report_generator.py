@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QFrame, QTextEdit, QMessageBox, QFileDialog, QScrollArea, QWidget
 )
 from PySide6.QtGui import QTextDocument, QPageSize, QPageLayout, QIcon, QPixmap
-from PySide6.QtCore import Qt, QMarginsF
+from PySide6.QtCore import Qt, QMarginsF, QTimer
 from PySide6.QtPrintSupport import QPrinter
 import logging
 
@@ -707,11 +707,7 @@ class DiagnosticReportExportDialog(QDialog):
 
         # Kumpulkan Data Diagnosa Aktual dari Aplikasi
         # Data perangkat dibaca SensorHub di thread-nya; dialog hanya menyalin snapshot (tanpa WMI di thread GUI).
-        snap = self.hub.snapshot()
-        self.specs = dict(snap.device_specs) if snap.device_specs else default_system_specs()
-        self.pnp_info = dict(snap.pnp_health) if snap.pnp_health else default_pnp_health()
-        self._snapshot = snap
-        self.test_items = self._aggregate_live_diagnostics()
+        self._device_ready = self._load_device_data()
 
         # Preview Ringkasan Card
         summary_card = QFrame()
@@ -719,13 +715,18 @@ class DiagnosticReportExportDialog(QDialog):
         sum_layout = QVBoxLayout(summary_card)
         sum_layout.setSpacing(6)
 
-        lbl_unit = QLabel(f"Unit Laptop: <b>{self.specs['brand']} {self.specs['model']}</b> (S/N: {self.specs['serial']})")
-        lbl_unit.setStyleSheet("font-size: 12px; color: #1E293B;")
-        sum_layout.addWidget(lbl_unit)
+        self.lbl_unit = QLabel()
+        self.lbl_unit.setStyleSheet("font-size: 12px; color: #1E293B;")
+        sum_layout.addWidget(self.lbl_unit)
 
-        lbl_count = QLabel(f"Total Item Teruji: <b>{len(self.test_items)} Komponen Terdaftar</b>")
-        lbl_count.setStyleSheet("font-size: 11px; color: #475569;")
-        sum_layout.addWidget(lbl_count)
+        self.lbl_count = QLabel()
+        self.lbl_count.setStyleSheet("font-size: 11px; color: #475569;")
+        sum_layout.addWidget(self.lbl_count)
+
+        self.lbl_device_wait = QLabel("Membaca data perangkat (sekitar 10 detik pertama setelah aplikasi dibuka)...")
+        self.lbl_device_wait.setStyleSheet("font-size: 11px; color: #B45309;")
+        sum_layout.addWidget(self.lbl_device_wait)
+        self._refresh_summary()
         layout.addWidget(summary_card)
 
         # Input Catatan Tambahan Teknisi (Opsional)
@@ -781,6 +782,36 @@ class DiagnosticReportExportDialog(QDialog):
         btn_row.addWidget(self.btn_export)
 
         layout.addLayout(btn_row)
+
+        # Bila SensorHub belum selesai membaca perangkat, tahan ekspor (PDF akan memuat identitas keliru) dan tunggu.
+        self.btn_export.setEnabled(self._device_ready)
+        self.lbl_device_wait.setVisible(not self._device_ready)
+        self._device_timer = QTimer(self)
+        self._device_timer.setInterval(500)
+        self._device_timer.timeout.connect(self._poll_device)
+        if not self._device_ready:
+            self._device_timer.start()
+
+    def _load_device_data(self) -> bool:
+        """Salin data perangkat dan baterai dari snapshot hub. True bila data perangkat sudah tersedia."""
+        snap = self.hub.snapshot()
+        self.specs = dict(snap.device_specs) if snap.device_specs else default_system_specs()
+        self.pnp_info = dict(snap.pnp_health) if snap.pnp_health else default_pnp_health()
+        self._snapshot = snap
+        self.test_items = self._aggregate_live_diagnostics()
+        return bool(snap.device_specs)
+
+    def _refresh_summary(self):
+        self.lbl_unit.setText(f"Unit Laptop: <b>{self.specs['brand']} {self.specs['model']}</b> (S/N: {self.specs['serial']})")
+        self.lbl_count.setText(f"Total Item Teruji: <b>{len(self.test_items)} Komponen Terdaftar</b>")
+
+    def _poll_device(self):
+        if self._load_device_data():
+            self._device_timer.stop()
+            self._device_ready = True
+            self._refresh_summary()
+            self.lbl_device_wait.setVisible(False)
+            self.btn_export.setEnabled(True)
 
     def _aggregate_live_diagnostics(self) -> list:
         """Mengumpulkan status riil dari tab-tab yang ada di main_window."""
