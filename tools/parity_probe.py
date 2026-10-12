@@ -203,9 +203,14 @@ def r4():
         pump(1.0)
         freqs.append(tab.val_freq.text())
         verdicts.append(tab.lbl_verdict_banner.text())
+    baseline = tab.baseline_freq
     if tab.is_stress_running:
         tab.stop_stress_test()
+    ghz = [float(f.split()[0]) for f in freqs if f.split()[0].replace(".", "", 1).isdigit()]
     throttle = [v for v in verdicts if "Throttling" in v]
+    # Putusan throttling harus mengikuti frekuensi: tanpa penurunan frekuensi >= 15% dari baseline tidak boleh muncul.
+    real_drop = bool(baseline and ghz and (baseline - min(ghz[2:] or ghz)) / baseline >= 0.15)
+    ok = baseline is not None and (not throttle or real_drop)
     on_battery = ""
     try:
         import psutil
@@ -213,15 +218,11 @@ def r4():
         on_battery = " Laptop memakai baterai." if b and not b.power_plugged else " Laptop memakai charger."
     except (ImportError, OSError, AttributeError):
         on_battery = " Status daya tidak terbaca."
-    # v4.6 Gagal: putusan throttling dihitung dari fluktuasi Ops/s, bukan frekuensi. Kode tetap sama.
-    src = inspect.getsource(main.ThermalCpuStressTab._on_dynamic_tick)
-    from_ops = "drop_pct = max(0.0, 100.0 - efficiency_pct)" in src and "ops_sec / float(self.baseline_ops)" in src
-    ev = (f"Stress 15 detik, frekuensi {freqs[2] if len(freqs) > 2 else '-'} s/d {freqs[-1] if freqs else '-'}; "
-          f"putusan terakhir: \"{verdicts[-1] if verdicts else '-'}\". "
-          f"Penurunan masih dihitung dari Ops/s ({'ya' if from_ops else 'tidak'}).{on_battery}")
-    if throttle:
-        ev += f" Putusan throttling muncul {len(throttle)}x"
-    return (GAGAL if from_ops else LULUS), ev
+    ev = (f"Stress 15 detik: baseline frekuensi {baseline if baseline is None else round(baseline, 2)} GHz, "
+          f"frekuensi {min(ghz) if ghz else '-'} s/d {max(ghz) if ghz else '-'} GHz; putusan terakhir: "
+          f"\"{verdicts[-1] if verdicts else '-'}\". Putusan throttling muncul {len(throttle)}x, "
+          f"penurunan frekuensi nyata {'ya' if real_drop else 'tidak'} (putusan kini dari frekuensi, bukan Ops/s).{on_battery}")
+    return (LULUS if ok else GAGAL), ev
 
 
 # --------------------------------------------------------------------------------------------
@@ -622,18 +623,28 @@ def r28():
 
 @row(29)
 def r29():
+    from fixnow.sensors.hub import GPU, THERMAL, default_hub
+    hub = default_hub()
+    hub.wait_for(THERMAL, 20)
+    hub.wait_for(GPU, 20)
     tab = endurance_tab()
     tab.start_test()
     pump(5.5)
     chk = tab.session_mgr.read_checkpoint() or {}
+    snap = hub.snapshot()
     tab.stop_test(manual=True)
     tab.session_mgr.clear_checkpoint()
-    has_rem = any("remain" in k or "sisa" in k for k in chk)
+    has_rem = isinstance(chk.get("remaining_seconds"), int) and chk["remaining_seconds"] <= chk.get("target_duration_sec", 0)
+    gpu_hub = snap.gpu.get("nvml_temp") or snap.gpu_temp
     gpu = chk.get("last_gpu_temp")
-    ok = (tab.heartbeat_timer.interval() == 5000 and chk.get("status") == "RUNNING" and has_rem and gpu not in (None, "--"))
+    # Suhu GPU = nilai hub; "--" hanya sah bila hub memang tidak punya sensor suhu GPU (iGPU tanpa sensor).
+    gpu_ok = (gpu == "--") if not gpu_hub else (gpu not in (None, "--"))
+    ok = (tab.heartbeat_timer.interval() == 5000 and chk.get("status") == "RUNNING" and has_rem and gpu_ok
+          and "last_heartbeat_timestamp" in chk and "elapsed_seconds" in chk and "last_cpu_temp" in chk)
     return (LULUS if ok else GAGAL), (
         f"Interval {tab.heartbeat_timer.interval()} ms, field {sorted(chk)}. Sisa durasi "
-        f"{'ditulis' if has_rem else 'tidak ditulis (hanya target)'}; suhu GPU \"{gpu}\"")
+        f"{'ditulis (' + str(chk.get('remaining_seconds')) + ' s)' if has_rem else 'tidak ditulis'}; suhu GPU \"{gpu}\" "
+        f"(nilai hub: {gpu_hub if gpu_hub else 'tidak ada sensor suhu GPU di perangkat ini'})")
 
 
 @row(30)

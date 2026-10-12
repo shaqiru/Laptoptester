@@ -765,30 +765,25 @@ class EnduranceTestTab(QWidget):
         except Exception:
             log.debug("EnduranceTestTab._update_telemetry gagal (2)", exc_info=True)
 
-    def _save_heartbeat(self, status_override: Optional[str] = None):
-        cur_temp = self.val_cpu_temp.text().replace(" °C", "")
-        status = status_override if status_override else ("PAUSED" if self.is_paused else "RUNNING")
-        data = {
+    def _checkpoint_data(self, status: str) -> Dict[str, Any]:
+        """Isi checkpoint: waktu, durasi berjalan dan sisa, serta suhu CPU/GPU terakhir dari SensorHub."""
+        snap = self.hub.snapshot()
+        gpu_temp = snap.gpu.get("nvml_temp") or snap.gpu_temp
+        return {
             "status": status,
             "session_start_time": self.session_start_time,
             "target_duration_sec": self.target_seconds,
             "elapsed_seconds": self.elapsed_seconds,
-            "last_heartbeat_timestamp": time.time(),
-            "last_heartbeat_str": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "last_cpu_temp": cur_temp,
-            "last_gpu_temp": "--"
-        }
-        self.session_mgr.write_checkpoint(data)
-
-    def _save_final_checkpoint(self, status: str):
-        data = {
-            "status": status,
-            "session_start_time": self.session_start_time,
-            "target_duration_sec": self.target_seconds,
-            "elapsed_seconds": self.elapsed_seconds,
+            "remaining_seconds": max(0, self.target_seconds - self.elapsed_seconds),
             "last_heartbeat_timestamp": time.time(),
             "last_heartbeat_str": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "last_cpu_temp": self.val_cpu_temp.text().replace(" °C", ""),
-            "last_gpu_temp": "--"
+            "last_gpu_temp": f"{gpu_temp:.1f}" if gpu_temp else "--"
         }
-        self.session_mgr.write_checkpoint(data)
+
+    def _save_heartbeat(self, status_override: Optional[str] = None):
+        status = status_override if status_override else ("PAUSED" if self.is_paused else "RUNNING")
+        self.session_mgr.write_checkpoint(self._checkpoint_data(status))
+
+    def _save_final_checkpoint(self, status: str):
+        self.session_mgr.write_checkpoint(self._checkpoint_data(status))

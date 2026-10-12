@@ -165,13 +165,57 @@ def measure_quick_storage_speed(target_dir=None):
         return 0.0, 0.0
 
 
+_PLACEHOLDERS = {"", "none", "n/a", "unknown", "default string", "to be filled by o.e.m.", "system version",
+                 "system product name", "not applicable", "not specified", "0"}
+
+
+def format_model(version, name, fallback="-") -> str:
+    """Model yang informatif dari Win32_ComputerSystemProduct: "Seri (Kode)" mis. "IdeaPad Flex 5 14IAU7 (82R7)".
+
+    Banyak OEM menaruh nama seri di `Version` dan kode produk di `Name`; nilai pengisi seperti
+    "To be filled by O.E.M." atau "Default String" diabaikan.
+    """
+    ver = (version or "").strip()
+    nm = (name or "").strip()
+    ver_ok = ver.lower() not in _PLACEHOLDERS
+    nm_ok = nm.lower() not in _PLACEHOLDERS
+    if ver_ok and nm_ok and ver != nm and nm not in ver:
+        return f"{ver} ({nm})"
+    if ver_ok:
+        return ver
+    if nm_ok:
+        return nm
+    return fallback
+
+
+def clean_cpu_name(name) -> str:
+    """"12th Gen Intel(R) Core(TM) i5-1235U" menjadi "12th Gen Intel Core i5-1235U"."""
+    cleaned = (name or "").replace("(R)", "").replace("(TM)", "").replace("(tm)", "").replace("(r)", "")
+    return " ".join(cleaned.split())
+
+
+def read_cpu_name() -> str:
+    """Nama prosesor dari registry; `platform.processor()` hanya memberi "Intel64 Family 6 Model 154"."""
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0") as key:
+            value, _ = winreg.QueryValueEx(key, "ProcessorNameString")
+        name = clean_cpu_name(value)
+        if name:
+            return name
+    except OSError:
+        log.debug("read_cpu_name: registry tidak terbaca", exc_info=True)
+    return platform.processor() or "Multi-Core Processor"
+
+
 def default_system_specs() -> dict:
     """Identitas minimal tanpa WMI (dipakai sebelum hub selesai membaca perangkat)."""
     specs = {
         "brand": "Laptop PC",
         "model": "-",
         "serial": "-",
-        "cpu": platform.processor() or "Multi-Core Processor",
+        "cpu": read_cpu_name(),
         "ram": "-",
         "storage": "-",
         "os": f"{platform.system()} {platform.release()} 64-bit"
@@ -193,7 +237,7 @@ def collect_system_specs():
             # Computer System Product (Brand & Model)
             for cs in c.Win32_ComputerSystemProduct():
                 specs["brand"] = cs.Vendor or specs["brand"]
-                specs["model"] = cs.Name or cs.Version or specs["model"]
+                specs["model"] = format_model(getattr(cs, "Version", ""), getattr(cs, "Name", ""), specs["model"])
             # BIOS Serial Number
             for bios in c.Win32_BIOS():
                 if bios.SerialNumber:

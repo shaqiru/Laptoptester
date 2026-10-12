@@ -11,7 +11,7 @@ import sys
 from fixnow.__version__ import __version__, APP_ID
 from fixnow.core.logging_setup import ErrorReporter, install_excepthooks, setup_logging
 from fixnow.core.paths import logs_dir
-from fixnow.sensors.hub import BATTERY, THERMAL, default_hub
+from fixnow.sensors.hub import BATTERY, CPU_FREQ, THERMAL, default_hub
 from fixnow.sensors.thermal import BackgroundHardwareMonitor, RobustThermalReader, _is_admin, _try_msacpi_admin  # noqa: F401
 from fixnow.sensors.cpu_freq import DynamicCpuFrequencyReader  # noqa: F401
 from fixnow.sensors.gpu import GpuMetricsReader, NvmlReader  # noqa: F401
@@ -23,6 +23,7 @@ import struct
 import io
 import wave
 import tempfile
+import collections
 import threading
 import hashlib
 import winsound
@@ -2581,6 +2582,7 @@ class ThermalCpuStressTab(QWidget):
         # Tracking metrics
         self.baseline_ops = None
         self.baseline_freq = None
+        self._freq_samples = collections.deque(maxlen=3)
         self.baseline_temp = None
         self.peak_temp = 0.0
         self.min_temp = 999.0
@@ -3024,17 +3026,26 @@ class ThermalCpuStressTab(QWidget):
             self.lbl_c4.setText("THROUGHPUT OPS")
             self.val_metric4.setText(f"{ops_sec:,} Ops/s")
 
+            # Baseline dan efisiensi dihitung dari frekuensi aktual yang valid, bukan dari Ops/s: throughput
+            # berfluktuasi karena penjadwalan OS dan proses lain walau CPU tidak mengalami throttling.
+            if cur_freq_ghz is not None and 0.3 <= cur_freq_ghz <= 6.5 and not snap.is_stale(CPU_FREQ):
+                self._freq_samples.append(cur_freq_ghz)
+
             # Calibration after 2 seconds
             if self.seconds_elapsed >= 2:
                 if self.baseline_ops is None and ops_sec > 0:
                     self.baseline_ops = ops_sec
-                    self.baseline_freq = cur_freq_ghz
+                if self.baseline_freq is None and self._freq_samples:
+                    self.baseline_freq = max(self._freq_samples)
 
-                if self.baseline_ops and self.baseline_ops > 0 and ops_sec > 0:
-                    efficiency_pct = min(100.0, (ops_sec / float(self.baseline_ops)) * 100.0)
+                if self.baseline_freq and self._freq_samples:
+                    # Median tiga sampel terakhir: satu pembacaan sesaat yang anjlok tidak dihitung sebagai throttling.
+                    effective_freq = sorted(self._freq_samples)[len(self._freq_samples) // 2]
+                    efficiency_pct = min(100.0, (effective_freq / self.baseline_freq) * 100.0)
                     drop_pct = max(0.0, 100.0 - efficiency_pct)
 
-                    self.sub_metric4_info.setText(f"Base: {self.baseline_ops:,} | Efi: {efficiency_pct:.1f}%")
+                    ops_base = f"{self.baseline_ops:,}" if self.baseline_ops else "--"
+                    self.sub_metric4_info.setText(f"Base: {ops_base} | Efi: {efficiency_pct:.1f}%")
 
                     freq_diff_text = ""
                     if self.baseline_freq and cur_freq_ghz:
@@ -3124,6 +3135,7 @@ class ThermalCpuStressTab(QWidget):
         self.seconds_elapsed = 0
         self.baseline_ops = None
         self.baseline_freq = None
+        self._freq_samples.clear()
         self.baseline_temp = None
         self.peak_temp = 0.0
         self.prev_total_ops = 0

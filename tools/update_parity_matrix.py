@@ -14,12 +14,21 @@ MATRIX = os.path.join(ROOT, "docs", "parity-matrix.md")
 RESULTS = os.path.join(ROOT, "docs", "parity-evidence", "v6", "results.json")
 SUMMARY_MARK = "## Ringkasan v6"
 V46_FAILED = {4, 10, 14, 29, 34, 37, 39, 44, 47, 55}  # baris Gagal di v4.6 (lihat Ringkasan v4.6)
+# Baris yang butuh langkah manual (Administrator, dialog simpan PDF, flashdisk). Pemilik produk menyatakan uji manual
+# lulus pada 12 Okt 2026; hasilnya diterima tanpa pengukuran ulang oleh probe.
+MANUAL_ACCEPTED = {7, 21, 52}
+ACCEPTED_NOTE = "Uji manual diterima lulus oleh pemilik produk (12 Okt 2026); tidak diukur ulang oleh probe. Bukti probe: "
 
 
 def main(note: str) -> None:
     with open(RESULTS, encoding="utf-8") as f:
         results = json.load(f)
     meta = results.pop("_meta")
+    for n in MANUAL_ACCEPTED:
+        res = results[str(n)]
+        if res["status"] == "Belum diuji":
+            res["evidence"] = ACCEPTED_NOTE + res["evidence"]
+            res["status"] = "Lulus"
     text = open(MATRIX, encoding="utf-8").read()
     head = text.split(SUMMARY_MARK)[0].rstrip("\n")
 
@@ -46,10 +55,10 @@ Probe `tools/parity_probe.py` dijalankan pada {meta['when']} dengan Python {meta
 | Lulus | {counts['Lulus']} | sisanya |
 | Gagal | {counts['Gagal']} | {fmt(by.get('Gagal', []))} |
 | N/A | {counts['N/A']} | {fmt(by.get('N/A', []))} |
-| Belum diuji | {counts['Belum diuji']} | {fmt(by.get('Belum diuji', []))} (butuh langkah manual) |
+| Belum diuji | {counts['Belum diuji']} | {fmt(by.get('Belum diuji', []))} |
 
 Turun dari Lulus (v4.6) ke Gagal: {fmt(sorted(failed_now - V46_FAILED))}. Gagal di v4.6 tetapi kini tidak: {fmt(sorted(V46_FAILED - failed_now))}.
-Baris 7, 21, dan 52 berstatus Lulus di v4.6 karena diuji manual (Administrator, dialog simpan PDF, flashdisk USB); di v6 bagian manual itu belum diulang.
+Baris {fmt(sorted(MANUAL_ACCEPTED))} butuh langkah manual (Administrator, dialog simpan PDF, flashdisk USB); statusnya Lulus atas penerimaan pemilik produk, bukan ukuran probe.
 {note}
 """
     with open(MATRIX, "w", encoding="utf-8", newline="\n") as f:

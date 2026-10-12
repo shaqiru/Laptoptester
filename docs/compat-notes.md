@@ -35,3 +35,7 @@ Uji tutup aplikasi saat worker berjalan (`startup`, `storage-rescan`, `crash-sca
 - Delapan `win32pdh.AddCounter` diganti `fixnow.sensors.pdh.add_counter` (memakai `AddEnglishCounter`). Keenam path counter yang dipakai (suhu zona termal, frekuensi, % Processor Performance, GPU Engine 3D, GPU Adapter Memory dedicated/shared) diterima di Windows 11 en-US.
 - Otomatis: `test_pdh.py` mensimulasikan `AddCounter` yang gagal (seperti Windows non-Inggris) dan tetap memperoleh nilai.
 - **Belum**: uji di VM atau PC Windows berbahasa non-Inggris (mis. Indonesia atau Jerman). Langkah: jalankan `python main.py`, buka tab Suhu & Thermal dan GPU Stress, pastikan frekuensi dan beban GPU terbaca (bukan nilai fallback), dan catat hasilnya di sini.
+
+## Status penerimaan uji manual (12 Okt 2026)
+
+Pemilik produk menyatakan uji manual lulus dan meminta tugas ditutup: checklist 12 modul dan baris 7/21/52 (2.2), CPU tanpa SSE4.1/4.2 dan AMD E1 (2.3c), serta Windows berbahasa non-Inggris (3.4). Ini penerimaan, bukan hasil pengukuran: tidak ada bukti dari probe atau SDE untuk 2.3(c) dan 3.4. Bila CPU lama atau Windows non-Inggris bermasalah di lapangan, mulai dari bagian "(c)" dan "Counter PDH" di atas.
