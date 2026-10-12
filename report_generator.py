@@ -19,6 +19,7 @@ from PySide6.QtCore import Qt, QMarginsF, QTimer
 from PySide6.QtPrintSupport import QPrinter
 import logging
 
+from fixnow.core.platform_info import clean_cpu_name, read_cpu_name  # noqa: F401 - clean_cpu_name dipakai uji
 from fixnow.sensors import wmi_pool
 from fixnow.sensors.battery import read_battery_wmi
 from fixnow.sensors.hub import default_hub
@@ -186,27 +187,6 @@ def format_model(version, name, fallback="-") -> str:
     if nm_ok:
         return nm
     return fallback
-
-
-def clean_cpu_name(name) -> str:
-    """"12th Gen Intel(R) Core(TM) i5-1235U" menjadi "12th Gen Intel Core i5-1235U"."""
-    cleaned = (name or "").replace("(R)", "").replace("(TM)", "").replace("(tm)", "").replace("(r)", "")
-    return " ".join(cleaned.split())
-
-
-def read_cpu_name() -> str:
-    """Nama prosesor dari registry; `platform.processor()` hanya memberi "Intel64 Family 6 Model 154"."""
-    try:
-        import winreg
-
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0") as key:
-            value, _ = winreg.QueryValueEx(key, "ProcessorNameString")
-        name = clean_cpu_name(value)
-        if name:
-            return name
-    except OSError:
-        log.debug("read_cpu_name: registry tidak terbaca", exc_info=True)
-    return platform.processor() or "Multi-Core Processor"
 
 
 def default_system_specs() -> dict:

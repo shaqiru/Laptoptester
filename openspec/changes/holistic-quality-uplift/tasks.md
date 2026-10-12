@@ -34,10 +34,10 @@ Aturan kerja untuk semua kelompok: semua penulisan hanya di `FixNowDiagnostic-V5
 
 ## 4. Kompatibilitas Platform (Fase 3)
 
-- [ ] 4.1 Implementasikan probe OpenGL (D6) dan nonaktifkan GPU Stress dengan penjelasan bila tidak memadai; verifikasi uji dengan fake probe gagal (tombol nonaktif, tanpa crash) dan uji manual dengan `QT_OPENGL=software` atau driver dasar
+- [x] 4.1 Implementasikan probe OpenGL (D6) dan nonaktifkan GPU Stress dengan penjelasan bila tidak memadai; verifikasi uji dengan fake probe gagal (tombol nonaktif, tanpa crash) dan uji manual dengan `QT_OPENGL=software` atau driver dasar
 - [ ] 4.2 Ganti `uac_admin` dengan manifest `asInvoker`; tambahkan `availability().needs_admin` dan penanda "Butuh Administrator" pada tab terkait; verifikasi uji manual dari akun non-admin bahwa modul non-admin berfungsi penuh dan tombol jalankan ulang bekerja
 - [ ] 4.3 Evaluasi driver sensor: pindai rilis LibreHardwareMonitor terbaru dan konfigurasi tanpa driver kernel dengan Microsoft Defender; pilih opsi (a) atau (b) dari D6 dan dokumentasikan di `docs/sensor-driver.md`; verifikasi pemindaian Defender atas folder `_lhm_lib` terpilih tanpa deteksi
-- [ ] 4.4 Tambahkan `core/platform_info.py` yang mencatat versi/bahasa Windows, CPU, GPU, RAM ke log saat start; verifikasi baris log muncul sekali per start
+- [x] 4.4 Tambahkan `core/platform_info.py` yang mencatat versi/bahasa Windows, CPU, GPU, RAM ke log saat start; verifikasi baris log muncul sekali per start
 - [ ] 4.5 Turunkan ukuran minimum jendela, bungkus konten tab dengan `QScrollArea`, padatkan tinggi item sidebar; verifikasi screenshot pada 1366x768 @100% dan @125% (via `QT_SCALE_FACTOR`) tersimpan di `docs/screenshots/` dengan jendela utuh di area kerja
 - [ ] 4.6 Ukur waktu start dan memori siaga pada build `--onedir` di perangkat paling lemah yang tersedia; verifikasi hasil memenuhi target spec (10 detik, 300 MB) atau selisihnya dicatat beserta rencana perbaikan di `docs/compat-notes.md`
 

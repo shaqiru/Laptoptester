@@ -10,6 +10,8 @@ import sys
 
 from fixnow.__version__ import __version__, APP_ID
 from fixnow.core.logging_setup import ErrorReporter, install_excepthooks, setup_logging
+from fixnow.core.platform_info import log_platform_info
+from fixnow.core.gl_probe import GlProbeResult, probe_opengl
 from fixnow.core.paths import logs_dir
 from fixnow.sensors.hub import BATTERY, CPU_FREQ, THERMAL, default_hub
 from fixnow.sensors.thermal import BackgroundHardwareMonitor, RobustThermalReader, _is_admin, _try_msacpi_admin  # noqa: F401
@@ -3261,8 +3263,12 @@ class GpuStressCanvas(QOpenGLWidget):
     Renders rotating multi-faceted geometry with lighting, depth-buffer sorting,
     and a real-time HUD with FPS, frame-times, and polygon metrics.
     """
+    # Dipancarkan sekali bila inisialisasi atau penggambaran OpenGL gagal; tab menghentikan uji dan menampilkan pesan.
+    render_failed = Signal(str)
+
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._failed = False
         # Disable VSync on Qt surface format level to allow uncapped rendering
         fmt = QSurfaceFormat()
         fmt.setSwapInterval(0)
@@ -3310,7 +3316,22 @@ class GpuStressCanvas(QOpenGLWidget):
                 _gl.glVertex3f((R + r * cv2) * cu1, (R + r * cv2) * su1, r * sv2)
         _gl.glEnd()
 
+    def _guard(self, fn):
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001 - kegagalan driver tidak boleh menjatuhkan aplikasi; dicatat dan dilaporkan
+            self._failed = True
+            log.error("Rendering OpenGL gagal di %s", fn.__name__, exc_info=True)
+            self.render_failed.emit(f"{type(e).__name__}: {e}")
+
     def initializeGL(self):
+        self._guard(self._initialize_gl)
+
+    def paintGL(self):
+        if not self._failed:
+            self._guard(self._paint_gl)
+
+    def _initialize_gl(self):
         # Disable VSync at Windows OpenGL driver level (WGL extension)
         try:
             proc = _gl.wglGetProcAddress(b"wglSwapIntervalEXT")
@@ -3358,7 +3379,7 @@ class GpuStressCanvas(QOpenGLWidget):
         _gl.glFrustum(-top * aspect, top * aspect, -top, top, 0.1, 100.0)
         _gl.glMatrixMode(0x1700)
 
-    def paintGL(self):
+    def _paint_gl(self):
         _gl.glClear(0x00004000 | 0x00000100)
         _gl.glLoadIdentity()
         _gl.glTranslatef(0.0, 0.0, -3.8)
@@ -3425,6 +3446,22 @@ class GpuStressCanvas(QOpenGLWidget):
         painter.end()
 
 
+class UnavailableGpuCanvas(QLabel):
+    """Pengganti kanvas 3D saat OpenGL tidak memadai: menampilkan penjelasan, API sama dengan `GpuStressCanvas`."""
+
+    def __init__(self, message: str, parent=None):
+        super().__init__(message, parent)
+        self.setWordWrap(True)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setStyleSheet("background-color: #F8FAFC; color: #B45309; font-size: 13px; font-weight: 600; "
+                           "border: 1px dashed #CBD5E1; border-radius: 8px; padding: 24px;")
+        self.intensity = 1
+        self.is_stressing = False
+        self.renderer_name = ""
+        self.fps = 0.0
+        self.frame_time_ms = 0.0
+
+
 class GpuFullscreenDialog(QDialog):
     """
     Borderless Fullscreen 3D Viewport to inspect graphical rendering,
@@ -3483,9 +3520,12 @@ class GpuStressTesterTab(QWidget):
     3. Throttling and graphical stability detection.
     4. Emergency safety cutoff at >= 92°C to prevent hardware damage.
     """
-    def __init__(self, sensor_hub=None):
+    def __init__(self, sensor_hub=None, gl_probe=None):
         super().__init__()
         self.hub = sensor_hub or default_hub()
+        # Kemampuan OpenGL diperiksa sebelum kanvas 3D dibuat (probe dapat diganti untuk uji).
+        self.gl = (gl_probe or probe_opengl)()
+        self._gl_failed = False
 
         self.is_stress_running = False
         self.seconds_elapsed = 0
@@ -3729,7 +3769,11 @@ class GpuStressTesterTab(QWidget):
         cc_layout.setContentsMargins(10, 10, 10, 10)
         cc_layout.setSpacing(8)
 
-        self.canvas = GpuStressCanvas()
+        if self.gl.ok:
+            self.canvas = GpuStressCanvas()
+            self.canvas.render_failed.connect(self._on_render_failed)
+        else:
+            self.canvas = UnavailableGpuCanvas(self.gl.user_message())
         self.canvas.setMinimumHeight(240)
         self.canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.canvas.renderer_name = self._gpu_name()
@@ -3819,6 +3863,12 @@ class GpuStressTesterTab(QWidget):
         """)
         self.btn_toggle.clicked.connect(self.toggle_stress_test)
         c_layout.addWidget(self.btn_toggle)
+        if not self.gl.ok:
+            # OpenGL tidak memadai: uji 3D dinonaktifkan; penjelasan ada di kanvas dan tooltip.
+            self.btn_toggle.setEnabled(False)
+            self.btn_toggle.setToolTip(self.gl.user_message())
+            self.btn_fullscreen.setEnabled(False)
+
 
         layout.addWidget(ctrl_card)
         layout.addStretch()
@@ -3829,7 +3879,22 @@ class GpuStressTesterTab(QWidget):
     def _on_intensity_changed(self, index: int):
         self.canvas.intensity = index
 
+    def _gpu_stress_allowed(self) -> bool:
+        return self.gl.ok and not self._gl_failed
+
+    def _on_render_failed(self, message: str):
+        """Konteks OpenGL gagal saat berjalan: hentikan uji, tampilkan pesan, aplikasi tetap hidup."""
+        self._gl_failed = True
+        log.error("GPU Stress dihentikan: rendering OpenGL gagal (%s)", message)
+        self.stop_stress_test(completed_normally=False)
+        self.btn_toggle.setEnabled(False)
+        self.btn_fullscreen.setEnabled(False)
+        self.lbl_verdict_banner.setText("⚠️ Rendering 3D gagal, uji dihentikan. Detail tersimpan di log; perbarui driver grafis lalu buka ulang aplikasi.")
+        self.lbl_verdict_banner.setStyleSheet("background-color: #FEF2F2; color: #DC2626; font-size: 12px; font-weight: 700; padding: 10px 14px; border: 2px solid #EF4444; border-radius: 6px;")
+
     def _open_fullscreen(self):
+        if not self._gpu_stress_allowed():
+            return
         dlg = GpuFullscreenDialog(
             intensity=self.canvas.intensity,
             is_stressing=self.is_stress_running,
@@ -3858,6 +3923,8 @@ class GpuStressTesterTab(QWidget):
             self.start_stress_test()
 
     def start_stress_test(self):
+        if not self._gpu_stress_allowed():
+            return
         dur_map = {0: 30, 1: 60, 2: 180, 3: 300, 4: 0}
         self.total_duration = dur_map.get(self.combo_duration.currentIndex(), 30)
 
@@ -6728,6 +6795,7 @@ def main():
     app.setStyleSheet(MODERN_STYLE)
 
     log_path = setup_logging()
+    log_platform_info()
     logging.getLogger('fixnow').info('FixNow Diagnostics v%s dimulai, log: %s', __version__, log_path)
     reporter = ErrorReporter()
     install_excepthooks(reporter)
