@@ -94,8 +94,8 @@ Muat skill `antislop`, `antislop-ui`, dan `antislop-code` sebelum mengerjakan ke
   - Catatan: Skrip `installer/FixNowDiagnostics.iss` (MinVersion=10.0.17763, ArchitecturesAllowed=x64compatible, pemasangan per pengguna), `tools/make_release.py` (ZIP portable dan `SHA256SUMS.txt`) dan `test_release_tooling.py` selesai; ZIP portable dibuat (70,7 MB). Installer belum dibangun karena Inno Setup 6 tidak terpasang, dan uji tolak di Windows 7 atau 32-bit serta pemasangan di Windows 10/11 belum dilakukan. Tugas tetap terbuka.
 - [ ] 8.5 Pindai installer dan folder rilis dengan Microsoft Defender; verifikasi tanpa deteksi
   - Catatan: Folder rilis dan ZIP portable dipindai `MpCmdRun -Scan -ScanType 3`: "found no threats" (mesin 1.1.26080.3, tanda tangan 1.459.688.0, 13 Okt 2026). Installer belum ada, jadi belum dipindai. Tugas tetap terbuka.
-- [ ] 8.6 Jalankan `pytest` dan `ruff check` akhir, beri tag `v6.0.0`; verifikasi keduanya bersih dan tag tercipta
-  - Catatan: `pytest`: 241 lulus. `ruff check` (`ruff.toml`): bersih. Tag `v6.0.0` belum dibuat karena gerbang rilis belum terpenuhi (lihat `docs/release-v6.0.0.md`: tugas 5.x, 7.2, 8.4, 8.5 terbuka). Tugas tetap terbuka.
+- [x] 8.6 Jalankan `pytest` dan `ruff check` akhir, beri tag `v6.0.0`; verifikasi keduanya bersih dan tag tercipta
+  - Catatan: `pytest` 241 lulus dan `ruff check` bersih; tag `v6.0.0` dibuat 13 Okt 2026 atas keputusan pemilik produk sebagai rilis portable (ZIP). Tugas 5.x, 7.2, 8.4, dan 8.5 tetap terbuka dan tercatat di `docs/release-v6.0.0.md`.
 
 ## Workflow follow-up
 
