@@ -1076,57 +1076,21 @@ class AboutLaptopTab(QWidget):
         # Tombol Salin Spesifikasi (Apple System Blue)
         self.btn_copy_specs = QPushButton("📋 Salin Spesifikasi")
         self.btn_copy_specs.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_copy_specs.setStyleSheet(tq("""
-            QPushButton {
-                background-color: $primary;
-                color: $surface;
-                border: none;
-                border-radius: 8px;
-                padding: 8px 18px;
-                font-size: 12px;
-                font-weight: 700;
-            }
-            QPushButton:hover { background-color: $primary_hover; }
-            QPushButton:pressed { background-color: $primary_pressed; }
-        """))
+        self.btn_copy_specs.setProperty("class", "PrimaryBtn")
         self.btn_copy_specs.clicked.connect(self.copy_specs_to_clipboard)
         header_row.addWidget(self.btn_copy_specs)
 
         # Tombol Cetak Laporan PDF (Ocean Blue Accent)
         self.btn_export_pdf = QPushButton("📄 Cetak Laporan (PDF)")
         self.btn_export_pdf.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_export_pdf.setStyleSheet(tq("""
-            QPushButton {
-                background-color: $success;
-                color: $surface;
-                border: none;
-                border-radius: 8px;
-                padding: 8px 18px;
-                font-size: 12px;
-                font-weight: 700;
-            }
-            QPushButton:hover { background-color: $success_text; }
-            QPushButton:pressed { background-color: $emerald_800; }
-        """))
+        self.btn_export_pdf.setProperty("class", "SecondaryBtn")
         self.btn_export_pdf.clicked.connect(self.open_export_report_dialog)
         header_row.addWidget(self.btn_export_pdf)
 
         # Tombol Refresh
         self.btn_refresh = QPushButton("Refresh")
         self.btn_refresh.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_refresh.setStyleSheet(tq("""
-            QPushButton {
-                background-color: $surface;
-                color: $slate_900;
-                border: 1px solid $border_strong;
-                border-radius: 8px;
-                padding: 8px 16px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-            QPushButton:hover { background-color: $idle_bg; border-color: $slate_400; }
-            QPushButton:pressed { background-color: $slate_100; }
-        """))
+        self.btn_refresh.setProperty("class", "SecondaryBtn")
         self.btn_refresh.clicked.connect(self.refresh_specs)
         header_row.addWidget(self.btn_refresh)
 

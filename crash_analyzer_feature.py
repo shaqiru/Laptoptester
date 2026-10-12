@@ -32,6 +32,7 @@ import logging
 from fixnow.core.elevation import Availability, is_admin
 from fixnow.ui.admin_banner import AdminNeededBanner
 from fixnow.ui.theme import tq
+from fixnow.ui.widgets import set_state
 
 log = logging.getLogger("fixnow.crash")
 
@@ -1710,20 +1711,10 @@ class CrashAnalyzerTab(QWidget):
         btn_row.addStretch()
 
         self.btn_simulate_crash = QPushButton("💥 Simulasi BSOD (Crash Test)")
-        self.btn_simulate_crash.setProperty("class", "DangerBtn")
+        # Aksi berisiko tetap berwarna bahaya, tetapi bukan aksi utama kartu (aksi utama: Scan & Analisis).
+        self.btn_simulate_crash.setProperty("class", "SecondaryBtn")
+        set_state(self.btn_simulate_crash, "danger")
         self.btn_simulate_crash.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_simulate_crash.setStyleSheet(tq("""
-            QPushButton {
-                background-color: $danger;
-                color: $surface;
-                border: none;
-                border-radius: 6px;
-                padding: 8px 16px;
-                font-size: 12px;
-                font-weight: 700;
-            }
-            QPushButton:hover { background-color: $danger_hover; }
-        """))
         # Sesuai requirement: memicu crash instan tanpa konfirmasi tambahan
         self.btn_simulate_crash.clicked.connect(self.on_simulate_crash_clicked)
         btn_row.addWidget(self.btn_simulate_crash)

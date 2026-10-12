@@ -5025,32 +5025,11 @@ class SQLDiskMarkWidget(QFrame):
         top_bar = QHBoxLayout()
         top_bar.setSpacing(8)
 
-        # Big "All" Green Button
-        self.btn_all = QPushButton("All")
-        self.btn_all.setFixedSize(92, 36)
+        # Satu-satunya aksi utama di kartu ini; sub-uji di bawah bergaya sekunder.
+        self.btn_all = QPushButton("Mulai Tes")
+        self.btn_all.setProperty("class", "PrimaryBtn")
+        self.btn_all.setFixedSize(104, 36)
         self.btn_all.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_all.setStyleSheet(tq("""
-            QPushButton {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $green_300, stop:0.5 $green_500, stop:1 $green_600);
-                color: $green_950;
-                font-size: 15px;
-                font-weight: 800;
-                border: 1px solid $green_700;
-                border-radius: 4px;
-            }
-            QPushButton:hover {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $success_border, stop:0.5 $emerald_400, stop:1 $emerald_500);
-            }
-            QPushButton:pressed {
-                background-color: $green_700;
-                color: $surface;
-            }
-            QPushButton:disabled {
-                background-color: $border;
-                color: $slate_400;
-                border: 1px solid $border_strong;
-            }
-        """))
         self.btn_all.clicked.connect(lambda: self.start_tests(['SEQ1M_Q8T1', 'SEQ1M_Q1T1', 'RND4K_Q32T1', 'RND4K_Q1T1']))
         top_bar.addWidget(self.btn_all)
 
@@ -5085,6 +5064,7 @@ class SQLDiskMarkWidget(QFrame):
 
         # Stop Button
         self.btn_stop = QPushButton("Stop")
+        self.btn_stop.setProperty("class", "SecondaryBtn")
         self.btn_stop.setFixedSize(65, 34)
         self.btn_stop.setEnabled(False)
         self.btn_stop.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -5115,41 +5095,27 @@ class SQLDiskMarkWidget(QFrame):
 
         # 4 Test Rows:
         self.rows = [
-            ("SEQ1M_Q8T1", "SEQ1M\nQ8T1"),
-            ("SEQ1M_Q1T1", "SEQ1M\nQ1T1"),
-            ("RND4K_Q32T1", "RND4K\nQ32T1"),
-            ("RND4K_Q1T1", "RND4K\nQ1T1")
+            ("SEQ1M_Q8T1", "Sekuensial\nantrean 8"),
+            ("SEQ1M_Q1T1", "Sekuensial\nantrean 1"),
+            ("RND4K_Q32T1", "Acak 4K\nantrean 32"),
+            ("RND4K_Q1T1", "Acak 4K\nantrean 1"),
         ]
+        # Nama teknis uji ada di tooltip tombol, bukan di label utama.
+        self.row_tooltips = {
+            "SEQ1M_Q8T1": "SEQ1M Q8T1: baca/tulis berurutan blok 1 MiB, antrean 8, 1 thread",
+            "SEQ1M_Q1T1": "SEQ1M Q1T1: baca/tulis berurutan blok 1 MiB, antrean 1, 1 thread",
+            "RND4K_Q32T1": "RND4K Q32T1: baca/tulis acak blok 4 KiB, antrean 32, 1 thread",
+            "RND4K_Q1T1": "RND4K Q1T1: baca/tulis acak blok 4 KiB, antrean 1, 1 thread",
+        }
 
         self.row_widgets = {}
 
         for row_idx, (key, label_txt) in enumerate(self.rows, start=1):
             btn = QPushButton(label_txt)
-            btn.setFixedSize(92, 56)
+            btn.setProperty("class", "SecondaryBtn")
+            btn.setToolTip(self.row_tooltips[key])
+            btn.setFixedSize(112, 56)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setStyleSheet(tq("""
-                QPushButton {
-                    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $green_200, stop:0.5 $green_400, stop:1 $green_500);
-                    color: $green_950;
-                    font-size: 12px;
-                    font-weight: 800;
-                    border: 1px solid $green_600;
-                    border-radius: 4px;
-                    text-align: center;
-                }
-                QPushButton:hover {
-                    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $green_100, stop:0.5 $green_300, stop:1 $green_400);
-                }
-                QPushButton:pressed {
-                    background-color: $green_700;
-                    color: $surface;
-                }
-                QPushButton:disabled {
-                    background-color: $border;
-                    color: $slate_400;
-                    border: 1px solid $border_strong;
-                }
-            """))
             btn.clicked.connect(lambda checked, k=key: self.start_tests([k]))
 
             box_read = QLabel("0.00")
@@ -5344,7 +5310,7 @@ class SQLDiskMarkWidget(QFrame):
 
     def _reset_controls(self):
         self.btn_all.setEnabled(True)
-        self.btn_all.setText("All")
+        self.btn_all.setText("Mulai Tes")
         self.btn_stop.setEnabled(False)
         self.cmb_size.setEnabled(True)
         self.cmb_drive.setEnabled(True)
