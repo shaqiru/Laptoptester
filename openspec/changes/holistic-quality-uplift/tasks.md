@@ -8,7 +8,7 @@ Aturan kerja untuk semua kelompok: semua penulisan hanya di `FixNowDiagnostic-V5
 - [x] 1.2 Buat venv Python 3.12 x64, `requirements.txt` sementara (PyQt6 + psutil, WMI, pywin32, pythonnet, clr_loader) dan `requirements-dev.txt` (pytest, pytest-qt, ruff, pyinstaller); verifikasi `python main.py` membuka aplikasi dari folder baru
   - Catatan: venv memakai Python 3.14.7 x64 atas keputusan pemilik produk (3.12 tidak terpasang); D2 perlu diperbarui.
 - [x] 1.3 Tambahkan `conftest.py` (offscreen QPA, satu `QApplication`) dan `pytest.ini`; verifikasi `pytest` menjalankan lima suite warisan dan semuanya lulus, catat jumlah tes baseline
-- [ ] 1.4 Jalankan `git init`, buat `.gitignore` (`build/`, `dist/`, `__pycache__/`, `*.tmp`, `.venv/`), commit, beri tag `baseline-v4.6`; verifikasi `git status` bersih dan tag ada
+- [x] 1.4 Jalankan `git init`, buat `.gitignore` (`build/`, `dist/`, `__pycache__/`, `*.tmp`, `.venv/`), commit, beri tag `baseline-v4.6`; verifikasi `git status` bersih dan tag ada
 - [ ] 1.5 Buat `docs/parity-matrix.md` berisi setiap requirement dan scenario dari 7 spec utama, dengan kolom cara verifikasi dan status v4.6; isi status v4.6 lewat uji manual satu kali di laptop pengembang; verifikasi jumlah baris sama dengan jumlah scenario di `openspec/specs/`
 
 ## 2. Migrasi PySide6 (Fase 1)
