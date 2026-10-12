@@ -168,27 +168,43 @@ def r2():
 
 @row(3)
 def r3():
+    import win32pdh
+    from fixnow.sensors.pdh import add_counter
+
     reader = main.DynamicCpuFrequencyReader()
-    idle = []
-    for _ in range(4):
+    # Pembanding independen: query PDH sendiri atas counter yang sama dengan Task Manager (% Processor Performance).
+    q = win32pdh.OpenQuery()
+    c = add_counter(q, r"\Processor Information(_Total)\% Processor Performance")
+    win32pdh.CollectQueryData(q)
+
+    def sample():
         time.sleep(0.5)
-        idle.append(reader.get_current_ghz())
+        win32pdh.CollectQueryData(q)
+        pct = win32pdh.GetFormattedCounterValue(c, win32pdh.PDH_FMT_DOUBLE)[1]
+        return reader.get_current_ghz(), reader.base_mhz * pct / 100.0 / 1000.0
+
+    idle = [sample() for _ in range(4)]
     # Proses terpisah agar beban tidak dibatasi GIL.
     procs = [subprocess.Popen([sys.executable, "-c", "while True: pass"]) for _ in range(os.cpu_count() or 4)]
     try:
         time.sleep(1.5)
-        load = []
-        for _ in range(4):
-            time.sleep(0.5)
-            load.append(reader.get_current_ghz())
+        load = [sample() for _ in range(4)]
     finally:
-        for p in procs:
-            p.kill()
-    ok = all(0.3 <= v <= 6.5 for v in idle + load) and max(load) > max(idle)
+        for pr in procs:
+            pr.kill()
+        win32pdh.CloseQuery(q)
+    pairs = idle + load
+    in_range = all(0.3 <= got <= 6.5 for got, _ in pairs)
+    # Spec: konsisten dengan Task Manager dalam 10%. Dua pembacaan berselang milidetik; cukup 6 dari 8 yang cocok.
+    close = sum(1 for got, exp in pairs if exp > 0 and abs(got - exp) / exp <= 0.10)
+    ok = in_range and close >= 6
+    gi = [g for g, _ in idle]
+    gl = [g for g, _ in load]
     return (LULUS if ok else GAGAL), (
-        f"Idle {min(idle):.2f}-{max(idle):.2f} GHz, beban {len(procs)} proses {min(load):.2f}-{max(load):.2f} GHz. "
-        "Rumus memakai counter `% Processor Performance` yang sama dengan Task Manager; perbandingan berdampingan "
-        "dengan Task Manager tidak dilakukan")
+        f"Idle {min(gi):.2f}-{max(gi):.2f} GHz, beban {len(procs)} proses {min(gl):.2f}-{max(gl):.2f} GHz; "
+        f"{close}/8 sampel dalam 10% dari hitungan independen base x % Processor Performance (counter yang sama dengan "
+        "Task Manager). Frekuensi di bawah beban dapat lebih rendah dari idle bila CPU dibatasi panas atau daya; "
+        "perbandingan berdampingan dengan Task Manager tidak dilakukan")
 
 
 @row(4)
