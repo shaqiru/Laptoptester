@@ -1,0 +1,42 @@
+"""Satu-satunya tempat yang memetakan hasil pengukuran ke state semantik.
+
+Tab Thermal, GPU, dan TEST 24 JAM mengklasifikasikan suhu lewat sini, sehingga pembacaan yang sama selalu
+mendapat gaya yang sama.
+"""
+from __future__ import annotations
+
+# (mulai peringatan, mulai bahaya) dalam derajat Celsius
+TEMP_THRESHOLDS = {
+    "cpu": (60.0, 88.0),
+    "gpu": (65.0, 88.0),
+}
+
+
+def temp_state(temp_c: float | None, kind: str = "cpu", ambient: bool = False) -> str:
+    """State untuk pembacaan suhu. Sensor suhu ruangan (ambient) tidak pernah dianggap mengkhawatirkan."""
+    if temp_c is None or ambient:
+        return "idle"
+    warn, danger = TEMP_THRESHOLDS[kind]
+    if temp_c >= danger:
+        return "danger"
+    if temp_c >= warn:
+        return "warning"
+    return "success"
+
+
+def percent_state(pct: float, warn: float = 50.0, danger: float = 80.0) -> str:
+    """State untuk persentase yang makin tinggi makin buruk (mis. level mikrofon)."""
+    if pct > danger:
+        return "danger"
+    if pct > warn:
+        return "warning"
+    return "success"
+
+
+def health_state(health_pct: float) -> str:
+    """State untuk kesehatan baterai atau drive (persentase tinggi = baik)."""
+    if health_pct >= 80:
+        return "success"
+    if health_pct >= 60:
+        return "warning"
+    return "danger"
