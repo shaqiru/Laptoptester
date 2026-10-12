@@ -7290,6 +7290,10 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         if hasattr(self, 'tab_storage'):
             self.tab_storage.stop_benchmark()
+            # PySide6 membongkar QThread yang masih berjalan saat interpreter keluar sehingga proses crash.
+            scan = getattr(self.tab_storage, 'scan_worker', None)
+            if scan is not None and scan.isRunning():
+                scan.wait(3000)
         if hasattr(self, 'tab_speaker') and hasattr(self.tab_speaker, 'sound_engine'):
             self.tab_speaker.sound_engine.stop()
         if hasattr(self, 'bg_monitor'):
