@@ -120,7 +120,7 @@ def tokenize_source(src: str) -> tuple[str, int, list[str]]:
         if "$" in seg:
             warnings.append(f"baris {node.lineno}: string memuat '$', lewati")
             continue
-        new_seg = HEX.sub(lambda m: "$" + _name_for(m.group(0), seg[:m.start()]), seg)
+        new_seg = HEX.sub(lambda m, seg=seg: "$" + _name_for(m.group(0), seg[:m.start()]), seg)
         edits.append((a, b, f"tq({new_seg})"))
     for a, b, text in sorted(edits, reverse=True):
         src = src[:a] + text + src[b:]

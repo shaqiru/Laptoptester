@@ -197,12 +197,12 @@
  "40": {
   "status": "Lulus",
   "evidence": "Thermal \"● Siap Diuji\", GPU \"● Siap Diuji\", badge \"Status: Standby\", tanpa kalimat instruksi",
-  "seconds": 0.08
+  "seconds": 0.15
  },
  "41": {
   "status": "Lulus",
-  "evidence": "Suhu tiruan 96°C saat stress: stress berhenti, banner \"⚠️ PROTEKSI DARURAT: S...\" border 2px merah",
-  "seconds": 0.06
+  "evidence": "Suhu tiruan 96°C saat stress: stress berhenti, banner \"⚠️ PROTEKSI DARURAT: S...\" bergaya bahaya tebal (state=danger, emphasis=strong)",
+  "seconds": 0.05
  },
  "42": {
   "status": "Lulus",
@@ -307,6 +307,6 @@
  "_meta": {
   "python": "3.14.7",
   "admin": false,
-  "when": "2026-10-13 02:37"
+  "when": "2026-10-13 02:50"
  }
 }

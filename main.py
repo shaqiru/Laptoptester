@@ -5,14 +5,13 @@ Designed for Windows 10/11 with Modern Dark Fluent UI.
 """
 
 import logging
-from fixnow.sensors.pdh import add_counter
 import sys
 
 from fixnow.__version__ import __version__, APP_ID
 from fixnow.core.logging_setup import ErrorReporter, install_excepthooks, setup_logging
 from fixnow.core.platform_info import log_platform_info
 from fixnow.core.elevation import Availability, is_admin
-from fixnow.core.gl_probe import GlProbeResult, probe_opengl
+from fixnow.core.gl_probe import probe_opengl
 from fixnow.ui.admin_banner import AdminNeededBanner
 from fixnow.ui.qss import build_stylesheet
 from fixnow.ui.status import battery_level_state, drive_temp_state, health_state, percent_state, temp_state
@@ -44,7 +43,6 @@ import random
 import webbrowser
 import platform
 import winreg
-from datetime import datetime
 
 # GUI Framework: PySide6
 from PySide6.QtCore import Qt, QTimer, Signal, QSize, QEvent, QThread, QByteArray, QBuffer, QIODevice
@@ -53,7 +51,7 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QStackedWidget, QPushButton, QLabel, QFrame, QProgressBar,
     QGridLayout, QScrollArea, QSizePolicy, QDialog, QMessageBox,
-    QComboBox, QGraphicsDropShadowEffect, QCheckBox
+    QComboBox, QCheckBox
 )
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtMultimedia import (
@@ -211,7 +209,7 @@ class FixNowSoundEngine:
         if target_item:
             fname, full_path, dur = target_item
             try:
-                ret = self.winmm.mciSendStringA(f'open "{full_path}" type mpegvideo alias {self.alias}'.encode('utf-8'), buf, 256, 0)
+                self.winmm.mciSendStringA(f'open "{full_path}" type mpegvideo alias {self.alias}'.encode('utf-8'), buf, 256, 0)
                 if channel == "left":
                     self.winmm.mciSendStringA(f'setaudio {self.alias} left volume to 1000'.encode('utf-8'), buf, 256, 0)
                     self.winmm.mciSendStringA(f'setaudio {self.alias} right volume to 0'.encode('utf-8'), buf, 256, 0)
@@ -2601,7 +2599,7 @@ class ThermalCpuStressTab(QWidget):
             self.bar_temp.setValue(int(cur_t))
 
             if is_ambient:
-                self.sub_temp_info.setText(f"Suhu Ruangan (bukan CPU die)")
+                self.sub_temp_info.setText("Suhu Ruangan (bukan CPU die)")
                 self.lbl_sensor_source.setText(f"Sensor: {source_name}")
                 set_state(self.lbl_sensor_source, "warning", variant="source")
             else:
@@ -3561,7 +3559,7 @@ class GpuStressTesterTab(QWidget):
 
         if gpu_temp is not None:
             if is_ambient:
-                self.sub_gpu_temp.setText(f"Suhu Ruangan / Ambient (bukan GPU die)")
+                self.sub_gpu_temp.setText("Suhu Ruangan / Ambient (bukan GPU die)")
             else:
                 if gpu_temp < self.min_temp:
                     self.min_temp = gpu_temp
@@ -5315,7 +5313,7 @@ class SQLDiskMarkWidget(QFrame):
         self.cmb_size.setEnabled(True)
         self.cmb_drive.setEnabled(True)
         self.cmb_passes.setEnabled(True)
-        for k, (key, label_txt) in zip(self.row_widgets, self.rows):
+        for k, (_key, label_txt) in zip(self.row_widgets, self.rows, strict=False):
             self.row_widgets[k]["btn"].setEnabled(True)
             self.row_widgets[k]["btn"].setText(label_txt)
             self.row_widgets[k]["read"].setStyleSheet(self._score_box_style(active=False))
@@ -6163,6 +6161,12 @@ class MainWindow(QMainWindow):
 def main():
     # Enable High DPI Scaling on Windows
     os.environ["QT_AUTO_SCREEN_SCALE_FACTOR"] = "1"
+
+    # Pemeriksaan mandiri build: impor semua modul, berkas data, SensorHub; keluar tanpa membuka jendela.
+    if "--self-check" in sys.argv[1:]:
+        from fixnow.core.selfcheck import run_self_check
+        setup_logging()
+        sys.exit(run_self_check())
 
     # Check for experimental beta thermal flag
     try:

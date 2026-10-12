@@ -12,9 +12,9 @@ from datetime import datetime
 
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QFrame, QTextEdit, QMessageBox, QFileDialog, QScrollArea, QWidget
+    QFrame, QTextEdit, QMessageBox, QFileDialog, QWidget
 )
-from PySide6.QtGui import QTextDocument, QPageSize, QPageLayout, QIcon, QPixmap
+from PySide6.QtGui import QTextDocument, QPageSize, QPageLayout, QPixmap
 from PySide6.QtCore import Qt, QMarginsF, QTimer
 from PySide6.QtPrintSupport import QPrinter
 import logging

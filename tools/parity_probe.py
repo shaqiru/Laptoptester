@@ -836,12 +836,13 @@ def r41():
     fake = SensorSnapshot(cpu_temp=96.0, cpu_temp_source="CPU Package (tiruan)", is_ambient_only=False, cpu_ghz=3.0, ready=frozenset({"thermal"}))
     with mock.patch.object(t.hub, "snapshot", return_value=fake):
         t._on_dynamic_tick()
-    style = t.lbl_verdict_banner.styleSheet()
-    ok = not t.is_stress_running and t.lbl_verdict_banner.text().startswith("⚠️ PROTEKSI DARURAT") and "2px solid" in style and "#DC2626" in style
+    banner = t.lbl_verdict_banner
+    ok = (not t.is_stress_running and banner.text().startswith("⚠️ PROTEKSI DARURAT")
+          and banner.property("state") == "danger" and banner.property("emphasis") == "strong")
     if t.is_stress_running:
         t.stop_stress_test()
     t.monitor_timer.stop()
-    return (LULUS if ok else GAGAL), f"Suhu tiruan 96°C saat stress: stress {'berhenti' if ok else 'tetap berjalan'}, banner \"{t.lbl_verdict_banner.text()[:22]}...\" border 2px merah"
+    return (LULUS if ok else GAGAL), f"Suhu tiruan 96°C saat stress: stress {'berhenti' if ok else 'tetap berjalan'}, banner \"{t.lbl_verdict_banner.text()[:22]}...\" bergaya bahaya tebal (state=danger, emphasis=strong)"
 
 
 @row(42)

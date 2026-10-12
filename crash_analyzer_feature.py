@@ -13,15 +13,15 @@ import ctypes
 import subprocess
 import re
 from datetime import datetime
-from typing import Optional, Dict, Any, List, Union, Tuple
+from typing import Optional, Dict, Any, List, Union
 
 try:
     import winreg
 except ImportError:
     winreg = None
 
-from PySide6.QtCore import Qt, QTimer, Signal, QThread
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtCore import Qt, Signal, QThread
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QFrame,
     QTableWidget, QTableWidgetItem, QHeaderView, QScrollArea,
@@ -1120,7 +1120,7 @@ class MinidumpDecoder:
             # Parameter list: offset 40 adalah awal ExceptionInformation array (15 x uint64)
             params: List[int] = []
             param_offset = 40
-            for i in range(min(num_params, 4)):
+            for _ in range(min(num_params, 4)):
                 if param_offset + 8 <= len(stream_bytes):
                     p_val = struct.unpack("<Q", stream_bytes[param_offset:param_offset + 8])[0]
                     params.append(p_val)
@@ -1262,7 +1262,6 @@ $list | ConvertTo-Json -Compress
             for item in raw_list:
                 time_str = item.get("TimeCreated", "-")
                 event_id = item.get("Id", 0)
-                provider = item.get("ProviderName", "")
                 message = item.get("Message", "") or ""
 
                 if event_id == 1001:
@@ -1404,7 +1403,7 @@ class CrashSimulator:
             prev_priv = ctypes.c_bool()
 
             # 19 = SeShutdownPrivilege
-            res_priv = ntdll.RtlAdjustPrivilege(
+            ntdll.RtlAdjustPrivilege(
                 ctypes.c_ulong(19),
                 ctypes.c_bool(True),
                 ctypes.c_bool(False),

@@ -1,10 +1,7 @@
-import os
-import sys
 import time
 import unittest
 from PySide6.QtWidgets import QApplication
 
-import endurance_feature
 from endurance_feature import (
     WakeLockManager, SessionCheckpointManager, CrashDiagnosticService,
     SyntheticVideoCanvas, EnduranceTestTab

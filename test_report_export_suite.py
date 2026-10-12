@@ -93,7 +93,7 @@ class TestReportExportSuite(unittest.TestCase):
         # Bersihkan file pengujian
         try:
             os.remove(test_pdf_path)
-        except Exception:
+        except OSError:
             pass
 
     def test_04_dialog_and_ui_integration(self):
@@ -161,7 +161,7 @@ class TestReportExportSuite(unittest.TestCase):
 
         try:
             os.remove(test_pdf_path)
-        except Exception:
+        except OSError:
             pass
 
     def test_06_battery_health_and_cycle_count_accuracy(self):

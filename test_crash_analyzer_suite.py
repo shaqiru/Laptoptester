@@ -17,9 +17,7 @@ if TEST_DIR not in sys.path:
     sys.path.insert(0, TEST_DIR)
 
 from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import Qt
 
-import crash_analyzer_feature
 from crash_analyzer_feature import (
     BugCheckDatabase,
     MinidumpDecoder,

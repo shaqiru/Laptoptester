@@ -298,7 +298,7 @@ class RobustThermalReader:
                 temps_dict = psutil.sensors_temperatures()
                 if temps_dict:
                     all_c = []
-                    for name, entries in temps_dict.items():
+                    for entries in temps_dict.values():
                         for entry in entries:
                             if 10.0 <= entry.current <= 125.0:
                                 all_c.append(entry.current)

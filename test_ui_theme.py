@@ -1,6 +1,5 @@
 """Token desain, QSS global, state semantik, dan toast (tugas 6.2, 6.3, 6.5, 6.6)."""
 import pathlib
-import re
 
 import pytest
 from PySide6.QtCore import Qt
@@ -9,7 +8,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QWidget
 from fixnow.ui import theme
 from fixnow.ui.qss import build_base_stylesheet, build_stylesheet
 from fixnow.ui.status import health_state, percent_state, temp_state
-from fixnow.ui.theme import SEMANTIC, STATE_ICONS, STATE_LABELS, STATES, contrast_ratio, tq
+from fixnow.ui.theme import SEMANTIC, STATE_ICONS, STATE_LABELS, STATES, contrast_ratio
 from fixnow.ui.toast import FADE_MS, MAX_VISIBLE, VISIBLE_MS, show_toast
 from fixnow.ui.widgets import badge_text, set_badge, set_state
 

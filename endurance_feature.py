@@ -1,5 +1,4 @@
 import os
-import sys
 import json
 import time
 import math
@@ -11,7 +10,7 @@ import subprocess
 from datetime import datetime
 from typing import Optional, Dict, Any
 
-from PySide6.QtCore import Qt, QTimer, Signal, QPointF
+from PySide6.QtCore import Qt, QTimer, QPointF
 from PySide6.QtGui import QColor, QPainter, QBrush, QPen, QRadialGradient, QLinearGradient, QFont
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QFrame,

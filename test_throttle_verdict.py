@@ -27,7 +27,7 @@ class TestThrottleVerdict(unittest.TestCase):
         tab.workers = [{"ops": 0}]
         total = 0
         verdicts = []
-        for i, (ghz, ops) in enumerate(zip(freqs, ops_per_sec)):
+        for i, (ghz, ops) in enumerate(zip(freqs, ops_per_sec, strict=True)):
             total += ops
             tab.workers[0]["ops"] = total
             stale = ("cpu_freq",) if i in stale_at else ()

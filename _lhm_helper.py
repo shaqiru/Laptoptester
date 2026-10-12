@@ -1,7 +1,9 @@
 
-import sys, os, json
+import os
+import json
 try:
-    import clr_loader, pythonnet
+    import clr_loader
+    import pythonnet
     rt = clr_loader.get_netfx()
     pythonnet.set_runtime(rt)
     import clr
@@ -11,7 +13,7 @@ try:
         dll_path = os.path.join(os.getcwd(), '_lhm_lib', 'LibreHardwareMonitorLib.dll')
     
     clr.AddReference(dll_path)
-    from LibreHardwareMonitor.Hardware import Computer, SensorType
+    from LibreHardwareMonitor.Hardware import Computer
     
     computer = Computer()
     computer.IsCpuEnabled = True
@@ -31,5 +33,5 @@ try:
     
     computer.Close()
     print(json.dumps(result))
-except Exception as e:
+except Exception as e:  # noqa: BLE001 - skrip pembantu: apa pun galatnya dilaporkan sebagai JSON ke pemanggil
     print(json.dumps({'error': str(e)}))

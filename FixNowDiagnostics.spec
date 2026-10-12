@@ -20,9 +20,11 @@ a = Analysis(
         (str(ROOT / "fixnow_cat_final.png"), "."),
         (str(ROOT / "_lhm_lib"), "_lhm_lib"),
         (str(ROOT / "Suara"), "Suara"),
+        (str(ROOT / "licenses"), "licenses"),
     ],
     hiddenimports=[
         # Modul yang diimpor secara lazy; ditulis eksplisit agar PyInstaller tidak melewatkannya.
+        "fixnow.core.selfcheck",
         "report_generator",
         "endurance_feature",
         "about_laptop_feature",

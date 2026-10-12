@@ -1,0 +1,11 @@
+# Aturan dasar proyek (design D10): E, F, B, BLE001 (except Exception buta), S110 (except: pass diam).
+# Dikecualikan dengan alasan:
+#   E501  panjang baris: kode lama memakai baris panjang dan QSS inline; pemformat massal ditunda agar diff tetap terbaca
+#   E701/E702  beberapa pernyataan satu baris: gaya ringkas yang sudah ada di kode warisan
+#   E402  impor setelah sys.path/os.environ: perlu di skrip tools dan conftest (Qt harus dikonfigurasi lebih dulu)
+line-length = 140
+extend-exclude = [".venv", "build", "dist", "openspec", ".agents", "_lhm_lib", "docs"]
+
+[lint]
+select = ["E", "F", "B", "BLE001", "S110"]
+ignore = ["E501", "E701", "E702", "E402"]

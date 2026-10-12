@@ -6,7 +6,6 @@ Apple iOS / macOS Human Interface Guidelines (HIG) Inset Grouped List untuk tekn
 """
 
 import os
-import sys
 import time
 import struct
 import platform
@@ -38,8 +37,7 @@ from fixnow.__version__ import __version__
 from fixnow.sensors.hub import default_hub
 from fixnow.sensors.pdh import add_counter
 from fixnow.ui.toast import show_toast
-from PySide6.QtCore import Qt, QThread, Signal, QSize, QTimer
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QFrame,
     QScrollArea, QGridLayout, QLineEdit, QMessageBox, QApplication
@@ -143,7 +141,7 @@ def read_raw_smbios_tables() -> Dict[str, Any]:
             raw_strings = table[strings_start:strings_end-1].split(b'\x00')
             strings = [s.decode('latin-1', 'replace').strip() for s in raw_strings if s]
 
-            def get_str(str_idx: int) -> str:
+            def get_str(str_idx: int, strings=strings) -> str:
                 if 0 < str_idx <= len(strings):
                     return strings[str_idx - 1]
                 return ""

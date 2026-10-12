@@ -6,9 +6,7 @@ Fokus Pengujian: Fungsionalitas Modul & Kestabilan Sistem (Stability & Resilienc
 import os
 import sys
 import time
-import struct
 import tempfile
-import threading
 import unittest
 
 # Pastikan PySide6 berjalan dalam mode offscreen (headless) untuk testing otomatis
@@ -20,7 +18,6 @@ if TEST_DIR not in sys.path:
     sys.path.insert(0, TEST_DIR)
 
 from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QCloseEvent
 
 # Import komponen dari main.py
@@ -124,11 +121,11 @@ class TestFunctionalQA(unittest.TestCase):
             ("Crash Analyzer", main.CrashAnalyzerTab),
             ("About Laptop", main.AboutLaptopTab),
         ]
-        for name, cls in tabs:
+        for _name, cls in tabs:
             widget = cls()
             self.assertIsNotNone(widget)
             widget.deleteLater()
-        print(f"  [PASS] Instansiasi Seluruh 12 Tab UI Hardware Diagnostic Berhasil")
+        print("  [PASS] Instansiasi Seluruh 12 Tab UI Hardware Diagnostic Berhasil")
 
     def test_10_about_laptop_specifications(self):
         """Memastikan modul About Laptop mengumpulkan spesifikasi perangkat dan memformat teks clipboard."""
@@ -156,7 +153,7 @@ class TestFunctionalQA(unittest.TestCase):
         self.assertIsNotNone(tab.btn_copy_specs)
         tab.stop_worker()
         tab.deleteLater()
-        print(f"  [PASS] About Laptop Specifications Collector & Tab UI Verified")
+        print("  [PASS] About Laptop Specifications Collector & Tab UI Verified")
 
     def test_09_keyboard_touchpad_tester(self):
         """Memastikan fitur Keyboard & Touchpad (Klik Kiri, Klik Kanan) berfungsi akurat."""
@@ -182,7 +179,7 @@ class TestFunctionalQA(unittest.TestCase):
         self.assertFalse(kb_tab.key_widgets["TOUCHPAD_R"].is_tested)
 
         kb_tab.deleteLater()
-        print(f"  [PASS] Keyboard & Touchpad Tester: Klik Kiri & Kanan Berhasil Diuji")
+        print("  [PASS] Keyboard & Touchpad Tester: Klik Kiri & Kanan Berhasil Diuji")
 
 
 class TestStabilityQA(unittest.TestCase):
@@ -252,7 +249,6 @@ class TestStabilityQA(unittest.TestCase):
     def test_02_cpu_stress_worker_lifecycle(self):
         """Memastikan worker thread CPU stress test dapat dimulai dan dihentikan dengan aman tanpa zombie threads."""
         tab = main.ThermalCpuStressTab()
-        threads_before = threading.active_count()
 
         # Mulai stress test
         tab.start_stress_test()
@@ -284,7 +280,7 @@ class TestStabilityQA(unittest.TestCase):
         if os.path.exists(tmp_file):
             try:
                 os.remove(tmp_file)
-            except Exception:
+            except OSError:
                 pass
         self.assertFalse(os.path.exists(tmp_file), "File temporary benchmark harus terhapus bersih")
         print("  [PASS] Storage Benchmark: VirtualAlloc & Temporary File Cleanup Verified")
