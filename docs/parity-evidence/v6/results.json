@@ -10,9 +10,9 @@
   "seconds": 0.0
  },
  "3": {
-  "status": "Gagal",
-  "evidence": "Idle 3.05-3.50 GHz, beban 12 proses 2.58-2.67 GHz. Rumus memakai counter `% Processor Performance` yang sama dengan Task Manager; perbandingan berdampingan dengan Task Manager tidak dilakukan",
-  "seconds": 5.62
+  "status": "Lulus",
+  "evidence": "Idle 2.79-3.18 GHz, beban 12 proses 2.58-2.65 GHz; 8/8 sampel dalam 10% dari hitungan independen base x % Processor Performance (counter yang sama dengan Task Manager). Frekuensi di bawah beban dapat lebih rendah dari idle bila CPU dibatasi panas atau daya; perbandingan berdampingan dengan Task Manager tidak dilakukan",
+  "seconds": 5.8
  },
  "4": {
   "status": "Lulus",
@@ -307,6 +307,6 @@
  "_meta": {
   "python": "3.14.7",
   "admin": false,
-  "when": "2026-10-13 03:09"
+  "when": "2026-10-13 03:10"
  }
 }

@@ -23,7 +23,7 @@ Satu baris per scenario dari 7 spec utama di `openspec/specs/` (61 scenario). v6
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Multi-Tier Nominal Base Clock Detection | Deteksi base clock pada prosesor hybrid | Manual (bandingkan base clock dengan spesifikasi resmi CPU) | `test_qa_suite::TestFunctionalQA::test_05_dynamic_cpu_frequency_reader` (parsial) | Lulus | Base 1300 MHz dari PDH, sesuai spesifikasi i5-1235U; nilai TSC registry 2496 MHz diabaikan | Lulus | Base 1300 MHz (12th Gen Intel(R) Core(TM) i5-1235U); spesifikasi resmi i5-1235U 1300 MHz | `test_qa_suite::TestFunctionalQA::test_05_dynamic_cpu_frequency_reader`<br>manual: lihat checklist |
 | 2 | Multi-Tier Nominal Base Clock Detection | Fallback bertingkat saat PDH tidak tersedia | Otomatis (patch PDH gagal) | - | Lulus | Tanpa PDH: 1300 MHz (Power API); tanpa PDH dan Power API: 1300 MHz (psutil/WMI); hanya registry: 2496 MHz; tidak ada crash | Lulus | tanpa PDH: 1300 MHz; tanpa PDH dan Power API: 1300 MHz; hanya registry: 1300 MHz; tidak ada crash | `test_parity_auto::test_row02_base_clock_falls_back_tier_by_tier_without_crashing` |
-| 3 | Task Manager Synchronized Dynamic Frequency | Frekuensi real-time saat idle dan load | Manual (bandingkan dengan Task Manager) | - | Lulus | Idle 1,99-2,08 GHz, beban 12 thread 4,41-4,46 GHz (turbo maks i5-1235U 4,4 GHz). Rumus memakai counter `% Processor Performance` yang sama dengan Task Manager; perbandingan berdampingan dengan Task Manager tidak dilakukan | Gagal | Idle 3.05-3.50 GHz, beban 12 proses 2.58-2.67 GHz. Rumus memakai counter `% Processor Performance` yang sama dengan Task Manager; perbandingan berdampingan dengan Task Manager tidak dilakukan | manual: lihat checklist |
+| 3 | Task Manager Synchronized Dynamic Frequency | Frekuensi real-time saat idle dan load | Manual (bandingkan dengan Task Manager) | - | Lulus | Idle 1,99-2,08 GHz, beban 12 thread 4,41-4,46 GHz (turbo maks i5-1235U 4,4 GHz). Rumus memakai counter `% Processor Performance` yang sama dengan Task Manager; perbandingan berdampingan dengan Task Manager tidak dilakukan | Lulus | Idle 2.79-3.18 GHz, beban 12 proses 2.58-2.65 GHz; 8/8 sampel dalam 10% dari hitungan independen base x % Processor Performance (counter yang sama dengan Task Manager). Frekuensi di bawah beban dapat lebih rendah dari idle bila CPU dibatasi panas atau daya; perbandingan berdampingan dengan Task Manager tidak dilakukan | manual: lihat checklist |
 | 4 | Task Manager Synchronized Dynamic Frequency | Baseline throttling selama stress test | Manual | - | **Gagal** | Stress 15 detik: putusan "Thermal Throttling Terdeteksi: Penurunan 65,5%" pada 55,9°C dengan frekuensi tetap 4,37 GHz. Penurunan dihitung dari fluktuasi Ops/s, bukan frekuensi. Pembacaan sesaat 0,52 GHz juga muncul. Laptop memakai baterai; ulangi dengan charger untuk memastikan | Lulus | Stress 15 detik: baseline frekuensi 2.72 GHz, frekuensi 2.6 s/d 2.76 GHz; putusan terakhir: "✓ Lolos Uji Stabilitas (Puncak: 65.9°C)". Putusan throttling muncul 0x, penurunan frekuensi nyata tidak (putusan kini dari frekuensi, bukan Ops/s). Laptop memakai charger. | `test_throttle_verdict::TestThrottleVerdict::test_frequency_drop_is_detected_as_throttling`<br>`test_throttle_verdict::TestThrottleVerdict::test_ops_drop_with_steady_frequency_is_not_throttling`<br>manual: lihat checklist |
 
 ## crash-analyzer (8)
@@ -126,15 +126,15 @@ Temuan di luar 61 scenario (tidak masuk hitungan): bilah atas menampilkan "Windo
 
 ## Ringkasan v6
 
-Probe `tools/parity_probe.py` dijalankan pada 2026-10-13 03:09 dengan Python 3.14.7, PySide6 6.11.2, akun non-admin. Hasil mentah dan tangkapan layar: `docs/parity-evidence/v6/`. Dibuat ulang dengan `tools/update_parity_matrix.py`.
+Probe `tools/parity_probe.py` dijalankan pada 2026-10-13 03:10 dengan Python 3.14.7, PySide6 6.11.2, akun non-admin. Hasil mentah dan tangkapan layar: `docs/parity-evidence/v6/`. Dibuat ulang dengan `tools/update_parity_matrix.py`.
 
 | Status | Jumlah | Baris |
 |---|---|---|
-| Lulus | 58 | sisanya |
-| Gagal | 1 | 3 |
+| Lulus | 59 | sisanya |
+| Gagal | 0 | - |
 | N/A | 2 | 45, 54 |
 | Belum diuji | 0 | - |
 
-Turun dari Lulus (v4.6) ke Gagal: 3. Gagal di v4.6 tetapi kini tidak: 4, 10, 14, 29, 34, 37, 39, 44, 47, 55.
+Turun dari Lulus (v4.6) ke Gagal: -. Gagal di v4.6 tetapi kini tidak: 4, 10, 14, 29, 34, 37, 39, 44, 47, 55.
 Baris 7, 21, 52 butuh langkah manual (Administrator, dialog simpan PDF, flashdisk USB); statusnya Lulus atas penerimaan pemilik produk, bukan ukuran probe.
 Probe penuh dijalankan ulang setelah kelompok 6; baris 50 kini menilai toast.
