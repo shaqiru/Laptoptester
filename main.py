@@ -5,6 +5,8 @@ Designed for Windows 10/11 with Modern Dark Fluent UI.
 """
 
 import sys
+
+from fixnow.__version__ import __version__, APP_ID
 import os
 import math
 import time
@@ -630,7 +632,7 @@ class AboutFixNowDialog(QDialog):
         title_col.setSpacing(2)
         lbl_app = QLabel("FixNow Diagnostics")
         lbl_app.setStyleSheet("font-size: 20px; font-weight: 800; color: #000000;")
-        lbl_ver = QLabel("Version 4.6 Enterprise • Diagnostic & Benchmarking Suite")
+        lbl_ver = QLabel(f"Version {__version__} Enterprise • Diagnostic & Benchmarking Suite")
         lbl_ver.setStyleSheet("font-size: 11px; font-weight: 600; color: #0169E9;")
         title_col.addWidget(lbl_app)
         title_col.addWidget(lbl_ver)
@@ -1522,7 +1524,7 @@ class KeyboardTesterTab(QWidget):
 # ============================================================================
 class SpeakerTesterTab(QWidget):
     """
-    Speaker & Audio Diagnostic Tab (v1.5 Enterprise):
+    Speaker & Audio Diagnostic Tab:
     - Menggunakan file audio cerdas dari folder /Suara.
     - Klip berdurasi > 10 detik digunakan untuk pengujian Stereo (kedua speaker).
     - Klip berdurasi < 10 detik dipilih secara acak untuk pengujian isolasi Kanal Kiri atau Kanan.
@@ -7014,7 +7016,7 @@ HASIL BENCHMARK (SQLDISKMARK EQUIVALENT):
 • RND4K Q32T1: Read {scores.get('RND4K_Q32T1_read', 0.0):.2f} MB/s | Write {scores.get('RND4K_Q32T1_write', 0.0):.2f} MB/s
 • RND4K Q1T1 : Read {scores.get('RND4K_Q1T1_read', 0.0):.2f} MB/s | Write {scores.get('RND4K_Q1T1_write', 0.0):.2f} MB/s
 ==================================================
-Dihasilkan oleh FixNow Diagnostics v4.6 Enterprise
+Dihasilkan oleh FixNow Diagnostics v{__version__} Enterprise
 """
         QApplication.clipboard().setText(report)
         QMessageBox.information(self, "Laporan Disalin", "Ringkasan laporan QC storage telah disalin ke clipboard.")
@@ -7033,7 +7035,7 @@ from about_laptop_feature import AboutLaptopTab
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("FixNow Diagnostics v4.6 - Hardware Diagnostic Suite")
+        self.setWindowTitle(f"FixNow Diagnostics v{__version__} - Hardware Diagnostic Suite")
         self.resize(1180, 720)
         self.setMinimumSize(980, 620)
 
@@ -7159,7 +7161,7 @@ class MainWindow(QMainWindow):
         self.nav_buttons.append(btn_about_laptop)
 
         # Sidebar Footer
-        lbl_ver = QLabel("FixNow v4.6 Enterprise\nJl. Cikutra 290 Bandung")
+        lbl_ver = QLabel(f"FixNow v{__version__} Enterprise\nJl. Cikutra 290 Bandung")
         lbl_ver.setStyleSheet("color: #5A6578; font-size: 10px; line-height: 1.3;")
         side_layout.addWidget(lbl_ver)
 
@@ -7337,8 +7339,7 @@ def main():
     # Set explicit Windows AppUserModelID so Taskbar uses the application icon instead of python/generic host
     try:
         import ctypes
-        app_id = "fixnow.diagnostics.laptop_hardware_tester.v4_6"
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     except Exception:
         pass
 

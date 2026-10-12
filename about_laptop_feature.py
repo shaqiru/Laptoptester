@@ -34,6 +34,7 @@ try:
 except ImportError:
     wmi = None
 
+from fixnow.__version__ import __version__
 from PySide6.QtCore import Qt, QThread, Signal, QSize, QTimer
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
@@ -886,7 +887,7 @@ BIOS & SISTEM OPERASI:
 • BIOS Vendor & Versi : {bios_vendor} {bios_ver} (Rilis: {bios_date})
 • Sistem Operasi (OS) : {os_display}
 ========================================================
-Dihasilkan oleh FixNow Diagnostics v4.6 Enterprise
+Dihasilkan oleh FixNow Diagnostics v{__version__} Enterprise
 Pusat Servis Laptop & Komputer Cikutra Bandung
 ========================================================"""
 

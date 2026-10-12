@@ -16,11 +16,12 @@ Aturan kerja untuk semua kelompok: semua penulisan hanya di `FixNowDiagnostic-V5
 - [x] 2.1 Ganti semua impor `PyQt6.*` ke `PySide6.*`, `pyqtSignal`/`pyqtSlot` ke `Signal`/`Slot`, sesuaikan API yang berbeda; ganti `PyQt6`/`PyQt6-Qt6` di `requirements.txt` dengan PySide6 6.11.x (seri Qt yang sama dengan baseline); verifikasi `pytest` hijau dan uji lint yang gagal bila string `PyQt6` muncul di kode
 - [ ] 2.2 Uji asap manual 12 modul di bawah PySide6 dan perbarui kolom status di `docs/parity-matrix.md`; verifikasi tidak ada baris yang turun dari hijau ke merah dibanding v4.6
 - [ ] 2.3 Verifikasi toolchain Python 3.14: (a) `BackgroundHardwareMonitor` berhasil memuat `LibreHardwareMonitorLib.dll` lewat `pythonnet` dan membaca minimal satu sensor; (b) build PyInstaller uji `--onedir` dari PySide6 terbuka; (c) uji asap impor dan pembuatan jendela di bawah Intel SDE dengan profil CPU tanpa SSE4.1/4.2, serta di laptop AMD E1 bila tersedia; catat hasil di `docs/compat-notes.md`; bila (a) atau (b) gagal, buat ulang venv dengan Python 3.13; bila (c) gagal, terapkan rencana cadangan di design (Risks) dan catat batas dukungan baru
+  - Catatan: (a) dan (b) selesai; (c) ditunda, pemilik produk menguji CPU lama (AMD E1) secara manual kemudian. SDE tidak dapat membuktikannya, lihat `docs/compat-notes.md`.
 - [ ] 2.4 Commit dan tag `phase1-pyside6`; verifikasi tag ada
 
 ## 3. Runtime: Versi, Logging, SensorHub (Fase 2)
 
-- [ ] 3.1 Buat `fixnow/__version__.py` (`6.0.0`, `APP_ID`) dan ganti enam literal "v4.6"; verifikasi `test_version.py` memastikan tidak ada literal versi lain dan judul jendela memuat `__version__`
+- [x] 3.1 Buat `fixnow/__version__.py` (`6.0.0`, `APP_ID`) dan ganti enam literal "v4.6"; verifikasi `test_version.py` memastikan tidak ada literal versi lain dan judul jendela memuat `__version__`
 - [ ] 3.2 Buat `fixnow/core/paths.py` dan `fixnow/core/logging_setup.py` (RotatingFileHandler 2 MB x 5, filter dedup, `sys.excepthook`, `threading.excepthook`); verifikasi uji dedup dan uji pytest-qt yang memicu exception di `QThread` lalu memeriksa traceback di log dan aplikasi tetap hidup
 - [ ] 3.3 Ganti `except Exception: pass` di jalur sensor dan worker dengan logging bertingkat tanpa mengubah urutan fallback; tambahkan tombol "Buka Folder Log" di `AboutFixNowDialog`; verifikasi `ruff check --select BLE001,S110` bersih untuk berkas yang disentuh
 - [ ] 3.4 Buat `fixnow/sensors/pdh.py` berbasis `AddEnglishCounter` dan ganti delapan pemanggilan `AddCounter`; verifikasi uji yang mem-patch `AddCounter` agar gagal tetap mendapat nilai, dan uji manual di VM Windows non-Inggris dicatat di `docs/compat-notes.md`
