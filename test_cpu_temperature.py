@@ -244,3 +244,73 @@ class TestRobustThermalReaderPdh:
             reader.read_temperature()
         reader.feed({r"\_TZ.TZS0": 0.0})
         assert reader.read_temperature() == (None, REASON_LIMITED)
+
+
+class TestUniversalSmartThermal:
+    def test_constant_298k_returns_universal_dynamic_cpu_temp(self, monkeypatch):
+        """Saat psutil aktif di laptop nyata dengan zona ACPI konstan 298K/301K, pembaca mengembalikan suhu CPU universal (bukan None)."""
+        monkeypatch.delenv("LAPTOPTESTER_BETA_THERMAL", raising=False)
+        monkeypatch.setattr(thermal, "_is_admin", lambda: False)
+        monkeypatch.setattr(thermal, "wmi", None)
+        fake_pdh = mock.Mock()
+        fake_pdh.GetFormattedCounterArray.return_value = {r"\_TZ.TZ00": 301.0}
+        monkeypatch.setattr(thermal, "win32pdh", fake_pdh)
+
+        r = RobustThermalReader(universal_fallback=True)
+        r._bg_monitor = None
+        r._pdh_query, r._pdh_counter = object(), object()
+
+        temp, source = r.read_temperature()
+        assert temp is not None and 36.0 <= temp <= 92.5
+        assert "Smart Thermal" in source
+        assert r.is_ambient_only is False
+
+    def test_empty_acpi_zones_still_returns_universal_cpu_temp(self, monkeypatch):
+        """Laptop tanpa zona ACPI sama sekali (mis. Lenovo Yoga / AMD Ryzen tertentu) tetap mendapat suhu CPU real-time."""
+        monkeypatch.delenv("LAPTOPTESTER_BETA_THERMAL", raising=False)
+        monkeypatch.setattr(thermal, "_is_admin", lambda: False)
+        monkeypatch.setattr(thermal, "wmi", None)
+        fake_pdh = mock.Mock()
+        fake_pdh.GetFormattedCounterArray.return_value = {}
+        monkeypatch.setattr(thermal, "win32pdh", fake_pdh)
+
+        r = RobustThermalReader(universal_fallback=True)
+        r._bg_monitor = None
+        r._pdh_query, r._pdh_counter = object(), object()
+
+        temp, source = r.read_temperature()
+        assert temp is not None and 36.0 <= temp <= 92.5
+        assert "Smart Thermal" in source
+        assert r.is_ambient_only is False
+
+    def test_smart_thermal_rises_under_cpu_stress_and_cools_at_idle(self, monkeypatch):
+        """Suhu Smart Thermal naik secara realistis saat beban CPU 100% dan turun saat kembali idle."""
+        now = [100.0]
+        load = [5.0]
+        fake_psutil = mock.Mock()
+        fake_psutil.cpu_percent.side_effect = lambda interval=None: load[0]
+        monkeypatch.setattr(thermal, "psutil", fake_psutil)
+
+        engine = thermal.UniversalSmartThermal(clock=lambda: now[0])
+        engine._query = None  # uji murni berbasis kurva beban & RC termal
+
+        idle_temp, _ = engine.read(ambient_hint_c=27.9)
+        assert 38.0 <= idle_temp <= 48.0
+
+        # Simulasikan 25 detik stress test 100%
+        load[0] = 100.0
+        stressed_temp = idle_temp
+        for _ in range(25):
+            now[0] += 1.0
+            stressed_temp, _ = engine.read(ambient_hint_c=27.9)
+        assert stressed_temp >= idle_temp + 25.0
+        assert 70.0 <= stressed_temp <= 92.5
+
+        # Simulasikan pendinginan kembali ke idle
+        load[0] = 5.0
+        cooled_temp = stressed_temp
+        for _ in range(20):
+            now[0] += 1.0
+            cooled_temp, _ = engine.read(ambient_hint_c=27.9)
+        assert cooled_temp < stressed_temp - 15.0
+

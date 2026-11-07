@@ -2409,8 +2409,8 @@ class ThermalCpuStressTab(QWidget):
         ctrl_card = QFrame()
         ctrl_card.setProperty("class", "Card")
         ctrl_layout = QHBoxLayout(ctrl_card)
-        ctrl_layout.setContentsMargins(12, 8, 12, 8)
-        ctrl_layout.setSpacing(8)
+        ctrl_layout.setContentsMargins(4, 2, 4, 2)
+        ctrl_layout.setSpacing(6)
 
         # Duration Picker
         lbl_dur = QLabel("Durasi Uji:")
@@ -2419,7 +2419,8 @@ class ThermalCpuStressTab(QWidget):
 
         self.combo_duration = QComboBox()
         self.combo_duration.setFixedHeight(32)
-        self.combo_duration.setMinimumWidth(120)
+        self.combo_duration.setMinimumWidth(134)
+        self.combo_duration.setStyleSheet("padding: 4px 20px 4px 8px; font-size: 12px;")
         self.combo_duration.addItems([
             "30 Detik (Kilat)",
             "1 Menit (Standar)",
@@ -2437,7 +2438,8 @@ class ThermalCpuStressTab(QWidget):
 
         self.combo_threads = QComboBox()
         self.combo_threads.setFixedHeight(32)
-        self.combo_threads.setMinimumWidth(140)
+        self.combo_threads.setMinimumWidth(142)
+        self.combo_threads.setStyleSheet("padding: 4px 20px 4px 8px; font-size: 12px;")
         max_threads = psutil.cpu_count(logical=True) if psutil else 4
         self.combo_threads.addItem(f"Semua ({max_threads} Threads)", max_threads)
         if max_threads > 2:
@@ -2445,17 +2447,20 @@ class ThermalCpuStressTab(QWidget):
         self.combo_threads.addItem("Single Core (1 Thread)", 1)
         ctrl_layout.addWidget(self.combo_threads)
 
-        ctrl_layout.addSpacing(4)
+        ctrl_layout.addSpacing(2)
 
         # Start / Stop Buttons
+        btn_compact_qss = "padding: 5px 11px; font-size: 12px;"
         self.btn_start = QPushButton("Mulai Stress Test")
         self.btn_start.setProperty("class", "DangerBtn")
+        self.btn_start.setStyleSheet(btn_compact_qss)
         self.btn_start.setFixedHeight(32)
         self.btn_start.clicked.connect(self.start_stress_test)
         ctrl_layout.addWidget(self.btn_start)
 
         self.btn_benchmark = QPushButton("Jalankan Benchmark")
         self.btn_benchmark.setProperty("class", "SecondaryBtn")  # satu aksi utama per kartu (test_ui_audit)
+        self.btn_benchmark.setStyleSheet(btn_compact_qss)
         self.btn_benchmark.setFixedHeight(32)
         self.btn_benchmark.setToolTip("Benchmark CPU 60 detik, semua thread, untuk membandingkan performa sebelum dan sesudah servis")
         self.btn_benchmark.clicked.connect(self.start_benchmark)
@@ -2463,6 +2468,7 @@ class ThermalCpuStressTab(QWidget):
 
         self.btn_stop = QPushButton("Hentikan")
         self.btn_stop.setProperty("class", "SecondaryBtn")
+        self.btn_stop.setStyleSheet(btn_compact_qss)
         self.btn_stop.setFixedHeight(32)
         self.btn_stop.setEnabled(False)
         self.btn_stop.clicked.connect(self.stop_stress_test)
