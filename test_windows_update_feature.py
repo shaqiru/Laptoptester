@@ -155,3 +155,98 @@ class TestWindowsUpdateTabUI:
         with mock.patch.object(tab, "_execute_async_action") as mock_exec:
             tab.on_toggle_driver_clicked()
             mock_exec.assert_called_once()
+
+
+class TestSafetyGuards:
+    """Pengaman: cadangan wajib, pemulihan ACL dilaporkan, tool mandiri via resource_path, gating edisi."""
+
+    def test_actions_abort_when_baseline_cannot_be_saved(self):
+        import windows_update_feature as wuf
+        logs = []
+        with mock.patch.object(wuf.UpdateBlockerEngine, "ensure_baseline", return_value=False), \
+             mock.patch.object(wuf.UpdateBlockerEngine, "set_registry_val") as set_val, \
+             mock.patch.object(wuf.UpdateBlockerEngine, "set_service_start") as set_svc:
+            assert wuf.UpdateBlockerEngine.apply_limited_pause(log_fn=logs.append) is False
+            assert wuf.UpdateBlockerEngine.apply_smart_pause_2077(log_fn=logs.append) is False
+            assert wuf.UpdateBlockerEngine.apply_total_lockdown(log_fn=logs.append) is False
+            assert wuf.UpdateBlockerEngine.set_driver_block(True, log_fn=logs.append) is False
+        set_val.assert_not_called()
+        set_svc.assert_not_called()
+        assert any("dibatalkan" in m for m in logs)
+
+    def test_protected_key_untouched_without_original_sddl(self):
+        import windows_update_feature as wuf
+        if wuf.win32security is None:
+            pytest.skip("pywin32 tidak tersedia")
+        with mock.patch.object(wuf.PrivilegeManager, "read_security_sddl", return_value=None), \
+             mock.patch.object(wuf.win32security, "SetNamedSecurityInfo") as set_sec:
+            assert wuf.PrivilegeManager.edit_protected_key(r"SYSTEM\X", lambda k: None) is False
+        set_sec.assert_not_called()
+
+    def test_acl_restore_failure_is_reported(self, tmp_path):
+        import windows_update_feature as wuf
+        if wuf.win32security is None:
+            pytest.skip("pywin32 tidak tersedia")
+        logs = []
+        wuf.PrivilegeManager.acl_restore_failures.clear()
+        fake_key = mock.MagicMock()
+        fake_key.__enter__.return_value = fake_key
+        try:
+            with mock.patch.object(wuf.PrivilegeManager, "read_security_sddl", return_value="O:SYD:(A;;KA;;;SY)"), \
+                 mock.patch.object(wuf.PrivilegeManager, "restore_security_sddl", return_value=False), \
+                 mock.patch.object(wuf.win32security, "SetNamedSecurityInfo"), \
+                 mock.patch.object(wuf.winreg, "OpenKey", return_value=fake_key), \
+                 mock.patch.object(wuf, "get_log_file_path", return_value=str(tmp_path / "riwayat.log")):
+                ok = wuf.PrivilegeManager.edit_protected_key(r"SYSTEM\X", lambda k: None, logs.append)
+            assert ok is False
+            assert r"SYSTEM\X" in wuf.PrivilegeManager.acl_restore_failures
+            assert any("gagal dipulihkan" in m for m in logs)
+        finally:
+            wuf.PrivilegeManager.acl_restore_failures.clear()
+
+    def test_worker_marks_action_failed_on_acl_restore_failure(self):
+        import windows_update_feature as wuf
+        wuf.PrivilegeManager.acl_restore_failures.clear()
+        results = []
+
+        def fake_pause(days=35, log_fn=None):
+            wuf.PrivilegeManager.acl_restore_failures.append(r"SYSTEM\X")
+            return True
+
+        try:
+            with mock.patch.object(wuf.UpdateBlockerEngine, "apply_limited_pause", side_effect=fake_pause):
+                worker = wuf.UpdateActionWorker("pause_35")
+                worker.finished_signal.connect(lambda ok, msg: results.append((ok, msg)))
+                worker.run()
+            assert results and results[0][0] is False
+            assert r"SYSTEM\X" in results[0][1]
+        finally:
+            wuf.PrivilegeManager.acl_restore_failures.clear()
+
+    def test_standalone_tool_resolved_via_resource_path(self, tmp_path):
+        import windows_update_feature as wuf
+        with mock.patch.object(wuf, "resource_path", return_value=str(tmp_path / "tidak-ada.exe")):
+            assert wuf.standalone_tool_path() is None
+        exe = tmp_path / "Win11UpdateBlocker.exe"
+        exe.write_bytes(b"MZ")
+        with mock.patch.object(wuf, "resource_path", return_value=str(exe)):
+            assert wuf.standalone_tool_path() == str(exe)
+        src = open(wuf.__file__, encoding="utf-8").read()
+        assert "H:\\AI" not in src and r"H:\AI" not in src
+
+    def test_spec_bundles_tool_only_for_teknisi(self):
+        spec = open(os.path.join(os.path.dirname(__file__), "FixNowDiagnostics.spec"), encoding="utf-8").read()
+        assert 'Win11UpdateBlocker.exe"), "tools")] if EDITION == "teknisi"' in spec
+
+
+def test_windows_update_nav_hidden_in_publik(qtbot):
+    import main
+    from fixnow import edition
+    publik = edition._DEFINITIONS[edition.PUBLIK]
+    with mock.patch.object(main, "EDITION", publik):
+        win = main.MainWindow()
+        qtbot.addWidget(win)
+        assert win.tab_windows_update is None
+        assert win.nav_buttons[11].isHidden()
+        assert win.stack.count() == 13
+        win.close()

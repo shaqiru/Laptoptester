@@ -6355,6 +6355,10 @@ class MainWindow(QMainWindow):
                 btn.setIcon(create_fluent_nav_icon(NAV_ICONS_SVG[index]))
                 btn.setIconSize(QSize(18, 18))
             btn.clicked.connect(lambda checked, idx=index: self.switch_tab(idx))
+            # Windows Update mengubah layanan & ACL registri sistem: khusus edisi Teknisi.
+            # Tombol tetap ada di daftar agar indeks nav_buttons sejajar dengan indeks stack.
+            if index == 11 and not EDITION.is_teknisi:
+                btn.setVisible(False)
             side_layout.addWidget(btn)
             self.nav_buttons.append(btn)
 
@@ -6414,7 +6418,7 @@ class MainWindow(QMainWindow):
         self.tab_storage = StorageDiagnosticTab()
         self.tab_endurance = EnduranceTestTab(sensor_hub=self.hub)
         self.tab_crash_analyzer = CrashAnalyzerTab()
-        self.tab_windows_update = WindowsUpdateTab()
+        self.tab_windows_update = WindowsUpdateTab() if EDITION.is_teknisi else None
         self.tab_about_laptop = AboutLaptopTab(sensor_hub=self.hub)
 
         self.stack.addWidget(self._scrollable(self.tab_keyboard))
@@ -6428,7 +6432,8 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.tab_storage)
         self.stack.addWidget(self.tab_endurance)
         self.stack.addWidget(self.tab_crash_analyzer)
-        self.stack.addWidget(self._scrollable(self.tab_windows_update))
+        # Edisi Publik: penampung kosong agar indeks About Laptop tetap 12
+        self.stack.addWidget(self._scrollable(self.tab_windows_update) if self.tab_windows_update else QWidget())
         self.stack.addWidget(self._scrollable(self.tab_about_laptop))
 
         right_layout.addWidget(self.stack)

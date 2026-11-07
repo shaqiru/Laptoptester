@@ -32,7 +32,10 @@ a = Analysis(
         (str(ROOT / "_lhm_lib"), "_lhm_lib"),
         (str(ROOT / SOUND_DIR), SOUND_DIR),
         (str(ROOT / "licenses"), "licenses"),
-    ],
+    ] + (
+        # Tab Windows Update hanya ada di edisi Teknisi; tool mandirinya ikut hanya di sana.
+        [(str(ROOT / "tools" / "Win11UpdateBlocker.exe"), "tools")] if EDITION == "teknisi" else []
+    ),
     hiddenimports=[
         # Modul yang diimpor secara lazy; ditulis eksplisit agar PyInstaller tidak melewatkannya.
         "fixnow.core.selfcheck",

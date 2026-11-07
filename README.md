@@ -44,6 +44,8 @@ python -m venv .venv
 
 Log tersimpan di `%LOCALAPPDATA%\FixNow\logs\`. Dialog About punya tombol "Buka Folder Log".
 
+Tab Windows Update (khusus edisi Teknisi) menyimpan cadangan kondisi awal (`cadangan-kondisi-awal.json`) dan `riwayat.log` di `%ProgramData%\FixNow.id\Win11UpdateBlocker\`. Lokasinya mesin-wide, bukan per pengguna, agar cadangan tetap ditemukan oleh akun Administrator mana pun dan oleh tool mandiri `tools\Win11UpdateBlocker.exe`. Bila cadangan gagal disimpan, tindakan pemblokiran dibatalkan.
+
 ## Menjalankan uji
 
 ```bash

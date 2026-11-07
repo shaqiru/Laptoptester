@@ -27,11 +27,9 @@ except ImportError:
 try:
     import win32api
     import win32security
-    import ntsecuritycon
 except ImportError:
     win32api = None
     win32security = None
-    ntsecuritycon = None
 
 from PySide6.QtCore import Qt, Signal, QThread
 from PySide6.QtWidgets import (
@@ -41,6 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from fixnow.core.elevation import is_admin
+from fixnow.core.paths import resource_path
 from fixnow.ui.admin_banner import AdminNeededBanner
 from fixnow.ui.theme import tq
 from fixnow.ui.widgets import set_state
@@ -112,8 +111,18 @@ def get_program_data_dir() -> str:
     try:
         os.makedirs(target_dir, exist_ok=True)
     except OSError:
-        pass
+        # Pemanggil yang menulis (ensure_baseline) melaporkan kegagalannya sendiri ke pengguna.
+        log.warning("Folder data Windows Update tidak dapat dibuat: %s", target_dir, exc_info=True)
     return target_dir
+
+
+STANDALONE_TOOL_REL = os.path.join("tools", "Win11UpdateBlocker.exe")
+
+
+def standalone_tool_path() -> Optional[str]:
+    """Path Win11UpdateBlocker.exe dari sumber atau bundle PyInstaller edisi Teknisi; None bila tidak ada."""
+    path = resource_path(STANDALONE_TOOL_REL)
+    return path if os.path.isfile(path) else None
 
 
 def get_baseline_json_path() -> str:
@@ -131,7 +140,7 @@ def append_history_log(message: str) -> None:
         with open(path, "a", encoding="utf-8") as f:
             f.write(f"[{ts}] {message}\n")
     except OSError:
-        pass
+        log.warning("riwayat.log tidak dapat ditulis: %s", path, exc_info=True)
 
 
 def get_download_cache_path() -> str:
@@ -220,9 +229,35 @@ class PrivilegeManager:
             log.warning(f"restore_security_sddl failed: {e}")
             return False
 
+    # Kunci registri yang ACL aslinya gagal dipulihkan selama sesi ini. Dibaca UpdateActionWorker
+    # agar kegagalan tampil ke pengguna, bukan hanya tercatat di log.
+    acl_restore_failures: List[str] = []
+
     @classmethod
-    def edit_protected_key(cls, sub_key_path: str, edit_fn: Callable[[Any], None]) -> bool:
-        """Mengambil alih kepemilikan kunci sementara, mengubahnya, lalu mengembalikan ACL aslinya."""
+    def _report_acl_restore_failure(cls, sub_key_path: str, log_fn: Optional[Callable[[str], None]]) -> None:
+        msg = (
+            f"PERINGATAN: ACL asli kunci HKLM\\{sub_key_path} gagal dipulihkan. "
+            "Kunci kini hanya dimiliki Administrators; pulihkan dari cadangan kondisi awal "
+            "(nilai WaaSMedicSvcSddl) sebelum menyerahkan laptop."
+        )
+        log.error(msg)
+        append_history_log(msg)
+        if sub_key_path not in cls.acl_restore_failures:
+            cls.acl_restore_failures.append(sub_key_path)
+        if log_fn:
+            log_fn(msg)
+
+    @classmethod
+    def edit_protected_key(
+        cls,
+        sub_key_path: str,
+        edit_fn: Callable[[Any], None],
+        log_fn: Optional[Callable[[str], None]] = None,
+    ) -> bool:
+        """Mengambil alih kepemilikan kunci sementara, mengubahnya, lalu mengembalikan ACL aslinya.
+
+        Mengembalikan False bila penulisan gagal atau ACL asli tidak bisa dipulihkan.
+        """
         if not win32security:
             # Fallback direct edit
             try:
@@ -237,9 +272,18 @@ class PrivilegeManager:
         cls.enable_privilege(win32security.SE_BACKUP_NAME)
 
         original_sddl = cls.read_security_sddl(sub_key_path)
+        if not original_sddl:
+            # Tanpa salinan ACL asli, perubahan kepemilikan tidak bisa dikembalikan: jangan sentuh ACL.
+            msg = f"ACL asli HKLM\\{sub_key_path} tidak terbaca; kunci terproteksi tidak diubah."
+            log.warning(msg)
+            if log_fn:
+                log_fn(msg)
+            return False
         admin_sid = win32security.CreateWellKnownSid(win32security.WinBuiltinAdministratorsSid)
 
-        security_changed = False
+        # Ditandai sebelum perubahan apa pun, karena pemilik atau DACL bisa berubah sebagian.
+        security_changed = True
+        write_ok = False
         try:
             # Take ownership
             try:
@@ -252,14 +296,13 @@ class PrivilegeManager:
                     None,
                     None
                 )
-                security_changed = True
             except (OSError, RuntimeError) as e:
                 log.debug(f"SetNamedSecurityInfo owner error: {e}")
 
             # Add Admin Full Control
             try:
                 dacl = win32security.ACL()
-                dacl.AddAccessAllowedAce(win32security.ACL_REVISION, ntsecuritycon.KEY_ALL_ACCESS, admin_sid)
+                dacl.AddAccessAllowedAce(win32security.ACL_REVISION, winreg.KEY_ALL_ACCESS, admin_sid)
                 win32security.SetNamedSecurityInfo(
                     rf"MACHINE\{sub_key_path}",
                     win32security.SE_REGISTRY_KEY,
@@ -275,13 +318,14 @@ class PrivilegeManager:
             # Lakukan penulisan
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, sub_key_path, 0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as k:
                 edit_fn(k)
-            return True
+            write_ok = True
         except (OSError, RuntimeError) as e:
             log.warning(f"edit_protected_key error on {sub_key_path}: {e}")
-            return False
         finally:
-            if security_changed and original_sddl:
-                cls.restore_security_sddl(sub_key_path, original_sddl)
+            restore_ok = not security_changed or cls.restore_security_sddl(sub_key_path, original_sddl)
+            if not restore_ok:
+                cls._report_acl_restore_failure(sub_key_path, log_fn)
+        return write_ok and restore_ok
 
 
 # ============================================================================
@@ -417,7 +461,8 @@ class UpdateBlockerEngine:
         if service_name.lower() == "waasmedicsvc":
             ok = PrivilegeManager.edit_protected_key(
                 svc_key,
-                lambda k: winreg.SetValueEx(k, "Start", 0, winreg.REG_DWORD, start_val)
+                lambda k: winreg.SetValueEx(k, "Start", 0, winreg.REG_DWORD, start_val),
+                log_fn,
             )
             if ok:
                 return True
@@ -539,6 +584,20 @@ class UpdateBlockerEngine:
     # CADANGAN & RESTORE (BASELINE JSON)
     # ------------------------------------------------------------------------
     @classmethod
+    def _require_baseline(cls, log_fn: Optional[Callable[[str], None]] = None) -> bool:
+        """Tanpa cadangan kondisi awal, perubahan tidak bisa dipulihkan: batalkan tindakan."""
+        if cls.ensure_baseline(log_fn):
+            return True
+        msg = (
+            f"Tindakan dibatalkan: cadangan kondisi awal tidak dapat disimpan di {get_program_data_dir()}. "
+            "Tidak ada pengaturan yang diubah."
+        )
+        log.error(msg)
+        if log_fn:
+            log_fn(msg)
+        return False
+
+    @classmethod
     def ensure_baseline(cls, log_fn: Optional[Callable[[str], None]] = None) -> bool:
         """Membuat cadangan kondisi awal ke berkas JSON jika belum ada."""
         json_path = get_baseline_json_path()
@@ -618,7 +677,8 @@ class UpdateBlockerEngine:
     @classmethod
     def apply_limited_pause(cls, days: int = 35, log_fn: Optional[Callable[[str], None]] = None) -> bool:
         """Menjeda pembaruan selama rentang hari tertentu."""
-        cls.ensure_baseline(log_fn)
+        if not cls._require_baseline(log_fn):
+            return False
         if log_fn:
             log_fn(f"Menulis jeda {days} hari ke HKLM\\{REG_UX_SETTINGS}...")
 
@@ -648,7 +708,8 @@ class UpdateBlockerEngine:
     @classmethod
     def apply_smart_pause_2077(cls, exclude_drivers: bool = True, log_fn: Optional[Callable[[str], None]] = None) -> bool:
         """Mode 1: Menjeda s/d 2077, matikan UsoSvc dan WaaSMedicSvc, set wuauserv/BITS/DoSvc manual."""
-        cls.ensure_baseline(log_fn)
+        if not cls._require_baseline(log_fn):
+            return False
         if log_fn:
             log_fn("Menerapkan Mode 1: Jeda s/d 2077 dan nonaktifkan UsoSvc & WaaSMedicSvc...")
 
@@ -699,7 +760,8 @@ class UpdateBlockerEngine:
     @classmethod
     def apply_total_lockdown(cls, exclude_drivers: bool = True, log_fn: Optional[Callable[[str], None]] = None) -> bool:
         """Mode 2: Total Lockdown. Matikan ke-5 layanan dan kunci akses antarmuka Windows Update."""
-        cls.ensure_baseline(log_fn)
+        if not cls._require_baseline(log_fn):
+            return False
         if log_fn:
             log_fn("Menerapkan Mode 2: Total Lockdown (5 Layanan Dinonaktifkan + UI Dikunci)...")
 
@@ -724,7 +786,8 @@ class UpdateBlockerEngine:
     @classmethod
     def set_driver_block(cls, block: bool, log_fn: Optional[Callable[[str], None]] = None) -> bool:
         """Mengatur kebijakan ExcludeWUDriversInQualityUpdate."""
-        cls.ensure_baseline(log_fn)
+        if not cls._require_baseline(log_fn):
+            return False
         action_str = "Mengaktifkan" if block else "Menonaktifkan"
         if log_fn:
             log_fn(f"{action_str} pemblokiran pembaruan driver otomatis...")
@@ -804,7 +867,12 @@ class UpdateBlockerEngine:
                 # Pulihkan SDDL WaaSMedicSvc jika ada
                 sddl = backup.get("WaaSMedicSvcSddl")
                 if sddl:
-                    PrivilegeManager.restore_security_sddl(rf"{REG_SERVICES_BASE}\WaaSMedicSvc", sddl)
+                    medic_key = rf"{REG_SERVICES_BASE}\WaaSMedicSvc"
+                    if PrivilegeManager.restore_security_sddl(medic_key, sddl):
+                        if medic_key in PrivilegeManager.acl_restore_failures:
+                            PrivilegeManager.acl_restore_failures.remove(medic_key)
+                    else:
+                        PrivilegeManager._report_acl_restore_failure(medic_key, log_fn)
 
                 cls.set_tasks_enabled(True, log_fn)
 
@@ -893,6 +961,14 @@ class UpdateActionWorker(QThread):
                 summary = "Konfigurasi Windows Update berhasil dipulihkan."
             else:
                 summary = f"Tindakan tidak dikenal: {self.action_name}"
+
+            if PrivilegeManager.acl_restore_failures:
+                ok = False
+                summary = (
+                    f"{summary}\nNamun ACL asli kunci registri berikut gagal dipulihkan: "
+                    f"{', '.join(PrivilegeManager.acl_restore_failures)}. "
+                    "Jalankan 'Pulihkan Kondisi Awal' atau periksa riwayat.log."
+                )
 
             self.finished_signal.emit(ok, summary)
         except (OSError, RuntimeError, ValueError) as e:
@@ -1158,7 +1234,11 @@ class WindowsUpdateTab(QWidget):
         self.btn_open_standalone = QPushButton("🚀 Buka Tool Mandiri (.exe)")
         self.btn_open_standalone.setProperty("class", "SecondaryBtn")
         self.btn_open_standalone.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_open_standalone.setToolTip("Meluncurkan aplikasi Win11UpdateBlocker.exe mandiri di jendela terpisah.")
+        if standalone_tool_path():
+            self.btn_open_standalone.setToolTip("Meluncurkan aplikasi Win11UpdateBlocker.exe mandiri di jendela terpisah.")
+        else:
+            self.btn_open_standalone.setEnabled(False)
+            self.btn_open_standalone.setToolTip("Win11UpdateBlocker.exe tidak ikut dalam paket ini.")
         self.btn_open_standalone.clicked.connect(self.open_standalone_tool)
         util_btn_row.addWidget(self.btn_open_standalone)
 
@@ -1280,6 +1360,9 @@ class WindowsUpdateTab(QWidget):
         self.append_log(f"Operasi selesai: {message}")
         if success:
             show_toast(self, message, "success")
+        elif PrivilegeManager.acl_restore_failures:
+            # Toast hilang sendiri; kerusakan ACL registri layanan harus dilihat dan diakui teknisi.
+            QMessageBox.warning(self, "ACL Registri Belum Pulih", message)
         else:
             show_toast(self, f"Gagal: {message}", "danger")
 
@@ -1368,11 +1451,7 @@ class WindowsUpdateTab(QWidget):
 
     def open_standalone_tool(self) -> None:
         """Meluncurkan aplikasi Win11UpdateBlocker.exe mandiri jika tersedia."""
-        exe_paths = [
-            os.path.join(os.path.dirname(__file__), "tools", "Win11UpdateBlocker.exe"),
-            r"H:\AI\Claude\Blok Windows update\Win11UpdateBlocker.exe",
-        ]
-        target_exe = next((p for p in exe_paths if os.path.exists(p)), None)
+        target_exe = standalone_tool_path()
 
         if target_exe:
             try:

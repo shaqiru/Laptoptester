@@ -40,11 +40,20 @@ class TestExperimentalThermalEngine(unittest.TestCase):
         engine = UserModeThermalEngine()
         self.assertTrue(engine.is_beta, "Engine harus ditandai sebagai beta")
 
-        # Cek modul yang dimuat: tidak boleh ada clr / pythonnet / _lhm_lib
-        loaded_kernel_modules = [
-            mod for mod in sys.modules.keys()
-            if any(k in mod.lower() for k in ["clr_loader", "pythonnet", "_lhm_lib", "winring0"])
-        ]
+        # Cek modul yang dimuat di proses terpisah: di proses pytest, uji lain (thread sensor
+        # BackgroundHardwareMonitor) sudah bisa memuat clr_loader sehingga hasilnya bergantung urutan.
+        import subprocess
+        probe = (
+            "import sys; sys.path.insert(0, sys.argv[1]);"
+            "from experimental_thermal import UserModeThermalEngine; UserModeThermalEngine();"
+            "print(','.join(m for m in sys.modules if any(k in m.lower() for k in "
+            "('clr_loader', 'pythonnet', '_lhm_lib', 'winring0'))))"
+        )
+        out = subprocess.run(
+            [sys.executable, "-c", probe, BASE_DIR],
+            capture_output=True, text=True, timeout=60, check=True,
+        ).stdout.strip()
+        loaded_kernel_modules = [m for m in out.split(",") if m]
         self.assertEqual(
             loaded_kernel_modules,
             [],
