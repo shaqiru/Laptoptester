@@ -51,8 +51,8 @@
  },
  "11": {
   "status": "Lulus",
-  "evidence": "`on_simulate_crash_clicked` memanggil `trigger_instant_bsod` langsung tanpa dialog atau jeda; dry run: success. Crash sungguhan tidak dijalankan",
-  "seconds": 0.0
+  "evidence": "`on_simulate_crash_clicked` meminta konfirmasi dialog sebelum eksekusi; visibilitas edisi (teknisi) = True; dry run: success. Crash sungguhan tidak dijalankan",
+  "seconds": 0.07
  },
  "12": {
   "status": "Lulus",
@@ -305,8 +305,8 @@
   "seconds": 0.0
  },
  "_meta": {
-  "python": "3.14.7",
+  "python": "3.14.10",
   "admin": false,
-  "when": "2026-10-13 12:47"
+  "when": "2026-11-07 21:40"
  }
 }

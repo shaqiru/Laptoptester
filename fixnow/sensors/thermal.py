@@ -248,8 +248,31 @@ def _read_oem_wmi_ec():
                         return round(t, 1), "ASUS ATK WMI EC"
         except Exception:
             log.debug("AsusAtkWmi_WMNB WMI tidak tersedia", exc_info=True)
+
+        # 4. MSI Gaming / Creator EC WMI (MSI_System / MicroStar)
+        try:
+            for item in w_wmi.MSI_System():
+                raw_val = getattr(item, "CPU_Temp", None) or getattr(item, "Sys_Temp", None)
+                if isinstance(raw_val, (int, float)) and 18.0 <= float(raw_val) <= 115.0:
+                    return round(float(raw_val), 1), "MSI Embedded Controller"
+        except Exception:
+            log.debug("MSI_System WMI tidak tersedia", exc_info=True)
     except Exception:
         log.debug("_read_oem_wmi_ec gagal", exc_info=True)
+
+    # 5. Dell / Alienware Command Center WMI (root\dcim\sysman:DCIM_NumericSensor)
+    try:
+        w_dell = wmi_pool.connection("root\\dcim\\sysman")
+        for sensor in w_dell.DCIM_NumericSensor():
+            desc = str(getattr(sensor, "ElementName", "") or "").upper()
+            if "CPU" in desc and ("TEMP" in desc or "THERM" in desc):
+                cur = getattr(sensor, "CurrentReading", None)
+                if isinstance(cur, (int, float)):
+                    val = float(cur) / 10.0 if float(cur) > 150.0 else float(cur)
+                    if 18.0 <= val <= 115.0:
+                        return round(val, 1), "Dell EC Sensor"
+    except Exception:
+        log.debug("DCIM_NumericSensor Dell WMI tidak tersedia", exc_info=True)
     return None
 
 
@@ -401,6 +424,8 @@ class UniversalSmartThermal:
         self._t_sink = None
         self._last_ts = None
         self._init_ts = 0.0
+        self._last_collect_ts = 0.0
+        self._cached_counters = (None, None, 100.0, 100.0)
         self._min_watts = None
         self._max_watts = None
         self._cached_gpu_t = None
@@ -419,19 +444,18 @@ class UniversalSmartThermal:
             self._c_limit = add_counter(self._query, r"\Processor Information(_Total)\% Performance Limit")
             win32pdh.CollectQueryData(self._query)
             self._init_ts = float(self._clock())
+            self._last_collect_ts = self._init_ts
         except Exception:
             log.debug("UniversalSmartThermal._init_counters gagal", exc_info=True)
             self._query = None
 
     def _read_hw_counters(self, now):
-        watts = None
-        util_pct = None
-        perf_pct = 100.0
-        limit_pct = 100.0
+        watts, util_pct, perf_pct, limit_pct = self._cached_counters
 
-        if self._query and win32pdh and not hasattr(win32pdh, "_mock_name") and (now - self._init_ts >= 0.15):
+        if self._query and win32pdh and not hasattr(win32pdh, "_mock_name") and (now - self._last_collect_ts >= 0.20):
             try:
                 win32pdh.CollectQueryData(self._query)
+                self._last_collect_ts = now
                 if self._c_rapl:
                     raw_power = win32pdh.GetFormattedCounterArray(self._c_rapl, win32pdh.PDH_FMT_DOUBLE)
                     if isinstance(raw_power, dict) and raw_power:
@@ -461,6 +485,7 @@ class UniversalSmartThermal:
                     _, val = win32pdh.GetFormattedCounterValue(self._c_limit, win32pdh.PDH_FMT_DOUBLE)
                     if isinstance(val, (int, float)) and 10.0 <= val <= 200.0:
                         limit_pct = float(val)
+                self._cached_counters = (watts, util_pct, perf_pct, limit_pct)
             except Exception:
                 log.debug("UniversalSmartThermal._read_hw_counters gagal", exc_info=True)
 
@@ -578,6 +603,13 @@ class BackgroundHardwareMonitor(QThread):
 
     def run(self):
         computer = None
+        pawnio_direct = None
+        try:
+            from fixnow.sensors.pawnio import PawnIoDirectReader
+            pawnio_direct = PawnIoDirectReader()
+        except Exception:
+            log.debug("Inisialisasi PawnIoDirectReader gagal", exc_info=True)
+
         try:
             import clr_loader
             import pythonnet
@@ -610,53 +642,68 @@ class BackgroundHardwareMonitor(QThread):
 
                 computer.Open()
                 self.is_active = True
+        except BaseException as e:
+            log.warning("BackgroundHardwareMonitor.run inisialisasi CLR gagal", exc_info=True)
+            self.sensor_source = f"Fallback ({type(e).__name__})"
 
+        try:
             while self._running:
-                cpu_cand = []
-                gpu_cand = []
+                try:
+                    cpu_pkg_cand = []
+                    cpu_core_cand = []
+                    gpu_cand = []
 
-                if computer is not None:
-                    for hw in computer.Hardware:
-                        try:
-                            hw.Update()
-                            hw_type = str(hw.HardwareType)
-                            for sensor in hw.Sensors:
-                                s_type = str(sensor.SensorType)
-                                val = float(sensor.Value) if sensor.Value is not None else 0.0
-                                if s_type == "Temperature" and val > 15.0:
-                                    if "Cpu" in hw_type:
-                                        name = str(sensor.Name)
-                                        if "Package" in name or "Core Max" in name or "Tctl" in name or "Tdie" in name:
-                                            cpu_cand.insert(0, val)
-                                        elif "Core" in name and "Distance" not in name and "Average" not in name:
-                                            cpu_cand.append(val)
-                                    elif "Gpu" in hw_type:
-                                        gpu_cand.append(val)
-                        except Exception:
-                            log.warning("BackgroundHardwareMonitor.run gagal", exc_info=True)
+                    if computer is not None:
+                        for hw in computer.Hardware:
+                            try:
+                                hw.Update()
+                                hw_type = str(hw.HardwareType)
+                                all_sensors = list(hw.Sensors)
+                                for sub in getattr(hw, "SubHardware", ()):
+                                    sub.Update()
+                                    all_sensors.extend(sub.Sensors)
+                                for sensor in all_sensors:
+                                    s_type = str(sensor.SensorType)
+                                    val = float(sensor.Value) if sensor.Value is not None else 0.0
+                                    if s_type == "Temperature" and val > 15.0:
+                                        if "Cpu" in hw_type:
+                                            name = str(sensor.Name)
+                                            if "Package" in name or "Core Max" in name or "Tctl" in name or "Tdie" in name:
+                                                cpu_pkg_cand.append(val)
+                                            elif "Core" in name and "Distance" not in name and "Average" not in name:
+                                                cpu_core_cand.append(val)
+                                        elif "Gpu" in hw_type:
+                                            gpu_cand.append(val)
+                            except Exception:
+                                log.warning("BackgroundHardwareMonitor: pembaruan hardware sensor gagal", exc_info=True)
 
-                if cpu_cand:
-                    self.latest_cpu_temp = cpu_cand[0]
-                    self.sensor_source = "Hardware DTS (Intel/AMD Core)"
-                else:
-                    # Fallback ke sensor EC perangkat keras OEM (Acer NitroSense/PredatorSense) di latar belakang
-                    acer_ec = _read_acer_sense_pipe()
-                    if acer_ec is not None:
-                        self.latest_cpu_temp, self.sensor_source = acer_ec
+                    if cpu_pkg_cand or cpu_core_cand:
+                        self.latest_cpu_temp = max(cpu_pkg_cand) if cpu_pkg_cand else max(cpu_core_cand)
+                        self.sensor_source = "Hardware DTS (Intel/AMD Core)"
+                    else:
+                        # Jalur langsung PawnIO ctypes (tanpa tergantung CLR) bila PawnIO aktif
+                        pawn_res = pawnio_direct.read_cpu_temperature() if pawnio_direct is not None else None
+                        if pawn_res is not None:
+                            self.latest_cpu_temp, self.sensor_source = pawn_res
+                        else:
+                            # Fallback ke sensor EC perangkat keras OEM (Acer NitroSense/PredatorSense) di latar belakang
+                            acer_ec = _read_acer_sense_pipe()
+                            if acer_ec is not None:
+                                self.latest_cpu_temp, self.sensor_source = acer_ec
 
-                if gpu_cand:
-                    self.latest_gpu_temp = max(gpu_cand)
-                else:
-                    d3d_t = _read_d3dkmt_gpu_temp()
-                    if d3d_t is not None:
-                        self.latest_gpu_temp = d3d_t
+                    if gpu_cand:
+                        self.latest_gpu_temp = max(gpu_cand)
+                    else:
+                        d3d_t = _read_d3dkmt_gpu_temp()
+                        if d3d_t is not None:
+                            self.latest_gpu_temp = d3d_t
+                except Exception:
+                    log.warning("BackgroundHardwareMonitor: kesalahan pada iterasi pembacaan sensor", exc_info=True)
 
                 time.sleep(1.0)
-
-        except BaseException as e:
-            log.warning("BackgroundHardwareMonitor.run gagal (2)", exc_info=True)
-            self.sensor_source = f"Fallback ({type(e).__name__})"
         finally:
+            if pawnio_direct is not None:
+                pawnio_direct.close()
             if computer:
                 try:
                     computer.Close()

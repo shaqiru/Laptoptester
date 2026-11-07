@@ -128,6 +128,143 @@ class TestPawnioDetection:
         _, present = temp_unavailable("Sensor Terbatas", admin=True, pawnio_installed=True)
         assert "PawnIO" in missing and "PawnIO" not in present
 
+    def test_extract_signed_pawnio_modules_from_lhm_dll(self):
+        import hashlib
+        from fixnow.sensors.pawnio import extract_pawnio_module
+
+        intel_mod = extract_pawnio_module("intel_msr")
+        amd_mod = extract_pawnio_module("amd_f17")
+        assert intel_mod is not None and len(intel_mod) == 4068
+        assert hashlib.sha256(intel_mod).hexdigest() == "ed41a0d0de082f4668a9caccb9681ebbad97a8ed3452c41918dda1eb454b77a9"
+        assert amd_mod is not None and len(amd_mod) == 9300
+        assert hashlib.sha256(amd_mod).hexdigest() == "099dc01d6db97ea997fec4a461e191cc64b9d7ce47c9d2153c451c56c2adcf50"
+
+    def test_pawnio_direct_reader_intel_dts_msr_math(self):
+        import ctypes
+        import struct
+        from fixnow.sensors.pawnio import (
+            IA32_PACKAGE_THERM_STATUS,
+            IA32_TEMPERATURE_TARGET,
+            IOCTL_PIO_EXECUTE_FN,
+            IOCTL_PIO_LOAD_BINARY,
+            PawnIoDirectReader,
+        )
+
+        class FakeK32:
+            def __init__(self):
+                self.loaded_size = 0
+                self.CreateFileW = mock.Mock(return_value=1234)
+                self.CloseHandle = mock.Mock(return_value=1)
+
+            def DeviceIoControl(self, handle, ioctl, in_buf, in_size, out_buf, out_size, ret_ptr, overlapped):
+                if ioctl == IOCTL_PIO_LOAD_BINARY:
+                    self.loaded_size = in_size
+                    return 1
+                if ioctl == IOCTL_PIO_EXECUTE_FN:
+                    raw_in = ctypes.string_at(ctypes.addressof(in_buf), in_size)
+                    fn_name = raw_in[:32].rstrip(b"\x00").decode("ascii")
+                    msr = struct.unpack_from("<Q", raw_in, 32)[0]
+                    assert fn_name == "ioctl_read_msr"
+                    if msr == IA32_TEMPERATURE_TARGET:
+                        # TjMax = 100°C pada bit [23:16]
+                        val = 100 << 16
+                    elif msr == IA32_PACKAGE_THERM_STATUS:
+                        # Bit 31 (Valid) = 1, Delta = 38°C pada bit [22:16] -> 100 - 38 = 62.0°C
+                        val = (1 << 31) | (38 << 16)
+                    else:
+                        val = 0
+                    ctypes.memmove(out_buf, struct.pack("<Q", val), 8)
+                    ret_ptr._obj.value = 8
+                    return 1
+                return 0
+
+        k32 = FakeK32()
+        reader = PawnIoDirectReader(kernel32=k32)
+        res = reader.read_cpu_temperature()
+        assert res == (62.0, "Hardware DTS (Intel Package MSR)")
+        assert k32.loaded_size == 4068
+        reader.close()
+
+    def test_pawnio_direct_reader_vendor_isolation_and_no_repeated_driver_open(self):
+        import ctypes
+        import struct
+        from fixnow.sensors.pawnio import (
+            IOCTL_PIO_EXECUTE_FN,
+            IOCTL_PIO_LOAD_BINARY,
+            PawnIoDirectReader,
+        )
+
+        class FakeAmdK32:
+            def __init__(self):
+                self.loaded_size = 0
+                self.CreateFileW = mock.Mock(return_value=5678)
+                self.CloseHandle = mock.Mock(return_value=1)
+
+            def DeviceIoControl(self, handle, ioctl, in_buf, in_size, out_buf, out_size, ret_ptr, overlapped):
+                if ioctl == IOCTL_PIO_LOAD_BINARY:
+                    self.loaded_size = in_size
+                    return 1
+                if ioctl == IOCTL_PIO_EXECUTE_FN:
+                    raw_in = ctypes.string_at(ctypes.addressof(in_buf), in_size)
+                    fn_name = raw_in[:32].rstrip(b"\x00").decode("ascii")
+                    assert fn_name == "ioctl_read_smn"
+                    # ((val >> 21) & 0x7FF) * 0.125 -> 50.0°C -> 400 << 21
+                    val = 400 << 21
+                    ctypes.memmove(out_buf, struct.pack("<Q", val), 8)
+                    ret_ptr._obj.value = 8
+                    return 1
+                return 0
+
+        # Verifikasi vendor AMD hanya memuat biner AMD (9300 byte)
+        amd_k32 = FakeAmdK32()
+        amd_reader = PawnIoDirectReader(kernel32=amd_k32, cpu_vendor="amd")
+        res_amd = amd_reader.read_cpu_temperature()
+        assert res_amd == (50.0, "Hardware DTS (AMD Ryzen SMN)")
+        assert amd_k32.loaded_size == 9300
+        amd_reader.close()
+
+        # Verifikasi bila driver gagal dimuat, CreateFileW TIDAK dipanggil berulang tiap detik
+        class FailingK32:
+            def __init__(self):
+                self.CreateFileW = mock.Mock(return_value=ctypes.c_void_p(-1).value)
+                self.CloseHandle = mock.Mock(return_value=1)
+
+        fail_k32 = FailingK32()
+        fail_reader = PawnIoDirectReader(kernel32=fail_k32, cpu_vendor="intel")
+        # Pemanggilan pertama (detik ke-1)
+        assert fail_reader.read_cpu_temperature() is None
+        assert fail_k32.CreateFileW.call_count == 1
+        assert fail_reader._failed is True
+        # Pemanggilan kedua (detik ke-2): tidak boleh panggil CreateFileW lagi
+        assert fail_reader.read_cpu_temperature() is None
+        assert fail_k32.CreateFileW.call_count == 1
+        fail_reader.close()
+
+    def test_background_hardware_monitor_iteration_exception_does_not_kill_thread(self):
+        from fixnow.sensors.thermal import BackgroundHardwareMonitor
+
+        monitor = BackgroundHardwareMonitor()
+        iterations = 0
+
+        def fake_sleep(duration):
+            nonlocal iterations
+            iterations += 1
+            if iterations >= 2:
+                monitor._running = False
+
+        mock_pawn = mock.Mock()
+        mock_pawn.read_cpu_temperature.side_effect = RuntimeError("PawnIO driver timeout")
+
+        with mock.patch("fixnow.sensors.thermal.time.sleep", side_effect=fake_sleep), \
+             mock.patch("fixnow.sensors.pawnio.PawnIoDirectReader", return_value=mock_pawn), \
+             mock.patch("clr_loader.get_netfx", side_effect=Exception("No CLR")):
+            monitor.run()
+
+        # Thread berhasil melanjutkan iterasi ke-2 tanpa terputus oleh runtime error pada iterasi ke-1
+        assert iterations >= 2
+        mock_pawn.close.assert_called_once()
+
+
 
 class ScriptedReader:
     """Pembaca palsu untuk ThermalSource: mengembalikan urutan (suhu, sumber, ambient) yang ditentukan tes."""

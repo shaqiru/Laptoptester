@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 import logging
 
 from fixnow.core.elevation import Availability, is_admin
+from fixnow.edition import CURRENT as EDITION
 from fixnow.ui.admin_banner import AdminNeededBanner
 from fixnow.ui.theme import tq
 from fixnow.ui.widgets import set_state
@@ -1714,7 +1715,8 @@ class CrashAnalyzerTab(QWidget):
         self.btn_simulate_crash.setProperty("class", "SecondaryBtn")
         set_state(self.btn_simulate_crash, "danger")
         self.btn_simulate_crash.setCursor(Qt.CursorShape.PointingHandCursor)
-        # Sesuai requirement: memicu crash instan tanpa konfirmasi tambahan
+        # Hanya tampil di edisi Teknisi untuk mencegah crash tidak disengaja di laptop pelanggan publik
+        self.btn_simulate_crash.setVisible(EDITION.is_teknisi)
         self.btn_simulate_crash.clicked.connect(self.on_simulate_crash_clicked)
         btn_row.addWidget(self.btn_simulate_crash)
 
@@ -2059,10 +2061,23 @@ class CrashAnalyzerTab(QWidget):
 
     def on_simulate_crash_clicked(self) -> None:
         """
-        Memicu simulasi BSOD secara instan.
-        Sesuai requirement: Langsung dieksekusi saat tombol ditekan tanpa dialog konfirmasi!
+        Memicu simulasi BSOD setelah konfirmasi pengguna.
+        Hanya untuk edisi Teknisi dengan dialog konfirmasi agar tidak mematikan laptop tanpa sengaja.
         """
-        # Eksekusi langsung pemanggilan CrashSimulator
+        reply = QMessageBox.warning(
+            self,
+            "Konfirmasi Simulasi BSOD",
+            "PERINGATAN SISTEM KRITIS:\n\n"
+            "Tindakan ini akan memicu Blue Screen of Death (BSOD) seketika untuk menguji perekaman crash dump Windows.\n\n"
+            "Semua dokumen dan pekerjaan yang belum disimpan AKAN HILANG dan laptop akan langsung restart.\n\n"
+            "Apakah Anda yakin ingin memicu crash sekarang?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        # Eksekusi pemanggilan CrashSimulator setelah konfirmasi teknisi
         res = CrashSimulator.trigger_instant_bsod(dry_run=False)
         # Jika berhasil dieksekusi di Windows riil, sistem biasanya langsung crash seketika.
         # Namun jika gagal karena izin atau sistem non-Windows, tampilkan peringatan status

@@ -1,6 +1,6 @@
 # FixNow Diagnostics
 
-Aplikasi desktop Windows untuk menguji kondisi hardware laptop dan PC: 12 modul diagnostik dalam satu jendela, ditambah laporan PDF A4 untuk pelanggan. Dibuat dengan Python dan PySide6 (Qt, LGPL).
+Aplikasi desktop Windows untuk menguji kondisi hardware laptop dan PC: 13 modul diagnostik & utilitas dalam satu jendela, ditambah laporan PDF A4 untuk pelanggan. Dibuat dengan Python dan PySide6 (Qt, LGPL).
 
 ## Kebutuhan minimum
 
@@ -14,7 +14,7 @@ Aplikasi desktop Windows untuk menguji kondisi hardware laptop dan PC: 12 modul 
 
 Hasil uji di perangkat nyata tercatat di [docs/release-v6.0.0.md](docs/release-v6.0.0.md).
 
-## 12 modul
+## 13 modul
 
 | Modul | Fungsi |
 |---|---|
@@ -29,6 +29,7 @@ Hasil uji di perangkat nyata tercatat di [docs/release-v6.0.0.md](docs/release-v
 | Storage Diagnostic | Status S.M.A.R.T., Percentage Used, Available Spare, benchmark baca/tulis |
 | TEST 24 JAM | Uji ketahanan dengan checkpoint tiap 5 detik dan deteksi penghentian abnormal |
 | Crash Analyzer | Membaca minidump dan Event Log, rekomendasi perbaikan, simulasi BSOD |
+| Windows Update | Manajemen jeda 35 hari, Mode 1 (s/d 2077), Mode 2 (Total Lockdown), blokir driver, pembersih cache, dan cadangan JSON |
 | About Laptop | Identitas, serial number, CPU, RAM, GPU, storage, BIOS, OS, jaringan, cetak laporan PDF |
 
 ## Menjalankan dari kode sumber

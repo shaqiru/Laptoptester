@@ -338,7 +338,8 @@ NAV_ICONS_SVG = {
     8: '<line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/>', # Storage Diagnostic
     9: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', # Endurance 24 Jam (Clock/Burn-in)
     10: '<rect x="8" y="6" width="8" height="14" rx="4"/><path d="m19 7-3 2"/><path d="m5 7 3 2"/><path d="m19 19-3-2"/><path d="m5 19 3-2"/><path d="M20 13h-4"/><path d="M4 13h4"/><path d="m10 4 1 2"/><path d="m14 4-1 2"/>', # Crash Analyzer (Bug / BSOD)
-    11: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>' # About Laptop (Info / Spec)
+    11: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>', # Windows Update
+    12: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>' # About Laptop (Info / Spec)
 }
 
 
@@ -6224,6 +6225,7 @@ StorageHealthTab = StorageDiagnosticTab
 
 from endurance_feature import EnduranceTestTab
 from crash_analyzer_feature import CrashAnalyzerTab
+from windows_update_feature import WindowsUpdateTab
 from about_laptop_feature import AboutLaptopTab
 
 
@@ -6342,6 +6344,7 @@ class MainWindow(QMainWindow):
             ("Storage Diagnostic", 8),
             ("TEST 24 JAM", 9),
             ("Crash Analyzer", 10),
+            ("Windows Update", 11),
         ]
 
         for text, index in nav_items:
@@ -6363,14 +6366,14 @@ class MainWindow(QMainWindow):
         nav_sep.setStyleSheet(tq("background-color: $border; max-height: 1px; margin: 4px 2px;"))
         side_layout.addWidget(nav_sep)
 
-        # Permanent Bottom Tab: About Laptop (Index 11)
+        # Permanent Bottom Tab: About Laptop (Index 12)
         btn_about_laptop = QPushButton("  About Laptop")
         btn_about_laptop.setProperty("class", "NavBtn")
         btn_about_laptop.setCheckable(True)
-        if 11 in NAV_ICONS_SVG:
-            btn_about_laptop.setIcon(create_fluent_nav_icon(NAV_ICONS_SVG[11]))
+        if 12 in NAV_ICONS_SVG:
+            btn_about_laptop.setIcon(create_fluent_nav_icon(NAV_ICONS_SVG[12]))
             btn_about_laptop.setIconSize(QSize(18, 18))
-        btn_about_laptop.clicked.connect(lambda checked, idx=11: self.switch_tab(idx))
+        btn_about_laptop.clicked.connect(lambda checked, idx=12: self.switch_tab(idx))
         side_layout.addWidget(btn_about_laptop)
         self.nav_buttons.append(btn_about_laptop)
 
@@ -6411,6 +6414,7 @@ class MainWindow(QMainWindow):
         self.tab_storage = StorageDiagnosticTab()
         self.tab_endurance = EnduranceTestTab(sensor_hub=self.hub)
         self.tab_crash_analyzer = CrashAnalyzerTab()
+        self.tab_windows_update = WindowsUpdateTab()
         self.tab_about_laptop = AboutLaptopTab(sensor_hub=self.hub)
 
         self.stack.addWidget(self._scrollable(self.tab_keyboard))
@@ -6424,6 +6428,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.tab_storage)
         self.stack.addWidget(self.tab_endurance)
         self.stack.addWidget(self.tab_crash_analyzer)
+        self.stack.addWidget(self._scrollable(self.tab_windows_update))
         self.stack.addWidget(self._scrollable(self.tab_about_laptop))
 
         right_layout.addWidget(self.stack)

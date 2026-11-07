@@ -219,11 +219,27 @@ def test_nav_label_shows_ampersand(window):
 def test_failed_crash_simulation_still_uses_modal_critical_dialog(qtbot):
     tab = crash_analyzer_feature.CrashAnalyzerTab()
     qtbot.addWidget(tab)
-    with mock.patch.object(crash_analyzer_feature.CrashSimulator, "trigger_instant_bsod", return_value={"status": "error", "message": "ditolak"}), \
+    with mock.patch.object(QMessageBox, "warning", return_value=QMessageBox.StandardButton.Yes), \
+         mock.patch.object(crash_analyzer_feature.CrashSimulator, "trigger_instant_bsod", return_value={"status": "error", "message": "ditolak"}), \
          mock.patch.object(QMessageBox, "critical") as critical:
         tab.on_simulate_crash_clicked()
     critical.assert_called_once()
     assert critical.call_args.args[1] == "Simulasi Crash Gagal"
+
+
+def test_crash_simulation_cancelled_by_user_does_not_trigger(qtbot):
+    tab = crash_analyzer_feature.CrashAnalyzerTab()
+    qtbot.addWidget(tab)
+    with mock.patch.object(QMessageBox, "warning", return_value=QMessageBox.StandardButton.No), \
+         mock.patch.object(crash_analyzer_feature.CrashSimulator, "trigger_instant_bsod") as trig:
+        tab.on_simulate_crash_clicked()
+    trig.assert_not_called()
+
+
+def test_simulate_crash_button_visibility_by_edition(qtbot):
+    tab = crash_analyzer_feature.CrashAnalyzerTab()
+    qtbot.addWidget(tab)
+    assert tab.btn_simulate_crash.isVisibleTo(tab) == crash_analyzer_feature.EDITION.is_teknisi
 
 
 def test_light_confirmations_do_not_use_modal_message_boxes():

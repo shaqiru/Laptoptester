@@ -41,6 +41,7 @@ a = Analysis(
         "endurance_feature",
         "about_laptop_feature",
         "crash_analyzer_feature",
+        "windows_update_feature",
         "experimental_thermal",
         "pythoncom",
         "pywintypes",

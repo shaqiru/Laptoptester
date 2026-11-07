@@ -119,13 +119,14 @@ class TestFunctionalQA(unittest.TestCase):
             ("Storage Diagnostic", main.StorageDiagnosticTab),
             ("TEST 24 JAM", main.EnduranceTestTab),
             ("Crash Analyzer", main.CrashAnalyzerTab),
+            ("Windows Update", main.WindowsUpdateTab),
             ("About Laptop", main.AboutLaptopTab),
         ]
         for _name, cls in tabs:
             widget = cls()
             self.assertIsNotNone(widget)
             widget.deleteLater()
-        print("  [PASS] Instansiasi Seluruh 12 Tab UI Hardware Diagnostic Berhasil")
+        print("  [PASS] Instansiasi Seluruh 13 Tab UI Hardware Diagnostic Berhasil")
 
     def test_10_about_laptop_specifications(self):
         """Memastikan modul About Laptop mengumpulkan spesifikasi perangkat dan memformat teks clipboard."""
@@ -196,18 +197,18 @@ class TestStabilityQA(unittest.TestCase):
         win = main.MainWindow()
         self.assertIsNotNone(win)
 
-        # Verifikasi jumlah tab dan tombol navigasi (12 tab termasuk About Laptop)
-        self.assertEqual(win.stack.count(), 12, "MainWindow harus memuat tepat 12 tab")
-        self.assertEqual(len(win.nav_buttons), 12, "MainWindow harus memuat tepat 12 tombol navigasi di sidebar")
+        # Verifikasi jumlah tab dan tombol navigasi (13 tab termasuk About Laptop)
+        self.assertEqual(win.stack.count(), 13, "MainWindow harus memuat tepat 13 tab")
+        self.assertEqual(len(win.nav_buttons), 13, "MainWindow harus memuat tepat 13 tombol navigasi di sidebar")
 
-        # Uji peralihan ke setiap tab dari 0 sampai 11
-        for idx in range(12):
+        # Uji peralihan ke setiap tab dari 0 sampai 12
+        for idx in range(13):
             win.switch_tab(idx)
             self.assertEqual(win.stack.currentIndex(), idx)
             self.assertTrue(win.nav_buttons[idx].isChecked())
 
-        # Uji peralihan terbalik dari 11 ke 0
-        for idx in reversed(range(12)):
+        # Uji peralihan terbalik dari 12 ke 0
+        for idx in reversed(range(13)):
             win.switch_tab(idx)
             self.assertEqual(win.stack.currentIndex(), idx)
             self.assertTrue(win.nav_buttons[idx].isChecked())
@@ -234,17 +235,23 @@ class TestStabilityQA(unittest.TestCase):
         self.assertEqual(win.stack.currentIndex(), 10)
         self.assertIsNotNone(win.tab_crash_analyzer)
 
-        # Navigasi ke About Laptop Tab (Index 11)
+        # Navigasi ke Windows Update Tab (Index 11)
         win.switch_tab(11)
         self.assertEqual(win.stack.currentIndex(), 11)
-        self.assertIsNotNone(win.tab_about_laptop)
+        self.assertIsNotNone(win.tab_windows_update)
         self.assertTrue(win.nav_buttons[11].isChecked())
+
+        # Navigasi ke About Laptop Tab (Index 12)
+        win.switch_tab(12)
+        self.assertEqual(win.stack.currentIndex(), 12)
+        self.assertIsNotNone(win.tab_about_laptop)
+        self.assertTrue(win.nav_buttons[12].isChecked())
 
         # Tutup window
         close_event = QCloseEvent()
         win.closeEvent(close_event)
         win.deleteLater()
-        print("  [PASS] Tab Switching Auto-Throttle: All 12 tabs verified & background tasks stopped on tab switch")
+        print("  [PASS] Tab Switching Auto-Throttle: All 13 tabs verified & background tasks stopped on tab switch")
 
     def test_02_cpu_stress_worker_lifecycle(self):
         """Memastikan worker thread CPU stress test dapat dimulai dan dihentikan dengan aman tanpa zombie threads."""

@@ -41,12 +41,16 @@ Sistem SHALL menyediakan penjelasan analisis dan rekomendasi langkah perbaikan t
 - **WHEN** kode BugCheck menunjukkan VIDEO_TDR_FAILURE (0x00000116) dengan modul driver nvlddmkm.sys
 - **THEN** sistem menampilkan kesimpulan masalah grafis dan rekomendasi perbaikan berupa pengujian thermal GPU, pembersihan driver via DDU, dan pemeriksaan daya VRM
 
-### Requirement: Simulasi Crash Sistem Instan
-Sistem SHALL menyediakan pemicu simulasi crash sistem (Crash Test) yang langsung dieksekusi saat tombol ditekan tanpa dialog konfirmasi atau penundaan waktu guna memverifikasi kemampuan pencatatan dump.
+### Requirement: Simulasi Crash Sistem Aman (Edisi Teknisi)
+Sistem SHALL menyediakan pemicu simulasi crash sistem (Crash Test) khusus pada edisi Teknisi yang meminta dialog konfirmasi sebelum eksekusi guna mencegah crash yang tidak disengaja dan memverifikasi kemampuan pencatatan dump.
 
-#### Scenario: Eksekusi simulasi crash
-- **WHEN** teknisi menekan tombol "Simulasi BSOD (Crash Test)"
-- **THEN** sistem langsung memicu bugcheck sistem operasi atau pengujian crash terkontrol secara instan tanpa memunculkan modal dialog konfirmasi tambahan
+#### Scenario: Eksekusi simulasi crash terkonfirmasi
+- **WHEN** teknisi menekan tombol "Simulasi BSOD (Crash Test)" dan mengonfirmasi peringatan pada dialog
+- **THEN** sistem memicu bugcheck sistem operasi atau pengujian crash terkontrol
+
+#### Scenario: Pembatalan simulasi crash
+- **WHEN** pengguna membatalkan dialog peringatan simulasi BSOD
+- **THEN** sistem tidak memicu crash dan kembali ke tampilan normal
 
 ### Requirement: Integrasi Tab Navigasi Crash Analyzer
 Sistem SHALL mengintegrasikan antarmuka Crash Analyzer sebagai Tab mandiri ke-11 pada sidebar navigasi aplikasi FixNow.

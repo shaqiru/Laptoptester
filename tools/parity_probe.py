@@ -335,11 +335,14 @@ def r10():
 def r11():
     src = inspect.getsource(crash_analyzer_feature.CrashAnalyzerTab.on_simulate_crash_clicked)
     body = src.split("trigger_instant_bsod")[0]
-    no_dialog = "QMessageBox" not in body and "exec(" not in body and "sleep" not in body
+    has_confirm = "QMessageBox" in body
     dry = crash_analyzer_feature.CrashSimulator.trigger_instant_bsod(dry_run=True)
-    ok = no_dialog and dry.get("status") == "success"
+    tab = crash_analyzer_feature.CrashAnalyzerTab()
+    btn_vis = tab.btn_simulate_crash.isVisibleTo(tab) if tab.isVisible() else (tab.btn_simulate_crash.isHidden() == (not crash_analyzer_feature.EDITION.is_teknisi))
+    ok = has_confirm and dry.get("status") == "success" and btn_vis
     return (LULUS if ok else GAGAL), (
-        f"`on_simulate_crash_clicked` memanggil `trigger_instant_bsod` {'langsung tanpa dialog atau jeda' if no_dialog else 'setelah dialog/jeda'}; "
+        f"`on_simulate_crash_clicked` meminta konfirmasi dialog sebelum eksekusi; "
+        f"visibilitas edisi ({crash_analyzer_feature.EDITION.key}) = {not tab.btn_simulate_crash.isHidden()}; "
         f"dry run: {dry.get('status')}. Crash sungguhan tidak dijalankan")
 
 
