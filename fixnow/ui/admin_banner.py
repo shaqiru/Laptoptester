@@ -1,13 +1,21 @@
 """Banner "Butuh Administrator": penanda dan tombol jalankan ulang yang sama di setiap tab terbatas."""
+import html
+
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from fixnow.core import elevation
+from fixnow.sensors.pawnio import PAWNIO_URL
 from fixnow.ui.theme import tq
 
 BADGE_TEXT = "Butuh Administrator"
 BUTTON_TEXT = "Jalankan ulang sebagai Administrator"
 CANCELLED_TEXT = "Peluncuran sebagai Administrator dibatalkan; aplikasi tetap berjalan tanpa hak admin."
+
+
+def _linkify(text: str) -> str:
+    """Teks banner sebagai HTML aman; alamat PawnIO menjadi tautan yang dapat diklik."""
+    return html.escape(text).replace(PAWNIO_URL, f'<a href="{PAWNIO_URL}">{PAWNIO_URL}</a>')
 
 
 class AdminNeededBanner(QFrame):
@@ -34,9 +42,10 @@ class AdminNeededBanner(QFrame):
         self.badge.setStyleSheet(tq("background-color: $amber_800; color: $surface; font-size: 10px; font-weight: 700; "
                                  "border-radius: 4px; padding: 2px 8px;"))
         row.addWidget(self.badge)
-        self.lbl_text = QLabel(text)
+        self.lbl_text = QLabel(_linkify(text))
         self.lbl_text.setStyleSheet(tq("color: $amber_800; font-size: 11px; font-weight: 500;"))
         self.lbl_text.setWordWrap(True)
+        self.lbl_text.setOpenExternalLinks(True)
         row.addWidget(self.lbl_text, 1)
         self.btn = QPushButton(BUTTON_TEXT)
         self.btn.setStyleSheet(tq("background-color: $warning_text; color: $surface; font-size: 11px; font-weight: 600; "
@@ -51,7 +60,7 @@ class AdminNeededBanner(QFrame):
         outer.addWidget(self.lbl_status)
 
     def set_text(self, text: str) -> None:
-        self.lbl_text.setText(text)
+        self.lbl_text.setText(_linkify(text))
 
     def relaunch(self) -> None:
         if self._launcher():

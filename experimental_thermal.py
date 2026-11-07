@@ -211,7 +211,7 @@ class UserModeThermalEngine(QThread):
 
         # Jika pynvml terinstal
         try:
-            if hasattr(self._nvml_lib, "nvmlDeviceGetHandleByIndex"):
+            if not isinstance(self._nvml_lib, ctypes.CDLL) and hasattr(self._nvml_lib, "nvmlDeviceGetHandleByIndex"):
                 handle = self._nvml_lib.nvmlDeviceGetHandleByIndex(0)
                 # NVML_TEMPERATURE_GPU = 0
                 temp = self._nvml_lib.nvmlDeviceGetTemperature(handle, 0)

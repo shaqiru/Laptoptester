@@ -77,3 +77,47 @@ def test_no_pyqt6_in_dependencies_or_build():
     for name in ("requirements.txt", "requirements-dev.txt", "FixNowDiagnostics.spec"):
         text = _read(name).lower()
         assert "pyqt6" not in text.replace('excludes=["pyqt5"', ""), name
+
+
+# Modul Qt yang tidak tersedia di bawah LGPL (hanya GPL/komersial); membundelnya melanggar klaim LGPL di THIRD_PARTY.md.
+GPL_ONLY_QT = ("virtualkeyboard", "charts", "datavisualization", "quick3d", "lottie", "httpserver", "wayland")
+
+
+def _release_dirs():
+    ns = {}
+    exec(_read("fixnow", "__version__.py"), ns)
+    dist = os.path.join(ROOT, "dist")
+    names = [f"{n}-{ns['__version__']}" for n in ("FixNowDiagnostics", "FixNowTeknisi")]
+    return [os.path.join(dist, n) for n in names if os.path.isdir(os.path.join(dist, n))]
+
+
+def test_spec_filters_gpl_only_qt_modules():
+    spec = _read("FixNowDiagnostics.spec").lower()
+    assert "virtualkeyboard" in spec and "_gpl_only_qt" in spec
+
+
+def test_built_release_has_no_gpl_only_qt_and_ships_licenses():
+    dirs = _release_dirs()
+    if not dirs:
+        import pytest
+        pytest.skip("belum ada folder rilis di dist\\")
+    problems = []
+    for folder in dirs:
+        files = [os.path.join(dp, f) for dp, _d, fs in os.walk(folder) for f in fs]
+        for path in files:
+            low = os.path.basename(path).lower()
+            if any(t in low for t in GPL_ONLY_QT) and (low.startswith("qt") or "qt" in low):
+                problems.append(os.path.relpath(path, folder))
+        if not any(p.endswith(os.path.join("licenses", "THIRD_PARTY.md")) for p in files):
+            problems.append(f"{os.path.basename(folder)}: licenses\THIRD_PARTY.md tidak ikut")
+        names = {os.path.basename(p).lower() for p in files}
+        rows = _third_party_rows()
+        if any(n.startswith("avcodec") for n in names) and not any(k.startswith("ffmpeg") for k in rows):
+            problems.append("FFmpeg dibundel tetapi tidak tercatat di THIRD_PARTY.md")
+        if any(n.startswith("libssl") for n in names) and not any(k.startswith("openssl") for k in rows):
+            problems.append("OpenSSL dibundel tetapi tidak tercatat di THIRD_PARTY.md")
+        if any(n.startswith("_cffi_backend") for n in names) and "cffi" not in rows:
+            problems.append("cffi dibundel tetapi tidak tercatat di THIRD_PARTY.md")
+        if os.path.isdir(os.path.join(folder, "_internal", "setuptools")) and "setuptools" not in rows:
+            problems.append("setuptools dibundel tetapi tidak tercatat di THIRD_PARTY.md")
+    assert not problems, "\n".join(problems)

@@ -52,6 +52,29 @@ def get_asset_path(filename: str) -> str:
     return os.path.join(os.path.abspath("."), filename)
 
 
+def benchmark_report_items(main_window) -> list:
+    """Dua baris benchmark (CPU dan GPU) untuk tabel pengujian PDF.
+
+    Hasil dibaca dari atribut `benchmark_result` tab; `None` dicetak "Belum diuji", dan GPU tanpa OpenGL memadai
+    dicetak "Tidak tersedia" beserta alasannya. Tidak pernah mencetak skor yang tidak diukur.
+    """
+    from fixnow.core.benchmark import report_html
+
+    cpu_tab = getattr(main_window, "tab_thermal_stress", None)
+    gpu_tab = getattr(main_window, "tab_gpu_stress", None)
+
+    gpu_unavailable = ""
+    gl = getattr(gpu_tab, "gl", None)
+    if gl is not None and getattr(gl, "tier", "") == "none":
+        gpu_unavailable = getattr(gl, "reason", "") or "OpenGL tidak memadai"
+
+    return [
+        {"component": "Benchmark CPU", "description": report_html(getattr(cpu_tab, "benchmark_result", None))},
+        {"component": "Benchmark GPU",
+         "description": report_html(getattr(gpu_tab, "benchmark_result", None), unavailable_reason=gpu_unavailable)},
+    ]
+
+
 def default_pnp_health() -> dict:
     """Status PnP bila WMI belum/tidak dapat dibaca."""
     return {
@@ -890,6 +913,9 @@ class DiagnosticReportExportDialog(QDialog):
                 "component": "Suhu CPU & Thermal",
                 "description": "<span class='tag-success'>Suhu Kerja Normal</span>"
             })
+
+        # 1b. Benchmark CPU & GPU: skor nyata hanya bila sudah dijalankan di sesi ini ("Belum diuji" bila belum)
+        items.extend(benchmark_report_items(mw))
 
         # 2. Storage Diagnostic
         if hasattr(mw, 'tab_storage'):

@@ -85,6 +85,20 @@ class TestAvailability(unittest.TestCase):
         finally:
             hub.stop()
 
+    def test_thermal_banner_points_to_pawnio_only_when_it_is_missing(self):
+        for installed, expect_link in ((False, True), (True, False)):
+            hub = hub_with()
+            try:
+                with mock.patch.object(main.pawnio, "is_pawnio_installed", return_value=installed):
+                    tab = main.ThermalCpuStressTab(sensor_hub=hub)
+                text = tab.ambient_warning.lbl_text.text()
+                self.assertIn("Administrator", text)
+                self.assertEqual("https://pawnio.eu" in text, expect_link)
+                self.assertEqual("href=" in text, expect_link)
+                tab.monitor_timer.stop()
+            finally:
+                hub.stop()
+
     def test_thermal_does_not_need_admin_with_accurate_sensor(self):
         hub = hub_with(cpu_temp=62.0, cpu_temp_source="Hardware DTS", is_ambient_only=False)
         try:

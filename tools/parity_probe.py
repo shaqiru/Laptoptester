@@ -850,15 +850,20 @@ def r41():
     t.start_stress_test()
     from fixnow.sensors.hub import SensorSnapshot
     fake = SensorSnapshot(cpu_temp=96.0, cpu_temp_source="CPU Package (tiruan)", is_ambient_only=False, cpu_ghz=3.0, ready=frozenset({"thermal"}))
-    with mock.patch.object(t.hub, "snapshot", return_value=fake):
-        t._on_dynamic_tick()
+    # Penjaga suhu v6.1.0: 95°C membuka jendela 4 detik, jadi plateau 96°C (jam tiruan 1 dtk per tick) menghentikan uji.
+    ticks = iter(range(100, 200))
+    with mock.patch.object(t.hub, "snapshot", return_value=fake), mock.patch.object(main, "_guard_clock", lambda: float(next(ticks))):
+        for _ in range(6):
+            t._on_dynamic_tick()
+            if not t.is_stress_running:
+                break
     banner = t.lbl_verdict_banner
     ok = (not t.is_stress_running and banner.text().startswith("⚠️ PROTEKSI DARURAT")
           and banner.property("state") == "danger" and banner.property("emphasis") == "strong")
     if t.is_stress_running:
         t.stop_stress_test()
     t.monitor_timer.stop()
-    return (LULUS if ok else GAGAL), f"Suhu tiruan 96°C saat stress: stress {'berhenti' if ok else 'tetap berjalan'}, banner \"{t.lbl_verdict_banner.text()[:22]}...\" bergaya bahaya tebal (state=danger, emphasis=strong)"
+    return (LULUS if ok else GAGAL), f"Suhu tiruan plateau 96°C saat stress: stress {'berhenti' if ok else 'tetap berjalan'}, banner \"{t.lbl_verdict_banner.text()[:22]}...\" bergaya bahaya tebal (state=danger, emphasis=strong)"
 
 
 @row(42)

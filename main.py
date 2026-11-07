@@ -7,14 +7,26 @@ Designed for Windows 10/11 with Modern Dark Fluent UI.
 import logging
 import sys
 
+# Proses pekerja benchmark CPU (exe yang sama): berjalan dan keluar sebelum impor berat apa pun dimuat.
+if "--bench-worker" in sys.argv:
+    from fixnow.core.bench_worker import run_cli
+    sys.exit(run_cli())
+
 from fixnow.__version__ import __version__, APP_ID
+from fixnow.edition import CURRENT as EDITION
 from fixnow.core.logging_setup import ErrorReporter, install_excepthooks, setup_logging
 from fixnow.core.platform_info import log_platform_info
 from fixnow.core.elevation import Availability, is_admin
 from fixnow.core.gl_probe import probe_opengl
+from fixnow.core import benchmark as bench
+from fixnow.core import gpu_bench
+from fixnow.core.bench_runner import MODE_THREAD, start_runner
+from fixnow.core.thermal_guard import GuardDecision, ThermalGuard
+from fixnow.sensors import pawnio
 from fixnow.ui.admin_banner import AdminNeededBanner
+from fixnow.ui.benchmark_card import BenchmarkScoreCard
 from fixnow.ui.qss import build_stylesheet
-from fixnow.ui.status import battery_level_state, drive_temp_state, health_state, percent_state, temp_state
+from fixnow.ui.status import battery_level_state, drive_temp_state, health_state, percent_state, temp_state, temp_unavailable
 from fixnow.ui.toast import show_toast
 from fixnow.ui.widgets import set_class, set_state
 from fixnow.core.paths import logs_dir
@@ -60,6 +72,8 @@ from PySide6.QtMultimedia import (
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from fixnow.ui.theme import T, tq
+
+_guard_clock = time.monotonic  # jam penjaga suhu; uji menggantinya dengan jam tiruan
 
 log = logging.getLogger("fixnow.main")
 
@@ -159,9 +173,9 @@ class FixNowSoundEngine:
         self.short_files.clear()
         
         candidates = [
-            resource_path("Suara"),
-            os.path.join(os.getcwd(), "Suara"),
-            os.path.join(os.path.dirname(os.path.abspath(sys.argv[0] if sys.argv[0] else __file__)), "Suara")
+            resource_path(EDITION.sound_dir),
+            os.path.join(os.getcwd(), EDITION.sound_dir),
+            os.path.join(os.path.dirname(os.path.abspath(sys.argv[0] if sys.argv[0] else __file__)), EDITION.sound_dir)
         ]
         suara_dir = None
         for c in candidates:
@@ -524,6 +538,7 @@ class TopSystemInfoBar(QFrame):
             }
         """))
         btn_report.clicked.connect(self._open_export_report)
+        btn_report.setVisible(EDITION.pdf_report)
         layout.addWidget(btn_report)
 
         # About FixNow Button
@@ -550,7 +565,7 @@ class TopSystemInfoBar(QFrame):
         # Chip informasi disembunyikan dari yang paling tidak penting bila bilah terlalu sempit (jendela kecil);
         # model laptop dan kedua tombol aksi selalu tampil.
         self._droppable_chips = [wa_badge, b_os, b_ram, b_cpu]
-        self._fixed_widgets = [b_model, btn_report, btn_about]
+        self._fixed_widgets = [b_model, btn_about] + ([btn_report] if EDITION.pdf_report else [])
         self._bar_margins = 32
         self._bar_spacing = 10
 
@@ -2308,6 +2323,16 @@ class ThermalCpuStressTab(QWidget):
         self.workers = []
         self.worker_threads = []
         self.stress_threads = 0
+        self._thermal_guard = ThermalGuard()
+
+        # Benchmark 60 detik (cpu-gpu-benchmark): sesi, pekerja, dan hasil terakhir untuk laporan PDF
+        self.is_benchmark_running = False
+        self.benchmark_result = None
+        self._bench_session = None
+        self._bench_runner = None
+        self._bench_prev_units = 0
+        self._bench_last_t = None
+        self._runner_factory = start_runner  # dapat diganti untuk uji
 
         # Tracking metrics
         self.baseline_ops = None
@@ -2371,7 +2396,9 @@ class ThermalCpuStressTab(QWidget):
 
         # Penanda "Butuh Administrator" (tersembunyi bila pembacaan sudah akurat)
         self.ambient_warning = AdminNeededBanner(
-            "Sensor ACPI laptop ini hanya melaporkan suhu ambient (ruangan), bukan suhu die/package prosesor. Untuk pembacaan suhu CPU yang akurat, jalankan ulang sebagai Administrator."
+            "Sensor ACPI laptop ini hanya melaporkan suhu ambient (ruangan), bukan suhu die/package prosesor. "
+            "Untuk pembacaan suhu CPU yang akurat, jalankan ulang sebagai Administrator. "
+            + pawnio.install_hint(pawnio.is_pawnio_installed())
         )
         self.ambient_warning.setVisible(False)
         h_layout.addWidget(self.ambient_warning)
@@ -2426,6 +2453,13 @@ class ThermalCpuStressTab(QWidget):
         self.btn_start.setFixedHeight(32)
         self.btn_start.clicked.connect(self.start_stress_test)
         ctrl_layout.addWidget(self.btn_start)
+
+        self.btn_benchmark = QPushButton("Jalankan Benchmark")
+        self.btn_benchmark.setProperty("class", "SecondaryBtn")  # satu aksi utama per kartu (test_ui_audit)
+        self.btn_benchmark.setFixedHeight(32)
+        self.btn_benchmark.setToolTip("Benchmark CPU 60 detik, semua thread, untuk membandingkan performa sebelum dan sesudah servis")
+        self.btn_benchmark.clicked.connect(self.start_benchmark)
+        ctrl_layout.addWidget(self.btn_benchmark)
 
         self.btn_stop = QPushButton("Hentikan")
         self.btn_stop.setProperty("class", "SecondaryBtn")
@@ -2572,6 +2606,14 @@ class ThermalCpuStressTab(QWidget):
         self.lbl_verdict_banner.setWordWrap(True)
         vc_layout.addWidget(self.lbl_verdict_banner)
 
+        self.lbl_benchmark_warning = QLabel("⚠️ Suhu tidak terpantau.")  # teks status tidak boleh kosong; diganti saat benchmark dimulai
+        set_state(self.lbl_benchmark_warning, "warning", variant="alert", emphasis=None)
+        self.lbl_benchmark_warning.setWordWrap(True)
+        self.lbl_benchmark_warning.setVisible(False)
+        vc_layout.addWidget(self.lbl_benchmark_warning)
+
+        self.benchmark_card = BenchmarkScoreCard()
+        vc_layout.addWidget(self.benchmark_card)
 
         layout.addWidget(verdict_card)
         layout.addStretch()
@@ -2613,16 +2655,17 @@ class ThermalCpuStressTab(QWidget):
             set_state(self.bar_temp, t_state)
 
             # Emergency safety trip during stress test (skip if ambient-only)
-            if self.is_stress_running and not is_ambient and cur_t >= 95.0:
+            if self.is_stress_running and not is_ambient and self._thermal_guard.feed(cur_t, _guard_clock()) == GuardDecision.STOP:
                 self.stop_stress_test()
-                self.lbl_verdict_banner.setText("⚠️ PROTEKSI DARURAT: Suhu CPU mencapai ≥ 95°C! Pengujian dihentikan secara otomatis untuk mengamankan prosesor laptop.")
+                self.lbl_verdict_banner.setText(f"⚠️ PROTEKSI DARURAT: Suhu CPU kritis ({self._thermal_guard.stop_reason}). Pengujian dihentikan secara otomatis untuk mengamankan prosesor laptop.")
                 set_state(self.lbl_verdict_banner, "danger", variant="alert", emphasis="strong")
                 return
         elif THERMAL in snap.ready:
-            self.val_temp.setText("N/A")
+            value, detail = temp_unavailable(snap.cpu_temp_source, is_admin(), pawnio.is_pawnio_installed())
+            self.val_temp.setText(value)
             set_state(self.val_temp, "idle", variant="metric")
-            self.sub_temp_info.setText("Sensor terbatas")
-            self.lbl_sensor_source.setText("Sensor: Jalankan aplikasi sebagai Administrator untuk pembacaan akurat.")
+            self.sub_temp_info.setText("Suhu CPU tidak tersedia")
+            self.lbl_sensor_source.setText(f"Sensor: {detail}")
 
         # 2. Real-time CPU usage percent
         cpu_load = psutil.cpu_percent() if psutil else 0.0
@@ -2703,6 +2746,9 @@ class ThermalCpuStressTab(QWidget):
             if self.total_duration > 0 and self.seconds_elapsed >= self.total_duration:
                 self.stop_stress_test(completed_normally=True)
 
+        elif self.is_benchmark_running:
+            self._benchmark_tick(snap, cur_t, is_ambient, cur_freq_ghz)
+
         else:
             # Idle Mode: Card 4 shows real-time RAM usage, subtitle shows real-time threads
             self.lbl_c4.setText("PENGGUNAAN RAM")
@@ -2734,7 +2780,7 @@ class ThermalCpuStressTab(QWidget):
         return Availability(needs_admin=needs, reason="Suhu CPU akurat butuh hak Administrator" if needs else "")
 
     def start_stress_test(self):
-        if self.is_stress_running:
+        if self.is_stress_running or self.is_benchmark_running:
             return
 
         dur_idx = self.combo_duration.currentIndex()
@@ -2748,6 +2794,7 @@ class ThermalCpuStressTab(QWidget):
 
         self.is_stress_running = True
         self._has_finished_test = False
+        self._thermal_guard = ThermalGuard()
         self.stop_event.clear()
         self.workers = []
         self.worker_threads = []
@@ -2795,7 +2842,134 @@ class ThermalCpuStressTab(QWidget):
         self.lbl_verdict_banner.setText("● Menguji Performa...")
         set_state(self.lbl_verdict_banner, "info", variant="alert", emphasis=None)
 
+    # ---- Benchmark CPU (cpu-gpu-benchmark) ----
+    def start_benchmark(self):
+        if self.is_stress_running or self.is_benchmark_running:
+            return
+        snap = self.hub.snapshot()
+        die_ok = snap.cpu_temp is not None and not snap.is_ambient_only
+        threads = psutil.cpu_count(logical=True) if psutil else 4
+        try:
+            runner = self._runner_factory(threads)
+        except Exception as e:  # noqa: BLE001 - pekerja gagal total: tampilkan pesan, aplikasi tetap hidup
+            log.error("Benchmark CPU gagal dimulai", exc_info=True)
+            self.lbl_verdict_banner.setText(f"⚠️ Benchmark gagal dimulai ({type(e).__name__}). Detail tersimpan di log.")
+            set_state(self.lbl_verdict_banner, "danger", variant="alert", emphasis="strong")
+            return
+
+        limited = not die_ok
+        cond = bench.RunConditions(threads=threads, power=bench.read_power_state(), mode=runner.mode)
+        self._bench_runner = runner
+        self._bench_session = bench.BenchmarkSession("cpu", cond, limited=limited)
+        self._bench_prev_units = 0
+        self._bench_last_t = None
+        self.is_benchmark_running = True
+        self.benchmark_result = None
+        self._has_finished_test = False
+        self.seconds_elapsed = 0
+        self.peak_temp = snap.cpu_temp if die_ok else 0.0
+        self.benchmark_card.clear()
+
+        if limited:
+            model = (snap.device_specs or {}).get("cpu", "")
+            bench.log_unmonitored("cpu", model, snap.cpu_temp_label(), is_admin())
+            self.lbl_benchmark_warning.setText(
+                "⚠️ Suhu CPU tidak terpantau (hanya sensor ambient). Benchmark dibatasi 20 detik tanpa pengaman suhu penuh; "
+                "skornya tidak sebanding dengan uji 60 detik. Jalankan sebagai Administrator untuk pembacaan akurat.")
+            self.lbl_benchmark_warning.setVisible(True)
+        else:
+            self.lbl_benchmark_warning.setVisible(False)
+
+        for w in (self.btn_start, self.btn_benchmark, self.combo_duration, self.combo_threads):
+            w.setEnabled(False)
+        self.btn_stop.setEnabled(True)
+        self.lbl_status_badge.setText("Benchmark Berjalan")
+        set_state(self.lbl_status_badge, "danger", variant="badge")
+        self.sub_cpu_info.setText(f"{threads} Threads | Benchmark")
+        self.lbl_verdict_banner.setText("● Benchmark berjalan...")
+        set_state(self.lbl_verdict_banner, "info", variant="alert", emphasis=None)
+
+    def _benchmark_tick(self, snap, cur_t, is_ambient, cur_freq_ghz):
+        session, runner = self._bench_session, self._bench_runner
+        runner.beat()
+        now = _guard_clock()
+        units = runner.total_units()
+        dt = 1.0 if self._bench_last_t is None else max(0.05, now - self._bench_last_t)
+        rate = float(units - self._bench_prev_units) / dt
+        self._bench_prev_units = units
+        self._bench_last_t = now
+
+        # Proses pekerja tidak berjalan (diblokir kebijakan atau antivirus): beralih ke thread sekali, ditandai mode terbatas.
+        if not runner.healthy():
+            if runner.mode != MODE_THREAD and session.elapsed < 6:
+                log.warning("Pekerja benchmark CPU tidak sehat, beralih ke mode thread")
+                runner.stop()
+                self._bench_runner = runner = start_runner(runner.workers, prefer_process=False)
+                session.update_conditions(mode=runner.mode)
+                self._bench_prev_units = 0
+                self._bench_last_t = None
+                return
+            self._finish_benchmark(session.fail("pekerja benchmark berhenti tiba-tiba"))
+            return
+
+        self.seconds_elapsed = session.elapsed + 1
+        self.lbl_c4.setText("SKOR BENCHMARK")
+        self.val_metric4.setText(f"{rate:,.0f} poin/s")
+        self.sub_metric4_info.setText(f"Mode: {runner.mode}")
+        rem = max(0, session.duration_s - self.seconds_elapsed)
+        self.lbl_time_counter.setText(f"Sisa: {rem // 60:02d}:{rem % 60:02d}")
+        self.bar_metric4.setValue(min(100, int(self.seconds_elapsed / float(session.duration_s) * 100.0)))
+
+        temp_is_die = cur_t is not None and not is_ambient
+        done = session.feed(rate, cur_t, cur_freq_ghz, now, temp_is_die)
+        if done is not None:
+            self._finish_benchmark(done)
+
+    def stop_benchmark(self):
+        if self.is_benchmark_running and self._bench_session is not None:
+            self._finish_benchmark(self._bench_session.abort())
+
+    def _finish_benchmark(self, result):
+        runner, self._bench_runner = self._bench_runner, None
+        if runner is not None:
+            runner.stop()
+        self._bench_session = None
+        self.is_benchmark_running = False
+        self._has_finished_test = True
+        self.benchmark_result = result
+
+        for w in (self.btn_start, self.btn_benchmark, self.combo_duration, self.combo_threads):
+            w.setEnabled(True)
+        self.btn_stop.setEnabled(False)
+        self.lbl_status_badge.setText("Benchmark Selesai")
+        set_state(self.lbl_status_badge, "idle", variant="badge")
+        self.lbl_c4.setText("SKOR BENCHMARK")
+        headline = result.sustained if result.sustained is not None else result.burst
+        self.val_metric4.setText(bench.NO_VALUE if headline is None else f"{headline:,.0f} poin")
+        self.sub_metric4_info.setText(bench.STATUS_LABEL[result.status])
+        self.benchmark_card.set_view(bench.score_card(result))
+
+        S = bench.Status
+        if result.status == S.COMPLETED:
+            self.lbl_verdict_banner.setText("✓ Benchmark selesai")
+            set_state(self.lbl_verdict_banner, "success", variant="alert", emphasis=None)
+        elif result.status == S.THERMAL_STOP:
+            self.lbl_verdict_banner.setText(f"⚠️ PROTEKSI DARURAT: Benchmark {result.stop_detail}.")
+            set_state(self.lbl_verdict_banner, "danger", variant="alert", emphasis="strong")
+        elif result.status == S.LIMITED:
+            self.lbl_verdict_banner.setText("● Benchmark dibatasi: suhu CPU tidak terpantau")
+            set_state(self.lbl_verdict_banner, "warning", variant="alert", emphasis=None)
+        elif result.status == S.FAILED:
+            self.lbl_verdict_banner.setText(f"⚠️ Benchmark gagal: {result.stop_detail}")
+            set_state(self.lbl_verdict_banner, "danger", variant="alert", emphasis="strong")
+        else:
+            self.lbl_verdict_banner.setText("● Benchmark dihentikan manual")
+            set_state(self.lbl_verdict_banner, "idle", variant="alert", emphasis=None)
+
     def stop_stress_test(self, completed_normally=False):
+        if self.is_benchmark_running:
+            self.stop_benchmark()
+            return
         if not self.is_stress_running:
             return
 
@@ -2888,6 +3062,49 @@ class GpuStressCanvas(QOpenGLWidget):
         self.last_fps_calc = time.perf_counter()
         self.is_stressing = False
         self.renderer_name = ""
+        # Benchmark GPU (cpu-gpu-benchmark): shader pada FBO beresolusi tetap, dijalankan di dalam paintGL
+        self.bench_mode = False
+        self.bench_tier = ""
+        self.bench_units = 0
+        self._bench = None
+
+    def start_benchmark(self, tier: str):
+        self.bench_tier = tier
+        self.bench_units = 0
+        self._bench = None
+        self.bench_mode = True
+
+    def stop_benchmark(self):
+        self.bench_mode = False
+        if self._bench is not None:
+            try:
+                self.makeCurrent()
+                self._bench.release()
+                self.resizeGL(int(self.width() * self.devicePixelRatio()), int(self.height() * self.devicePixelRatio()))
+            except Exception:  # noqa: BLE001 - pelepasan sumber daya tidak boleh menjatuhkan aplikasi
+                log.debug("GpuStressCanvas.stop_benchmark gagal", exc_info=True)
+            finally:
+                self.doneCurrent()
+            self._bench = None
+
+    def _paint_benchmark(self):
+        if self._bench is None:
+            renderer = gpu_bench.GpuBenchRenderer(self.bench_tier)
+            renderer.setup()
+            renderer.warm_up()
+            self._bench = renderer
+            self.bench_tier = renderer.tier  # warm_up dapat menurunkan tingkat pada iGPU lemah
+        self.bench_units += self._bench.run_batch()
+        dpr = self.devicePixelRatio()
+        _gl.glViewport(0, 0, int(self.width() * dpr), int(self.height() * dpr))
+        _gl.glClearColor(0.06, 0.09, 0.16, 1.0)
+        _gl.glClear(0x00004000 | 0x00000100)
+        painter = QPainter(self)
+        painter.setPen(QColor(tq("$slate_400")))
+        painter.setFont(QFont("Segoe UI", 11, QFont.Weight.Bold))
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
+                         f"Benchmark GPU berjalan ({'shader penuh' if self.bench_tier == 'full' else 'shader ringan'})")
+        painter.end()
 
     def _build_torus(self, R, r, seg_u, seg_v, r_col, g_col, b_col):
         _gl.glBegin(0x0007)  # GL_QUADS
@@ -2981,6 +3198,9 @@ class GpuStressCanvas(QOpenGLWidget):
         _gl.glMatrixMode(0x1700)
 
     def _paint_gl(self):
+        if self.bench_mode:
+            self._paint_benchmark()
+            return
         _gl.glClear(0x00004000 | 0x00000100)
         _gl.glLoadIdentity()
         _gl.glTranslatef(0.0, 0.0, -3.8)
@@ -3119,7 +3339,7 @@ class GpuStressTesterTab(QWidget):
     1. Real-time 3D OpenGL workload with adjustable intensity (Normal, High, Extreme).
     2. Dynamic telemetry: GPU Temperature, 3D Engine Load %, Framerate & Clocks, VRAM Usage.
     3. Throttling and graphical stability detection.
-    4. Emergency safety cutoff at >= 92°C to prevent hardware damage.
+    4. Emergency safety cutoff via ThermalGuard (95°C, 4 s window; 100°C immediate) to prevent hardware damage.
     """
     def __init__(self, sensor_hub=None, gl_probe=None):
         super().__init__()
@@ -3134,6 +3354,14 @@ class GpuStressTesterTab(QWidget):
         self.baseline_fps = None
         self.peak_temp = 0.0
         self.min_temp = 999.0
+        self._thermal_guard = ThermalGuard()
+
+        # Benchmark 60 detik (cpu-gpu-benchmark)
+        self.is_benchmark_running = False
+        self.benchmark_result = None
+        self._bench_session = None
+        self._bench_prev_units = 0
+        self._bench_last_t = None
 
         self.init_ui()
 
@@ -3189,7 +3417,9 @@ class GpuStressTesterTab(QWidget):
 
         # Penanda "Butuh Administrator" (tersembunyi bila pembacaan sudah akurat)
         self.ambient_warning = AdminNeededBanner(
-            "Sensor GPU laptop ini hanya membaca suhu ambient motherboard (24-27°C). Untuk membaca suhu GPU/SoC hardware sesungguhnya, jalankan ulang sebagai Administrator."
+            "Sensor GPU laptop ini hanya membaca suhu ambient motherboard (24-27°C). "
+            "Untuk membaca suhu GPU/SoC hardware sesungguhnya, jalankan ulang sebagai Administrator. "
+            + pawnio.install_hint(pawnio.is_pawnio_installed())
         )
         self.ambient_warning.setVisible(False)
         h_layout.addWidget(self.ambient_warning)
@@ -3324,6 +3554,15 @@ class GpuStressTesterTab(QWidget):
         set_state(self.lbl_verdict_banner, "idle", variant="alert", emphasis=None)
         self.lbl_verdict_banner.setWordWrap(True)
         vc_layout.addWidget(self.lbl_verdict_banner)
+
+        self.lbl_benchmark_warning = QLabel("⚠️ Suhu tidak terpantau.")  # teks status tidak boleh kosong; diganti saat benchmark dimulai
+        set_state(self.lbl_benchmark_warning, "warning", variant="alert", emphasis=None)
+        self.lbl_benchmark_warning.setWordWrap(True)
+        self.lbl_benchmark_warning.setVisible(False)
+        vc_layout.addWidget(self.lbl_benchmark_warning)
+
+        self.benchmark_card = BenchmarkScoreCard()
+        vc_layout.addWidget(self.benchmark_card)
         layout.addWidget(verdict_card)
 
         # 4. 3D OpenGL Canvas Card
@@ -3395,11 +3634,20 @@ class GpuStressTesterTab(QWidget):
         self.btn_toggle.setFixedHeight(32)
         self.btn_toggle.clicked.connect(self.toggle_stress_test)
         c_layout.addWidget(self.btn_toggle)
+
+        self.btn_benchmark = QPushButton("Jalankan Benchmark")
+        self.btn_benchmark.setProperty("class", "SecondaryBtn")  # satu aksi utama per kartu (test_ui_audit)
+        self.btn_benchmark.setFixedHeight(32)
+        self.btn_benchmark.setToolTip("Benchmark GPU 60 detik dengan beban shader tetap, untuk membandingkan performa sebelum dan sesudah servis")
+        self.btn_benchmark.clicked.connect(self.start_benchmark)
+        c_layout.addWidget(self.btn_benchmark)
         if not self.gl.ok:
-            # OpenGL tidak memadai: uji 3D dinonaktifkan; penjelasan ada di kanvas dan tooltip.
+            # OpenGL tidak memadai: uji 3D dan benchmark dinonaktifkan; penjelasan ada di kanvas dan tooltip.
             self.btn_toggle.setEnabled(False)
             self.btn_toggle.setToolTip(self.gl.user_message())
             self.btn_fullscreen.setEnabled(False)
+            self.btn_benchmark.setEnabled(False)
+            self.btn_benchmark.setToolTip(self.gl.user_message())
 
 
         layout.addWidget(ctrl_card)
@@ -3426,9 +3674,12 @@ class GpuStressTesterTab(QWidget):
         """Konteks OpenGL gagal saat berjalan: hentikan uji, tampilkan pesan, aplikasi tetap hidup."""
         self._gl_failed = True
         log.error("GPU Stress dihentikan: rendering OpenGL gagal (%s)", message)
+        if self.is_benchmark_running and self._bench_session is not None:
+            self._finish_benchmark(self._bench_session.fail(f"rendering OpenGL gagal ({message})"))
         self.stop_stress_test(completed_normally=False)
         self.btn_toggle.setEnabled(False)
         self.btn_fullscreen.setEnabled(False)
+        self.btn_benchmark.setEnabled(False)
         self.lbl_verdict_banner.setText("⚠️ Rendering 3D gagal, uji dihentikan. Detail tersimpan di log; perbarui driver grafis lalu buka ulang aplikasi.")
         set_state(self.lbl_verdict_banner, "danger", variant="alert", emphasis="strong")
 
@@ -3444,13 +3695,13 @@ class GpuStressTesterTab(QWidget):
         dlg.exec()
 
     def toggle_stress_test(self):
-        if self.is_stress_running:
+        if self.is_stress_running or self.is_benchmark_running:
             self.stop_stress_test(completed_normally=False)
         else:
             self.start_stress_test()
 
     def start_stress_test(self):
-        if not self._gpu_stress_allowed():
+        if not self._gpu_stress_allowed() or self.is_benchmark_running:
             return
         dur_map = {0: 30, 1: 60, 2: 180, 3: 300, 4: 0}
         self.total_duration = dur_map.get(self.combo_duration.currentIndex(), 30)
@@ -3458,6 +3709,7 @@ class GpuStressTesterTab(QWidget):
         self.is_stress_running = True
         self.seconds_elapsed = 0
         self.baseline_fps = None
+        self._thermal_guard = ThermalGuard()
         self.canvas.is_stressing = True
         self.canvas.intensity = self.combo_intensity.currentIndex()
 
@@ -3475,6 +3727,9 @@ class GpuStressTesterTab(QWidget):
         set_state(self.lbl_verdict_banner, "info", variant="alert", emphasis=None)
 
     def stop_stress_test(self, completed_normally=False):
+        if self.is_benchmark_running:
+            self.stop_benchmark()
+            return
         if not self.is_stress_running:
             return
 
@@ -3502,13 +3757,13 @@ class GpuStressTesterTab(QWidget):
 
     def pause_view(self):
         """Hentikan rendering 3D saat tab tidak dilihat untuk menghemat resource GPU/CPU."""
-        if not self.is_stress_running and self.anim_timer.isActive():
+        if not self.is_stress_running and not self.is_benchmark_running and self.anim_timer.isActive():
             self.anim_timer.stop()
 
     def resume_view(self):
         """Lanjutkan rendering 3D saat tab aktif dibuka."""
         if not self.anim_timer.isActive():
-            self.anim_timer.start(0 if self.is_stress_running else 33)
+            self.anim_timer.start(0 if (self.is_stress_running or self.is_benchmark_running) else 33)
         self._on_dynamic_tick()
 
     def _gpu_metrics(self):
@@ -3530,16 +3785,9 @@ class GpuStressTesterTab(QWidget):
             desc += f" | Driver: {m['driver']}"
         return desc
 
-    def _on_dynamic_tick(self):
-        # 1. GPU Telemetry (dibaca SensorHub; info adapter tiba beberapa saat setelah aplikasi mulai)
-        snap = self.hub.snapshot()
-        metrics = self._gpu_metrics()
-        gpu_name = metrics["gpu_name"]
-        if gpu_name != self.canvas.renderer_name:
-            self.canvas.renderer_name = gpu_name
-            self.sub_header.setText(self._gpu_description())
-
-        # Determine Temperature: NVML (NVIDIA), LHM GPU (DTS), or Package SoC Thermal Zone (Intel/AMD)
+    @staticmethod
+    def _read_gpu_temp(snap, metrics):
+        """Suhu GPU: NVML (NVIDIA), LHM GPU (DTS), atau zona termal SoC (Intel/AMD). Mengembalikan (suhu, sumber, ambient)."""
         gpu_temp = metrics["nvml_temp"]
         temp_src = "NVIDIA NVML"
         if gpu_temp is None:
@@ -3552,8 +3800,19 @@ class GpuStressTesterTab(QWidget):
                 if soc_temp is not None:
                     gpu_temp = soc_temp
                     temp_src = f"SoC ({soc_src})"
-
         is_ambient = snap.is_ambient_only and (temp_src.startswith("SoC") or "Ambient" in temp_src)
+        return gpu_temp, temp_src, is_ambient
+
+    def _on_dynamic_tick(self):
+        # 1. GPU Telemetry (dibaca SensorHub; info adapter tiba beberapa saat setelah aplikasi mulai)
+        snap = self.hub.snapshot()
+        metrics = self._gpu_metrics()
+        gpu_name = metrics["gpu_name"]
+        if gpu_name != self.canvas.renderer_name:
+            self.canvas.renderer_name = gpu_name
+            self.sub_header.setText(self._gpu_description())
+
+        gpu_temp, temp_src, is_ambient = self._read_gpu_temp(snap, metrics)
         if hasattr(self, 'ambient_warning'):
             self.ambient_warning.setVisible(is_ambient and not is_admin())
 
@@ -3574,15 +3833,17 @@ class GpuStressTesterTab(QWidget):
             set_state(self.bar_gpu_temp, g_state)
 
             # Emergency Safety Cutoff (only when not ambient)
-            if self.is_stress_running and not is_ambient and gpu_temp >= 92.0:
+            if self.is_stress_running and not is_ambient and self._thermal_guard.feed(gpu_temp, _guard_clock()) == GuardDecision.STOP:
                 self.stop_stress_test(completed_normally=False)
-                self.lbl_verdict_banner.setText("⚠️ PROTEKSI DARURAT: Suhu GPU mencapai ≥ 92°C! Pengujian dihentikan secara otomatis untuk mencegah kerusakan chip grafis.")
+                self.lbl_verdict_banner.setText(f"⚠️ PROTEKSI DARURAT: Suhu GPU kritis ({self._thermal_guard.stop_reason}). Pengujian dihentikan secara otomatis untuk mencegah kerusakan chip grafis.")
                 set_state(self.lbl_verdict_banner, "danger", variant="alert", emphasis="strong")
                 return
         else:
-            self.val_gpu_temp.setText("N/A")
+            # Tidak ada sensor GPU dan suhu SoC (CPU) juga kosong: alasannya sama dengan tab Thermal.
+            value, detail = temp_unavailable(snap.cpu_temp_source, is_admin(), pawnio.is_pawnio_installed())
+            self.val_gpu_temp.setText(value)
             set_state(self.val_gpu_temp, "idle", variant="metric")
-            self.sub_gpu_temp.setText("Sensor GPU Terbatas")
+            self.sub_gpu_temp.setText(detail)
 
         # 2. GPU 3D Load %
         gpu_load = metrics["load_3d"]
@@ -3643,6 +3904,107 @@ class GpuStressTesterTab(QWidget):
 
             if self.total_duration > 0 and self.seconds_elapsed >= self.total_duration:
                 self.stop_stress_test(completed_normally=True)
+
+        elif self.is_benchmark_running:
+            self._benchmark_tick(metrics, gpu_temp, temp_src, is_ambient)
+
+    # ---- Benchmark GPU (cpu-gpu-benchmark) ----
+    def start_benchmark(self):
+        if not self._gpu_stress_allowed() or self.is_stress_running or self.is_benchmark_running:
+            return
+        snap = self.hub.snapshot()
+        metrics = self._gpu_metrics()
+        gpu_temp, temp_src, is_ambient = self._read_gpu_temp(snap, metrics)
+        limited = gpu_temp is None or is_ambient
+
+        cond = bench.RunConditions(power=bench.read_power_state(), gpu_tier=self.gl.tier, renderer=self.gl.renderer or metrics["gpu_name"])
+        self._bench_session = bench.BenchmarkSession("gpu", cond, limited=limited)
+        self._bench_prev_units = 0
+        self._bench_last_t = None
+        self.is_benchmark_running = True
+        self.benchmark_result = None
+        self.seconds_elapsed = 0
+        self.peak_temp = gpu_temp if (gpu_temp is not None and not is_ambient) else 0.0
+        self.benchmark_card.clear()
+
+        if limited:
+            bench.log_unmonitored("gpu", metrics["gpu_name"], temp_src if gpu_temp is not None else "tidak ada sensor", is_admin())
+            self.lbl_benchmark_warning.setText(
+                "⚠️ Suhu GPU tidak terpantau (hanya sensor ambient). Benchmark dibatasi 20 detik tanpa pengaman suhu penuh; "
+                "skornya tidak sebanding dengan uji 60 detik. Jalankan sebagai Administrator untuk pembacaan akurat.")
+            self.lbl_benchmark_warning.setVisible(True)
+        else:
+            self.lbl_benchmark_warning.setVisible(False)
+
+        self.canvas.is_stressing = True
+        self.canvas.start_benchmark(self.gl.tier)
+        self.anim_timer.stop()
+        self.anim_timer.start(0)
+
+        for w in (self.btn_benchmark, self.btn_fullscreen, self.combo_duration, self.combo_intensity):
+            w.setEnabled(False)
+        self.btn_toggle.setText("Hentikan Benchmark GPU")
+        set_class(self.btn_toggle, "DangerBtn")
+        self.lbl_verdict_banner.setText("● Benchmark berjalan...")
+        set_state(self.lbl_verdict_banner, "info", variant="alert", emphasis=None)
+
+    def _benchmark_tick(self, metrics, gpu_temp, temp_src, is_ambient):
+        session = self._bench_session
+        now = _guard_clock()
+        units = self.canvas.bench_units
+        dt = 1.0 if self._bench_last_t is None else max(0.05, now - self._bench_last_t)
+        rate = float(units - self._bench_prev_units) / dt
+        self._bench_prev_units = units
+        self._bench_last_t = now
+
+        session.update_conditions(gpu_tier=self.canvas.bench_tier or self.gl.tier)
+        self.seconds_elapsed = session.elapsed + 1
+        rem = max(0, session.duration_s - self.seconds_elapsed)
+        self.lbl_time_counter.setText(f"Sisa: {rem // 60:02d}:{rem % 60:02d}")
+        self.val_gpu_fps.setText(f"{rate:,.0f} unit/s")
+        self.sub_gpu_fps.setText("Benchmark GPU")
+
+        temp_is_die = gpu_temp is not None and not is_ambient
+        done = session.feed(rate, gpu_temp, metrics["clock_mhz"], now, temp_is_die)
+        if done is not None:
+            self._finish_benchmark(done)
+
+    def stop_benchmark(self):
+        if self.is_benchmark_running and self._bench_session is not None:
+            self._finish_benchmark(self._bench_session.abort())
+
+    def _finish_benchmark(self, result):
+        self._bench_session = None
+        self.is_benchmark_running = False
+        self.benchmark_result = result
+        self.canvas.is_stressing = False
+        self.canvas.stop_benchmark()
+        self.anim_timer.stop()
+        self.anim_timer.start(33)
+
+        for w in (self.btn_benchmark, self.combo_duration, self.combo_intensity):
+            w.setEnabled(True)
+        self.btn_fullscreen.setEnabled(self._gpu_stress_allowed())
+        self.btn_toggle.setText("Mulai Stress Test GPU")
+        set_class(self.btn_toggle, "PrimaryBtn")
+        self.benchmark_card.set_view(bench.score_card(result))
+
+        S = bench.Status
+        if result.status == S.COMPLETED:
+            self.lbl_verdict_banner.setText("✓ Benchmark selesai")
+            set_state(self.lbl_verdict_banner, "success", variant="alert", emphasis=None)
+        elif result.status == S.THERMAL_STOP:
+            self.lbl_verdict_banner.setText(f"⚠️ PROTEKSI DARURAT: Benchmark {result.stop_detail}.")
+            set_state(self.lbl_verdict_banner, "danger", variant="alert", emphasis="strong")
+        elif result.status == S.LIMITED:
+            self.lbl_verdict_banner.setText("● Benchmark dibatasi: suhu GPU tidak terpantau")
+            set_state(self.lbl_verdict_banner, "warning", variant="alert", emphasis=None)
+        elif result.status == S.FAILED:
+            self.lbl_verdict_banner.setText(f"⚠️ Benchmark gagal: {result.stop_detail}")
+            set_state(self.lbl_verdict_banner, "danger", variant="alert", emphasis="strong")
+        else:
+            self.lbl_verdict_banner.setText("● Benchmark dihentikan manual")
+            set_state(self.lbl_verdict_banner, "idle", variant="alert", emphasis=None)
 
 
 # ============================================================================
@@ -3919,6 +4281,11 @@ $results | ConvertTo-Json -Depth 3
                 (ctypes.c_byte * len(out_dev)).from_buffer(out_dev), len(out_dev),
                 ctypes.byref(ret), None
             )
+            def _clean_ascii(b: bytes) -> str:
+                s = b.decode('ascii', errors='ignore')
+                clean = ''.join(c for c in s if c.isprintable()).strip()
+                return clean if len(clean) >= 2 else ''
+
             model = None
             serial = None
             firmware = None
@@ -3928,11 +4295,11 @@ $results | ConvertTo-Json -Depth 3
                 r_off = int.from_bytes(raw[20:24], 'little')
                 s_off = int.from_bytes(raw[24:28], 'little')
                 if p_off and p_off < len(raw):
-                    model = raw[p_off:].split(b'\x00')[0].decode('ascii', errors='ignore').strip()
+                    model = _clean_ascii(raw[p_off:].split(b'\x00')[0]) or None
                 if r_off and r_off < len(raw):
-                    firmware = raw[r_off:].split(b'\x00')[0].decode('ascii', errors='ignore').strip()
+                    firmware = _clean_ascii(raw[r_off:].split(b'\x00')[0]) or None
                 if s_off and s_off < len(raw):
-                    serial = raw[s_off:].split(b'\x00')[0].decode('ascii', errors='ignore').strip()
+                    serial = _clean_ascii(raw[s_off:].split(b'\x00')[0]) or None
 
             # 2. NVMe Identify Controller (Log ID 1)
             # STORAGE_PROTOCOL_SPECIFIC_DATA (40 bytes): ProtocolType=3(Nvme), DataType=1(Identify), ProtocolDataRequestValue=1
@@ -3947,9 +4314,9 @@ $results | ConvertTo-Json -Depth 3
             standard = "NVM Express"
             if res_id:
                 data = bytes(out_buf[48:48+4096])
-                sn_nvme = data[4:24].decode('ascii', errors='ignore').strip()
-                mn_nvme = data[24:64].decode('ascii', errors='ignore').strip()
-                fr_nvme = data[64:72].decode('ascii', errors='ignore').strip()
+                sn_nvme = _clean_ascii(data[4:24])
+                mn_nvme = _clean_ascii(data[24:64])
+                fr_nvme = _clean_ascii(data[64:72])
                 if sn_nvme: serial = sn_nvme
                 if mn_nvme: model = mn_nvme
                 if fr_nvme: firmware = fr_nvme
@@ -5841,7 +6208,7 @@ HASIL BENCHMARK (SQLDISKMARK EQUIVALENT):
 • RND4K Q32T1: Read {scores.get('RND4K_Q32T1_read', 0.0):.2f} MB/s | Write {scores.get('RND4K_Q32T1_write', 0.0):.2f} MB/s
 • RND4K Q1T1 : Read {scores.get('RND4K_Q1T1_read', 0.0):.2f} MB/s | Write {scores.get('RND4K_Q1T1_write', 0.0):.2f} MB/s
 ==================================================
-Dihasilkan oleh FixNow Diagnostics v{__version__} Enterprise
+Dihasilkan oleh {EDITION.app_name} v{__version__} Enterprise
 """
         QApplication.clipboard().setText(report)
         show_toast(self, "Ringkasan laporan storage disalin", "success")
@@ -5887,7 +6254,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         # Satu SensorHub untuk seluruh aplikasi: pemilik tunggal pembaca suhu, frekuensi, GPU, dan baterai.
         self.hub = sensor_hub or default_hub()
-        self.setWindowTitle(f"FixNow Diagnostics v{__version__} - Hardware Diagnostic Suite")
+        self.setWindowTitle(f"{EDITION.app_name} v{__version__} - Hardware Diagnostic Suite")
         # Muat di area kerja laptop kecil (mis. 1366x768 @125% = sekitar 1092x574 logis): ukuran awal mengikuti
         # layar, ukuran minimum rendah, dan konten tab menggulir bila lebih besar dari jendela.
         self.setMinimumSize(*MIN_WINDOW_SIZE)
@@ -5943,7 +6310,7 @@ class MainWindow(QMainWindow):
 
         title_box = QVBoxLayout()
         title_box.setSpacing(1)
-        app_title = QLabel("FixNow Diagnostics")
+        app_title = QLabel(EDITION.app_name)
         app_title.setObjectName("AppTitle")
         app_subtitle = QLabel("HARDWARE SUITE • ENTERPRISE")
         app_subtitle.setObjectName("AppSubtitle")
@@ -6179,7 +6546,7 @@ def main():
     # Set explicit Windows AppUserModelID so Taskbar uses the application icon instead of python/generic host
     try:
         import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID if not EDITION.is_teknisi else APP_ID + ".teknisi")
     except Exception:
         log.debug("main gagal (2)", exc_info=True)
 

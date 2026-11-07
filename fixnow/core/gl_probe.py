@@ -13,6 +13,7 @@ log = logging.getLogger("fixnow.core")
 GL_RENDERER = 0x1F01
 GL_VERSION = 0x1F02
 MIN_VERSION = (2, 0)
+FULL_SHADER_VERSION = (3, 0)  # benchmark GPU: shader penuh dari OpenGL 3.0, shader ringan di OpenGL 2.x
 # Renderer perangkat lunak bawaan Windows tanpa driver: OpenGL 1.1 yang tidak cukup untuk kanvas 3D.
 UNSUPPORTED_RENDERERS = ("gdi generic", "microsoft basic render driver")
 
@@ -25,6 +26,16 @@ class GlProbeResult:
     reason: str = ""
     version: str = ""
     renderer: str = ""
+
+    @property
+    def tier(self) -> str:
+        """Tingkat benchmark GPU: `full` (OpenGL 3.0+), `light` (OpenGL 2.x), atau `none` (tidak layak)."""
+        if not self.ok:
+            return "none"
+        m = re.match(r"\s*(\d+)\.(\d+)", self.version or "")
+        if not m:
+            return "none"
+        return "full" if (int(m.group(1)), int(m.group(2))) >= FULL_SHADER_VERSION else "light"
 
     def user_message(self) -> str:
         """Penjelasan untuk teknisi bila GPU Stress dinonaktifkan; kosong bila OpenGL memadai."""

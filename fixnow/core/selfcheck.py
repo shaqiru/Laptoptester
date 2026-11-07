@@ -32,7 +32,9 @@ CORE_MODULES = (
 )
 # Paket yang seluruh submodulnya harus bisa diimpor bila ada (struktur paket `fixnow`).
 PACKAGES = ("fixnow.tabs", "fixnow.reporting", "fixnow.sensors", "fixnow.ui", "fixnow.core")
-REQUIRED_DATA = ("app_icon.ico", "app_icon.png", os.path.join("_lhm_lib", "LibreHardwareMonitorLib.dll"), "Suara")
+from fixnow.edition import CURRENT as EDITION
+
+REQUIRED_DATA = ("app_icon.ico", "app_icon.png", os.path.join("_lhm_lib", "LibreHardwareMonitorLib.dll"), EDITION.sound_dir)
 HUB_START_TIMEOUT_S = 10.0
 
 

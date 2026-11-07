@@ -16,6 +16,10 @@ FixNow Diagnostics membundel komponen berikut. Teks lisensi lengkap ada di folde
 | pythonnet | 3.2.1 | MIT | `MIT-pythonnet.txt` | https://pypi.org/project/pythonnet/ |
 | clr_loader | 0.3.1 | MIT | `MIT-clr_loader.txt` | https://pypi.org/project/clr-loader/ |
 | Python | 3.14 | PSF-2.0 | `PSF-Python.txt` | https://www.python.org/ |
+| FFmpeg (DLL bawaan Qt Multimedia) | 7.1.5 | LGPL-2.1-or-later | `LGPL-3.0.txt` | https://ffmpeg.org/ |
+| OpenSSL (libssl/libcrypto bawaan Python) | 3.5.7 | Apache-2.0 | `Apache-2.0.txt` | https://www.openssl.org/ |
+| setuptools | 84.0.0 | MIT | `MIT-setuptools.txt` | https://pypi.org/project/setuptools/ |
+| cffi | 2.1.1 | MIT | `MIT-cffi.txt` | https://pypi.org/project/cffi/ |
 | LibreHardwareMonitorLib | 0.9.6 | MPL-2.0 | `MPL-2.0.txt` | https://github.com/LibreHardwareMonitor/LibreHardwareMonitor |
 | BlackSharp.Core | 1.0.7 | MPL-2.0 | `MPL-2.0.txt` | https://www.nuget.org/packages/BlackSharp.Core |
 | HidSharp | 2.6.4 | Apache-2.0 | `Apache-2.0.txt` | https://www.nuget.org/packages/HidSharp |
@@ -32,6 +36,11 @@ FixNow Diagnostics membundel komponen berikut. Teks lisensi lengkap ada di folde
 Qt dan PySide6 dipakai sebagai pustaka dinamis (DLL terpisah di folder rilis `--onedir`), tanpa modifikasi. Pengguna dapat
 mengganti DLL tersebut dengan versi lain yang kompatibel. Kode sumber Qt tersedia di https://code.qt.io/ dan kode sumber
 PySide6 di https://code.qt.io/cgit/pyside/pyside-setup.git/. Aplikasi ini tidak memakai PyQt6 (berlisensi GPL v3).
+
+FFmpeg (avcodec, avformat, avutil, swresample, swscale) dibundel sebagai DLL terpisah tanpa modifikasi dan berasal dari build LGPL
+milik Qt (tanpa `--enable-gpl`). Pengguna dapat menggantinya dengan DLL FFmpeg 7.1 yang kompatibel; kode sumber di https://ffmpeg.org/.
+Modul Qt yang hanya berlisensi GPL/komersial (Qt Virtual Keyboard) sengaja dikeluarkan dari build oleh `FixNowDiagnostics.spec`;
+`test_licenses.py` memeriksa isi folder rilis bila ada.
 
 ## Catatan MPL-2.0 (LibreHardwareMonitor)
 

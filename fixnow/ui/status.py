@@ -5,6 +5,8 @@ mendapat gaya yang sama.
 """
 from __future__ import annotations
 
+from fixnow.sensors import pawnio
+
 # (mulai peringatan, mulai bahaya) dalam derajat Celsius
 TEMP_THRESHOLDS = {
     "cpu": (60.0, 88.0),
@@ -22,6 +24,29 @@ def temp_state(temp_c: float | None, kind: str = "cpu", ambient: bool = False) -
     if temp_c >= warn:
         return "warning"
     return "success"
+
+
+TEMP_UNAVAILABLE = "Tidak tersedia"
+_ADMIN_HINT = "Jalankan sebagai Administrator untuk pembacaan akurat."
+
+
+def temp_unavailable(source: str | None, admin: bool, pawnio_installed: bool | None = None) -> tuple[str, str]:
+    """(nilai, keterangan) untuk suhu CPU yang tidak ada. Dipakai tab Thermal, GPU, dan TEST 24 JAM agar teksnya sama.
+
+    `source` adalah alasan dari pembaca suhu (mis. zona ACPI konstan). Sensor yang masih menghubungkan
+    tidak disebut "Tidak tersedia" karena belum tentu gagal. `pawnio_installed` None berarti tidak diperiksa;
+    False menambahkan petunjuk memasang PawnIO.
+    """
+    reason = (source or "").strip()
+    if reason.startswith("Menghubungkan"):
+        return "--", reason
+    if not reason or reason == "Sensor Terbatas":
+        reason = "Sensor suhu CPU tidak terbaca"
+    if pawnio_installed is False:
+        reason = f"{reason}. {pawnio.install_hint(False)}"
+    elif not admin:
+        reason = f"{reason}. {_ADMIN_HINT}"
+    return TEMP_UNAVAILABLE, reason
 
 
 def percent_state(pct: float, warn: float = 50.0, danger: float = 80.0) -> str:

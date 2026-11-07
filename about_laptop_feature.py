@@ -34,6 +34,7 @@ except ImportError:
     wmi = None
 
 from fixnow.__version__ import __version__
+from fixnow.edition import CURRENT as EDITION
 from fixnow.sensors.hub import default_hub
 from fixnow.sensors.pdh import add_counter
 from fixnow.ui.toast import show_toast
@@ -984,7 +985,7 @@ BIOS & SISTEM OPERASI:
 JARINGAN:
 • Adapter Fisik       : {net_line}
 ========================================================
-Dihasilkan oleh FixNow Diagnostics v{__version__} Enterprise
+Dihasilkan oleh {EDITION.app_name} v{__version__} Enterprise
 Pusat Servis Laptop & Komputer Cikutra Bandung
 ========================================================"""
 
@@ -1083,6 +1084,7 @@ class AboutLaptopTab(QWidget):
         self.btn_export_pdf.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_export_pdf.setProperty("class", "SecondaryBtn")
         self.btn_export_pdf.clicked.connect(self.open_export_report_dialog)
+        self.btn_export_pdf.setVisible(EDITION.pdf_report)
         header_row.addWidget(self.btn_export_pdf)
 
         # Tombol Refresh
@@ -1113,9 +1115,11 @@ class AboutLaptopTab(QWidget):
         self.all_hig_cards.append(self.hero_card)
 
         # 2. QUICK ACTION CARD: EKSPOR LAPORAN DIAGNOSA PDF (A4)
-        self.report_action_card = self.create_report_action_card()
-        self.content_layout.addWidget(self.report_action_card)
-        self.all_hig_cards.append(self.report_action_card)
+        # Hanya edisi Teknisi; edisi publik tidak membuat kartunya sama sekali.
+        if EDITION.pdf_report:
+            self.report_action_card = self.create_report_action_card()
+            self.content_layout.addWidget(self.report_action_card)
+            self.all_hig_cards.append(self.report_action_card)
 
         # 3. GPU / GRAPHICS SECTION CONTAINER
         self.gpu_section_container = QVBoxLayout()

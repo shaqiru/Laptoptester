@@ -1,9 +1,20 @@
-﻿# -*- mode: python ; coding: utf-8 -*-
-# Build: python -m PyInstaller --clean --noconfirm FixNowDiagnostics.spec
-# Hasil: dist\FixNowDiagnostics-<versi>\FixNowDiagnostics.exe (--onedir, tanpa UPX, tanpa ekstraksi ke %TEMP%)
+# -*- mode: python ; coding: utf-8 -*-
+# Build: set FIXNOW_EDITION=publik|teknisi lalu python -m PyInstaller --clean --noconfirm FixNowDiagnostics.spec
+# Hasil: dist\<ExeName>-<versi>\<ExeName>.exe (--onedir, tanpa UPX, tanpa ekstraksi ke %TEMP%)
+#   publik  -> FixNowDiagnostics (bawaan, tanpa ekspor PDF, suara dari Suara_NCS)
+#   teknisi -> FixNowTeknisi (ekspor PDF, suara dari Suara)
+import os
 from pathlib import Path
 
 ROOT = Path(SPECPATH)
+EDITION = os.environ.get("FIXNOW_EDITION", "publik").strip().lower()
+if EDITION not in ("publik", "teknisi"):
+    raise SystemExit(f"FIXNOW_EDITION harus 'publik' atau 'teknisi', bukan {EDITION!r}")
+_ed = {"publik": ("FixNowDiagnostics", "Suara_NCS"), "teknisi": ("FixNowTeknisi", "Suara")}
+EXE_NAME, SOUND_DIR = _ed[EDITION]
+# Modul edisi dibuat saat build dan dihapus di akhir, agar jalan dari sumber tidak ikut terkunci ke satu edisi.
+EDITION_FILE = ROOT / "fixnow" / "_edition.py"
+EDITION_FILE.write_text(f'EDITION = "{EDITION}"\n', encoding="utf-8")
 
 # Versi hanya dari fixnow/__version__.py (satu sumber).
 _ns = {}
@@ -19,12 +30,13 @@ a = Analysis(
         (str(ROOT / "app_icon.png"), "."),
         (str(ROOT / "fixnow_cat_final.png"), "."),
         (str(ROOT / "_lhm_lib"), "_lhm_lib"),
-        (str(ROOT / "Suara"), "Suara"),
+        (str(ROOT / SOUND_DIR), SOUND_DIR),
         (str(ROOT / "licenses"), "licenses"),
     ],
     hiddenimports=[
         # Modul yang diimpor secara lazy; ditulis eksplisit agar PyInstaller tidak melewatkannya.
         "fixnow.core.selfcheck",
+        "fixnow._edition",
         "report_generator",
         "endurance_feature",
         "about_laptop_feature",
@@ -43,6 +55,10 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+# Qt Virtual Keyboard hanya berlisensi GPL-3.0/komersial (bukan LGPL) dan tidak dipakai aplikasi: jangan dibundel.
+_GPL_ONLY_QT = ("qt6virtualkeyboard", "qtvirtualkeyboardplugin")
+a.binaries = [b for b in a.binaries if not any(t in b[0].lower() for t in _GPL_ONLY_QT)]
+a.datas = [d for d in a.datas if not any(t in d[0].lower() for t in _GPL_ONLY_QT)]
 pyz = PYZ(a.pure)
 
 exe = EXE(
@@ -50,7 +66,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="FixNowDiagnostics",
+    name=EXE_NAME,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -71,5 +87,7 @@ coll = COLLECT(
     a.datas,
     strip=False,
     upx=False,
-    name=f"FixNowDiagnostics-{VERSION}",
+    name=f"{EXE_NAME}-{VERSION}",
 )
+
+EDITION_FILE.unlink(missing_ok=True)

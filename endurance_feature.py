@@ -17,8 +17,10 @@ from PySide6.QtWidgets import (
     QProgressBar, QScrollArea, QComboBox, QMessageBox
 )
 import logging
-from fixnow.sensors.hub import default_hub
-from fixnow.ui.status import temp_state
+from fixnow.sensors.hub import THERMAL, default_hub
+from fixnow.core.elevation import is_admin
+from fixnow.sensors import pawnio
+from fixnow.ui.status import temp_state, temp_unavailable
 from fixnow.ui.widgets import set_state
 from fixnow.ui.theme import tq
 
@@ -765,6 +767,11 @@ class EnduranceTestTab(QWidget):
                 self.val_cpu_temp.setText(f"{temp:.1f} °C")
                 self.lbl_cpu_temp_source.setText(f"Sensor: {snap.cpu_temp_label()}")
                 set_state(self.val_cpu_temp, temp_state(temp, "cpu", ambient=snap.is_ambient_only), variant="metric_sm")
+            elif THERMAL in snap.ready:
+                value, detail = temp_unavailable(snap.cpu_temp_source, is_admin(), pawnio.is_pawnio_installed())
+                self.val_cpu_temp.setText(value)
+                self.lbl_cpu_temp_source.setText(f"Sensor: {detail}")
+                set_state(self.val_cpu_temp, "idle", variant="metric_sm")
         except Exception:
             log.debug("EnduranceTestTab._update_telemetry gagal (2)", exc_info=True)
 

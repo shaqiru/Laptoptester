@@ -215,12 +215,17 @@ def test_row40_standby_modules_show_short_badge_without_instructions(qtbot):
 
 
 def test_row41_temperature_above_95_stops_stress_and_shows_emergency_banner(qtbot):
+    # Setelah 1.2 (cpu-gpu-benchmark): 95°C membuka jendela 4 detik; plateau di atas 95°C menghentikan uji.
     thermal = main.ThermalCpuStressTab()
     qtbot.addWidget(thermal)
     thermal.start_stress_test()
     fake = SensorSnapshot(cpu_temp=96.0, cpu_temp_source="CPU Package (tiruan)", is_ambient_only=False, cpu_ghz=3.0,
                           ready=frozenset({"thermal"}))
-    with mock.patch.object(thermal.hub, "snapshot", return_value=fake):
+    clock = iter(range(100, 200))
+    with mock.patch.object(main, "_guard_clock", lambda: float(next(clock))),             mock.patch.object(thermal.hub, "snapshot", return_value=fake):
+        for _ in range(4):
+            thermal._on_dynamic_tick()
+            assert thermal.is_stress_running
         thermal._on_dynamic_tick()
     assert not thermal.is_stress_running
     banner = thermal.lbl_verdict_banner

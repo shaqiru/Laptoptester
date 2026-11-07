@@ -139,3 +139,18 @@ class TestRuntimeContextFailure(unittest.TestCase):
 if __name__ == "__main__":
     logging.basicConfig()
     unittest.main()
+
+
+class TestTier(unittest.TestCase):
+    def test_tier_by_version(self):
+        self.assertEqual(evaluate("4.6.0 NVIDIA 551.23", "NVIDIA GeForce").tier, "full")
+        self.assertEqual(evaluate("3.0 Mesa", "Intel").tier, "full")
+        self.assertEqual(evaluate("2.1 Intel", "Intel HD").tier, "light")
+        self.assertEqual(evaluate("2.0", "Intel").tier, "light")
+
+    def test_unusable_is_none(self):
+        self.assertEqual(evaluate("1.1.0", "GDI Generic").tier, "none")
+        self.assertEqual(evaluate("1.4.0 Build 8.14.10", "Intel(R) 945G").tier, "none")
+        self.assertEqual(evaluate("", "x").tier, "none")
+        self.assertEqual(evaluate("4.5.0", "Microsoft Basic Render Driver").tier, "none")
+        self.assertEqual(GlProbeResult(False, "probe gagal").tier, "none")

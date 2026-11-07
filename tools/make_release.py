@@ -28,8 +28,11 @@ def read_version() -> str:
     return ns["__version__"]
 
 
-def release_dir(version: str) -> str:
-    return os.path.join(DIST, f"FixNowDiagnostics-{version}")
+EXE_NAMES = {"publik": "FixNowDiagnostics", "teknisi": "FixNowTeknisi"}
+
+
+def release_dir(version: str, edition: str = "publik") -> str:
+    return os.path.join(DIST, f"{EXE_NAMES[edition]}-{version}")
 
 
 def zip_portable(folder: str, out_zip: str) -> str:
@@ -66,36 +69,41 @@ def find_iscc() -> str | None:
     return next((c for c in candidates if c and os.path.isfile(c)), None)
 
 
-def build_installer(version: str, folder: str) -> str | None:
+def build_installer(version: str, folder: str, edition: str = "publik") -> str | None:
     iscc = find_iscc()
     if not iscc:
         return None
     subprocess.run(
-        [iscc, f"/DAppVersion={version}", f"/DSourceDir={folder}", f"/DOutputDir={DIST}", os.path.join(ROOT, "installer", "FixNowDiagnostics.iss")],
+        [iscc, f"/DAppVersion={version}", f"/DEdition={edition}", f"/DSourceDir={folder}", f"/DOutputDir={DIST}", os.path.join(ROOT, "installer", "FixNowDiagnostics.iss")],
         check=True,
         cwd=ROOT,
     )
-    return os.path.join(DIST, f"FixNowDiagnostics-{version}-setup.exe")
+    return os.path.join(DIST, f"{EXE_NAMES[edition]}-{version}-setup.exe")
 
 
 def main(argv: list[str]) -> int:
     version = read_version()
-    folder = release_dir(version)
+    edition = argv[argv.index("--edition") + 1] if "--edition" in argv else "publik"
+    if edition not in EXE_NAMES:
+        print(f"Edisi tidak dikenal: {edition} (pilih publik atau teknisi)")
+        return 1
+    folder = release_dir(version, edition)
     if "--build" in argv:
-        subprocess.run([sys.executable, "-m", "PyInstaller", "--clean", "--noconfirm", "FixNowDiagnostics.spec"], check=True, cwd=ROOT)
+        env = dict(os.environ, FIXNOW_EDITION=edition)
+        subprocess.run([sys.executable, "-m", "PyInstaller", "--clean", "--noconfirm", "FixNowDiagnostics.spec"], check=True, cwd=ROOT, env=env)
     if not os.path.isdir(folder):
         print(f"Folder rilis tidak ada: {folder} (jalankan dengan --build)")
         return 1
-    artifacts = [zip_portable(folder, os.path.join(DIST, f"FixNowDiagnostics-{version}-portable.zip"))]
+    artifacts = [zip_portable(folder, os.path.join(DIST, f"{EXE_NAMES[edition]}-{version}-portable.zip"))]
     exit_code = 0
     if "--no-installer" not in argv:
-        installer = build_installer(version, folder)
+        installer = build_installer(version, folder, edition)
         if installer:
             artifacts.append(installer)
         else:
             print("ISCC.exe (Inno Setup 6) tidak ditemukan; installer dilewati. Pasang Inno Setup atau set variabel ISCC.")
             exit_code = 2
-    write_checksums(artifacts, os.path.join(DIST, "SHA256SUMS.txt"))
+    write_checksums(artifacts, os.path.join(DIST, "SHA256SUMS.txt" if edition == "publik" else f"SHA256SUMS-{edition}.txt"))
     for path in artifacts:
         print(f"{os.path.basename(path)}  {os.path.getsize(path) / 1e6:.1f} MB  sha256={sha256(path)[:16]}...")
     return exit_code

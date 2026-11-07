@@ -4,6 +4,7 @@ import logging
 import os
 import sys
 import time
+from collections import deque
 
 from PySide6.QtCore import QThread
 
@@ -64,6 +65,91 @@ def _try_msacpi_admin():
     except Exception:
         log.warning("_try_msacpi_admin gagal", exc_info=True)
     return None
+
+
+# ============================================================================
+# VALIDASI SENSOR: ZONA TERMAL ACPI/PDH TIDAK SELALU SUHU DIE
+# ============================================================================
+# Beberapa firmware (mis. Intel Gen 6/7) memberi zona dengan nilai tetap 298 K (24.9°C). Nilai itu bukan suhu CPU.
+
+ZONE_WINDOW = 30  # sampel (1 per detik) yang diamati sebelum zona datar dinyatakan konstan
+ZONE_MOVE_DELTA = 0.4  # rentang minimum (°C) agar zona dianggap bergerak
+AMBIENT_MAX_C = 35.0  # CPU aktif di laptop tidak mungkin di bawah ini
+VALID_MIN_C = 10.0
+VALID_MAX_C = 125.0
+_ZONE_NAME_HINTS = ("TZS0", "CPU", "PKG", "THM0", "TZ00")
+
+ZONE_DIE = "die"
+ZONE_AMBIENT = "ambient"
+ZONE_PENDING = "menunggu"
+ZONE_CONSTANT = "konstan"
+ZONE_INVALID = "tidak valid"
+
+# Urutan pilihan bila beberapa zona berbeda kelas: yang terbaik dipakai.
+_ZONE_RANK = (ZONE_DIE, ZONE_AMBIENT, ZONE_PENDING, ZONE_CONSTANT)
+
+REASON_PENDING = "Menghubungkan sensor temperatur..."
+REASON_CONSTANT = "Sensor suhu ruangan saja (zona ACPI konstan)"
+REASON_LIMITED = "Sensor Terbatas"
+
+
+def _is_valid_celsius(value):
+    return value is not None and VALID_MIN_C <= value <= VALID_MAX_C
+
+
+def _is_moving(samples):
+    return len(samples) >= 3 and (max(samples) - min(samples)) > ZONE_MOVE_DELTA
+
+
+def classify_zone(samples):
+    """Kelas sebuah zona dari sampel terakhirnya (terbaru di akhir): die, ambient, menunggu, konstan, atau tidak valid."""
+    samples = list(samples)
+    if not samples or not _is_valid_celsius(samples[-1]):
+        return ZONE_INVALID
+    valid = [s for s in samples if _is_valid_celsius(s)]
+    if valid[-1] >= AMBIENT_MAX_C:
+        return ZONE_DIE
+    if _is_moving(valid):
+        return ZONE_AMBIENT
+    if len(valid) < ZONE_WINDOW:
+        return ZONE_PENDING
+    return ZONE_CONSTANT
+
+
+class ZoneTracker:
+    """Menyimpan riwayat per zona dan memilih satu zona yang dipertahankan selama kelasnya tetap yang terbaik."""
+
+    def __init__(self):
+        self._history = {}
+        self._chosen = None
+
+    def update(self, readings):
+        """`readings`: {nama_zona: celsius}. Mengembalikan (zona, kelas, suhu); zona None bila tak satu pun valid."""
+        current = {}
+        for name, value in readings.items():
+            if not _is_valid_celsius(value):
+                continue
+            self._history.setdefault(name, deque(maxlen=ZONE_WINDOW)).append(value)
+            current[name] = value
+        if not current:
+            self._chosen = None
+            return None, ZONE_INVALID, None
+
+        kinds = {name: classify_zone(self._history[name]) for name in current}
+        best = next(kind for kind in _ZONE_RANK if kind in kinds.values())
+        if self._chosen not in kinds or kinds[self._chosen] != best:
+            candidates = [name for name, kind in kinds.items() if kind == best]
+            self._chosen = self._prefer(candidates, current)
+        return self._chosen, best, current[self._chosen]
+
+    def _prefer(self, candidates, current):
+        moving = [n for n in candidates if _is_moving(self._history[n])]
+        if moving:
+            return moving[0]
+        named = [n for n in candidates if any(hint in n.upper() for hint in _ZONE_NAME_HINTS)]
+        if named:
+            return named[0]
+        return max(candidates, key=lambda n: current[n])
 
 
 # ============================================================================
@@ -188,7 +274,7 @@ class RobustThermalReader:
         self._bg_monitor = bg_monitor
         self._pdh_query = None
         self._pdh_counter = None
-        self._history = {}
+        self._zones = {"pdh": ZoneTracker(), "psutil": ZoneTracker(), "wmi": ZoneTracker()}
         self._active_zone = None
         self._wmi_instance = None
         self._is_ambient_only = False
@@ -221,7 +307,16 @@ class RobustThermalReader:
     def is_ambient_only(self):
         return self._is_ambient_only
 
+    @staticmethod
+    def _better(current, kind, temp, source):
+        """Simpan kandidat non-die terbaik (ambient > menunggu > konstan); dipakai bila tak ada suhu die."""
+        if current is None or _ZONE_RANK.index(kind) < _ZONE_RANK.index(current[0]):
+            return kind, temp, source
+        return current
+
     def read_temperature(self):
+        fallback = None  # (kelas, suhu, sumber) non-die terbaik dari tier 2/4/5
+
         # Tier 1: Real Hardware DTS from isolated background worker (instant variable read: 0.001 ms)
         if self._bg_monitor and self._bg_monitor.latest_cpu_temp:
             t = self._bg_monitor.latest_cpu_temp
@@ -236,52 +331,17 @@ class RobustThermalReader:
                 raw_dict = win32pdh.GetFormattedCounterArray(
                     self._pdh_counter, win32pdh.PDH_FMT_DOUBLE
                 )
-                c_dict = {}
-                for k, v in raw_dict.items():
-                    if v and v > 200:
-                        c_val = v - 273.15
-                        if 10.0 <= c_val <= 125.0:
-                            c_dict[k] = round(c_val, 1)
-
-                if c_dict:
-                    # Update sensor variance history (last 10 samples)
-                    for k, v in c_dict.items():
-                        if k not in self._history:
-                            self._history[k] = []
-                        self._history[k].append(v)
-                        if len(self._history[k]) > 10:
-                            self._history[k].pop(0)
-
-                    # Dynamic sensor selection:
-                    # Prefer sensors with variance (>0.4°C over last samples)
-                    moving_zones = [
-                        k for k, h in self._history.items()
-                        if len(h) >= 3 and (max(h) - min(h)) > 0.4 and k in c_dict
-                    ]
-                    cpu_candidates = [
-                        k for k in c_dict
-                        if any(sub in k.upper() for sub in ['TZS0', 'CPU', 'PKG', 'THM0', 'TZ00'])
-                    ]
-
-                    if moving_zones:
-                        chosen = moving_zones[0]
-                    elif cpu_candidates:
-                        chosen = cpu_candidates[0]
-                    else:
-                        chosen = max(c_dict, key=c_dict.get)
-
-                    self._active_zone = chosen
-                    temp_c = c_dict[chosen]
-                    short_name = chosen.replace(r'\_TZ.', '').replace('\\', '')
-
-                    # Ambient detection: Laptop CPU yang berjalan aktif tidak mungkin < 35°C
-                    max_all = max(c_dict.values())
-                    if max_all < 35.0:
-                        self._is_ambient_only = True
-                        return temp_c, f"Ambient Chassis ({short_name})"
-                    else:
+                readings = {
+                    k: round(v - 273.15, 1) for k, v in raw_dict.items() if v and v > 200
+                }
+                zone, kind, temp_c = self._zones["pdh"].update(readings)
+                if zone is not None:
+                    self._active_zone = zone
+                    short_name = zone.replace(r'\_TZ.', '').replace('\\', '')
+                    if kind == ZONE_DIE:
                         self._is_ambient_only = False
                         return temp_c, f"Thermal Zone ({short_name})"
+                    fallback = self._better(fallback, kind, temp_c, f"Ambient Chassis ({short_name})")
             except Exception:
                 log.warning("RobustThermalReader.read_temperature gagal", exc_info=True)
 
@@ -297,15 +357,17 @@ class RobustThermalReader:
             try:
                 temps_dict = psutil.sensors_temperatures()
                 if temps_dict:
-                    all_c = []
-                    for entries in temps_dict.values():
-                        for entry in entries:
-                            if 10.0 <= entry.current <= 125.0:
-                                all_c.append(entry.current)
-                    if all_c:
-                        val = round(max(all_c), 1)
-                        self._is_ambient_only = val < 35.0
-                        return val, "psutil.sensors"
+                    readings = {
+                        f"{group}:{entry.label or i}": entry.current
+                        for group, entries in temps_dict.items()
+                        for i, entry in enumerate(entries)
+                    }
+                    _, kind, val = self._zones["psutil"].update(readings)
+                    if kind == ZONE_DIE:
+                        self._is_ambient_only = False
+                        return round(val, 1), "psutil.sensors"
+                    if val is not None:
+                        fallback = self._better(fallback, kind, round(val, 1), "psutil.sensors")
             except Exception:
                 log.warning("RobustThermalReader.read_temperature gagal (2)", exc_info=True)
 
@@ -314,21 +376,31 @@ class RobustThermalReader:
             try:
                 if self._wmi_instance is None:
                     self._wmi_instance = wmi_pool.connection()
-                temps = []
-                for tz in self._wmi_instance.Win32_PerfFormattedData_Counters_ThermalZoneInformation():
+                readings = {}
+                for i, tz in enumerate(self._wmi_instance.Win32_PerfFormattedData_Counters_ThermalZoneInformation()):
                     k = getattr(tz, "Temperature", None)
                     if k and k > 200:
-                        c_val = k - 273.15
-                        if 10.0 <= c_val <= 125.0:
-                            temps.append(c_val)
-                if temps:
-                    val = round(temps[0], 1)
-                    self._is_ambient_only = val < 35.0
+                        readings[str(getattr(tz, "Name", None) or i)] = round(k - 273.15, 1)
+                _, kind, val = self._zones["wmi"].update(readings)
+                if kind == ZONE_DIE:
+                    self._is_ambient_only = False
                     return val, "WMI ThermalZone"
+                if val is not None:
+                    fallback = self._better(fallback, kind, val, "WMI ThermalZone")
             except Exception:
                 log.warning("RobustThermalReader.read_temperature gagal (3)", exc_info=True)
 
-        return None, "Sensor Terbatas"
+        if fallback is not None:
+            kind, temp, source = fallback
+            if kind == ZONE_AMBIENT:
+                self._is_ambient_only = True
+                return temp, source
+            # Menunggu atau konstan: bukan suhu CPU, jadi tidak ada angka yang ditampilkan.
+            self._is_ambient_only = kind == ZONE_CONSTANT
+            return None, REASON_PENDING if kind == ZONE_PENDING else REASON_CONSTANT
+
+        self._is_ambient_only = False
+        return None, REASON_LIMITED
 
     def read_gpu_temperature(self):
         """Membaca suhu GPU die dari background hardware monitor."""

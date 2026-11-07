@@ -21,7 +21,16 @@ Tanggal: 12 Okt 2026. Keputusan: **opsi (a) di design D6**, memakai LibreHardwar
 
 ## Dampak pada sensor
 
-Tanpa driver kernel, pembacaan MSR (suhu DTS per-core) tidak tersedia, sama seperti v4.6 di akun non-admin. Tier suhu berikutnya tetap bekerja (PDH zona termal, ACPI/MSAcpi bila admin, psutil, WMI), dan label sumber menampilkan tier yang dipakai. Cakupan sensor yang berkurang ditampilkan sebagai "Tidak tersedia" atau sebagai suhu ambient dengan banner "Butuh Administrator", bukan nilai karangan.
+Tanpa driver kernel, pembacaan MSR (suhu DTS per-core) tidak tersedia. Tier suhu berikutnya (PDH zona termal, ACPI/MSAcpi bila admin, psutil, WMI) hanya bekerja bila firmware mengekspos zona yang bergerak.
+
+**Koreksi (v6.2.1).** Versi awal catatan ini menyebut tier berikutnya "tetap bekerja". Itu hanya terbukti di laptop pengembangan (Core i5-1235U, zona TZS0). Laporan dari perangkat lain menunjukkan sebaliknya, dan v4.6 normal di perangkat yang sama karena memakai WinRing0:
+
+- **Intel Gen 6/7:** suhu terbaca 24.9°C dan kadang hilang. Dugaan: zona ACPI memberi nilai konstan 298 K (24.85°C). Belum dibuktikan dengan keluaran `Get-Counter` dari perangkat itu.
+- **Lenovo Yoga Gen 12:** tampil "N/A", artinya semua tier kosong. Penyebab belum diketahui.
+
+Perilaku sekarang: zona yang konstan atau di bawah 35°C tidak ditampilkan sebagai suhu CPU. Indikator menampilkan "Tidak tersedia" beserta alasan, nilai valid terakhir ditahan sampai 5 detik, dan bila PawnIO belum terpasang tampil petunjuk memasangnya. Cakupan sensor yang berkurang ditampilkan seperti itu, bukan sebagai nilai karangan.
+
+Yang belum terbukti: apakah PawnIO memulihkan suhu die di Gen 6/7 dan Yoga Gen 12 (tugas 4.3 di change `fix-cpu-temp-without-winring0`). Deteksi PawnIO membaca kunci registri `Services\PawnIO` dan `Uninstall\PawnIO`; nama kunci ini belum dicocokkan dengan pemasang aslinya.
 
 Bila teknisi menginginkan suhu DTS per-core penuh, mereka dapat memasang PawnIO dari situs resminya (https://pawnio.eu) dan menjalankan aplikasi sebagai Administrator; LHM 0.9.6 akan memakainya otomatis. Aplikasi tidak memasang atau memuat driver sendiri.
 

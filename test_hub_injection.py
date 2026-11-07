@@ -17,9 +17,9 @@ from test_sensor_hub import FakeSource
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
-def make_hub(**extra_sources):
+def make_hub(thermal=None, **extra_sources):
     sources = [
-        FakeSource(hubmod.THERMAL, {
+        FakeSource(hubmod.THERMAL, thermal or {
             "cpu_temp": 61.5, "cpu_temp_source": "Hardware DTS (Fake)", "is_ambient_only": False,
             "gpu_temp": 55.0, "gpu_temp_source": "GPU Die (Fake)"}),
         FakeSource(hubmod.CPU_FREQ, {"cpu_ghz": 3.21, "cpu_base_mhz": 1300.0}),
@@ -96,6 +96,29 @@ class TestHubInjection(unittest.TestCase):
             endurance.telemetry_timer.stop()
         finally:
             src.block.set()
+            hub.stop()
+
+    def test_unavailable_cpu_temp_reads_the_same_on_all_three_tabs(self):
+        # Zona ACPI konstan: pembaca mengembalikan None dengan alasan; tidak boleh tampil angka 24.9 atau "N/A".
+        hub = make_hub(thermal={
+            "cpu_temp": None, "cpu_temp_source": "Sensor suhu ruangan saja (zona ACPI konstan)",
+            "is_ambient_only": True, "gpu_temp": None, "gpu_temp_source": None})
+        try:
+            thermal = main.ThermalCpuStressTab(sensor_hub=hub)
+            endurance = EnduranceTestTab(sensor_hub=hub)
+            gpu = main.GpuStressTesterTab(sensor_hub=hub)
+            thermal._on_dynamic_tick()
+            endurance._update_telemetry()
+            gpu._on_dynamic_tick()
+            for text in (thermal.val_temp.text(), endurance.val_cpu_temp.text(), gpu.val_gpu_temp.text()):
+                self.assertEqual(text, "Tidak tersedia")
+            for text in (thermal.lbl_sensor_source.text(), endurance.lbl_cpu_temp_source.text(), gpu.sub_gpu_temp.text()):
+                self.assertIn("zona ACPI konstan", text)
+                self.assertNotIn("24.9", text)
+            self.assertNotIn("N/A", thermal.val_temp.text() + gpu.val_gpu_temp.text())
+            thermal.monitor_timer.stop()
+            endurance.telemetry_timer.stop()
+        finally:
             hub.stop()
 
     def test_thermal_tab_uses_hub_frequency_and_base(self):

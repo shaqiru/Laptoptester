@@ -28,6 +28,7 @@ BATTERY = "battery"
 DEVICE = "device"
 
 STALE_AFTER_S = 5.0
+HOLD_LAST_GOOD_S = 5.0  # lama suhu die valid terakhir dipertahankan bila pembacaan berikutnya kosong
 ENV_DISABLE_BG_MONITOR = "FIXNOW_DISABLE_BG_MONITOR"
 
 _EMPTY: Mapping = MappingProxyType({})
@@ -88,10 +89,12 @@ class ThermalSource(Source):
     name = THERMAL
     interval = 1.0
 
-    def __init__(self, use_bg_monitor: bool = True):
+    def __init__(self, use_bg_monitor: bool = True, clock=time.monotonic):
         self._use_bg_monitor = use_bg_monitor
+        self._clock = clock
         self._reader = None
         self._monitor = None
+        self._last_good = None  # (suhu, sumber, waktu) pembacaan suhu die valid terakhir
 
     def setup(self) -> None:
         from fixnow.sensors.thermal import BackgroundHardwareMonitor, RobustThermalReader
@@ -112,11 +115,22 @@ class ThermalSource(Source):
 
     def read(self) -> Dict[str, Any]:
         temp, source = self._reader.read_temperature()
+        ambient = self._reader.is_ambient_only
+        now = self._clock()
+        if temp is not None and not ambient:
+            self._last_good = (temp, source, now)
+        elif temp is None and self._last_good is not None:
+            # Satu pembacaan kosong tidak boleh membuat indikator hilang; tahan nilai valid terakhir sebentar.
+            held_temp, held_source, taken_at = self._last_good
+            if now - taken_at <= HOLD_LAST_GOOD_S:
+                temp, source, ambient = held_temp, f"{held_source} - data tertunda", False
+            else:
+                self._last_good = None
         gpu_temp, gpu_source = self._reader.read_gpu_temperature()
         return {
             "cpu_temp": temp,
             "cpu_temp_source": source,
-            "is_ambient_only": self._reader.is_ambient_only,
+            "is_ambient_only": ambient,
             "gpu_temp": gpu_temp,
             "gpu_temp_source": gpu_source,
         }
