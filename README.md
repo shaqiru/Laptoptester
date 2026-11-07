@@ -74,6 +74,12 @@ Paket rilis (ZIP portable, installer Inno Setup, dan `SHA256SUMS.txt`) dibuat da
 
 Installer memerlukan [Inno Setup 6](https://jrsoftware.org/isinfo.php); tanpanya hanya ZIP dan checksum yang dibuat. Versi hanya didefinisikan di `fixnow/__version__.py`.
 
+## Repositori & Git Remote
+
+- Repositori remote resmi: [https://github.com/shaqiru/Laptoptester.git](https://github.com/shaqiru/Laptoptester.git)
+- Branch utama: `main`
+- Seluruh kontribusi, rilis, dan push online diarahkan ke repositori di atas.
+
 ## Lisensi pihak ketiga
 
 Teks lisensi semua komponen yang dibundel ada di [licenses/](licenses/THIRD_PARTY.md): Qt dan PySide6 (LGPL-3.0, dipakai sebagai DLL terpisah tanpa modifikasi), LibreHardwareMonitor (MPL-2.0), Python, psutil, WMI, pywin32, pythonnet, dan pustaka .NET pendukung. Aplikasi tidak membundel atau memuat driver kernel.
