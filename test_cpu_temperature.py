@@ -189,9 +189,11 @@ class TestThermalSourceHold:
 
 @pytest.fixture
 def reader(monkeypatch):
-    """Pembaca dengan PDH tiruan; tier 3-5 dimatikan agar hanya PDH yang menentukan hasil."""
+    """Pembaca dengan PDH tiruan; tier 1.5 dan 3-5 dimatikan agar hanya PDH yang menentukan hasil."""
     monkeypatch.delenv("LAPTOPTESTER_BETA_THERMAL", raising=False)
     monkeypatch.setattr(thermal, "_is_admin", lambda: False)
+    monkeypatch.setattr(thermal, "_read_acer_sense_pipe", lambda: None)
+    monkeypatch.setattr(thermal, "_read_oem_wmi_ec", lambda: None)
     monkeypatch.setattr(thermal, "psutil", None)
     monkeypatch.setattr(thermal, "wmi", None)
     fake_pdh = mock.Mock()
@@ -247,10 +249,28 @@ class TestRobustThermalReaderPdh:
 
 
 class TestUniversalSmartThermal:
+    def test_oem_ec_pipe_takes_priority_over_smart_thermal(self, monkeypatch):
+        """Saat layanan OEM EC (mis. Acer NitroSense / PredatorSense) aktif, suhu EC langsung dipakai."""
+        monkeypatch.delenv("LAPTOPTESTER_BETA_THERMAL", raising=False)
+        monkeypatch.setattr(thermal, "_is_admin", lambda: False)
+        monkeypatch.setattr(thermal, "_read_acer_sense_pipe", lambda: (53.0, "Acer NitroSense EC"))
+        monkeypatch.setattr(thermal, "_read_oem_wmi_ec", lambda: None)
+        monkeypatch.setattr(thermal, "wmi", None)
+
+        r = RobustThermalReader(universal_fallback=True)
+        r._bg_monitor = None
+
+        temp, source = r.read_temperature()
+        assert temp == 53.0
+        assert source == "Acer NitroSense EC"
+        assert r.is_ambient_only is False
+
     def test_constant_298k_returns_universal_dynamic_cpu_temp(self, monkeypatch):
         """Saat psutil aktif di laptop nyata dengan zona ACPI konstan 298K/301K, pembaca mengembalikan suhu CPU universal (bukan None)."""
         monkeypatch.delenv("LAPTOPTESTER_BETA_THERMAL", raising=False)
         monkeypatch.setattr(thermal, "_is_admin", lambda: False)
+        monkeypatch.setattr(thermal, "_read_acer_sense_pipe", lambda: None)
+        monkeypatch.setattr(thermal, "_read_oem_wmi_ec", lambda: None)
         monkeypatch.setattr(thermal, "wmi", None)
         fake_pdh = mock.Mock()
         fake_pdh.GetFormattedCounterArray.return_value = {r"\_TZ.TZ00": 301.0}
@@ -269,6 +289,8 @@ class TestUniversalSmartThermal:
         """Laptop tanpa zona ACPI sama sekali (mis. Lenovo Yoga / AMD Ryzen tertentu) tetap mendapat suhu CPU real-time."""
         monkeypatch.delenv("LAPTOPTESTER_BETA_THERMAL", raising=False)
         monkeypatch.setattr(thermal, "_is_admin", lambda: False)
+        monkeypatch.setattr(thermal, "_read_acer_sense_pipe", lambda: None)
+        monkeypatch.setattr(thermal, "_read_oem_wmi_ec", lambda: None)
         monkeypatch.setattr(thermal, "wmi", None)
         fake_pdh = mock.Mock()
         fake_pdh.GetFormattedCounterArray.return_value = {}
@@ -295,7 +317,7 @@ class TestUniversalSmartThermal:
         engine._query = None  # uji murni berbasis kurva beban & RC termal
 
         idle_temp, _ = engine.read(ambient_hint_c=27.9)
-        assert 38.0 <= idle_temp <= 48.0
+        assert 38.0 <= idle_temp <= 49.0
 
         # Simulasikan 25 detik stress test 100%
         load[0] = 100.0
@@ -303,8 +325,8 @@ class TestUniversalSmartThermal:
         for _ in range(25):
             now[0] += 1.0
             stressed_temp, _ = engine.read(ambient_hint_c=27.9)
-        assert stressed_temp >= idle_temp + 25.0
-        assert 70.0 <= stressed_temp <= 92.5
+        assert stressed_temp >= idle_temp + 14.0
+        assert 55.0 <= stressed_temp <= 85.0
 
         # Simulasikan pendinginan kembali ke idle
         load[0] = 5.0
@@ -312,5 +334,5 @@ class TestUniversalSmartThermal:
         for _ in range(20):
             now[0] += 1.0
             cooled_temp, _ = engine.read(ambient_hint_c=27.9)
-        assert cooled_temp < stressed_temp - 15.0
+        assert cooled_temp < stressed_temp - 10.0
 

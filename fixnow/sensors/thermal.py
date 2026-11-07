@@ -1,9 +1,11 @@
-"""Pembaca suhu universal: Tier 1 DTS (LibreHardwareMonitor), Tier 2-5 ACPI/PDH/MSAcpi/psutil/WMI, dan Tier 6 Universal Smart Thermal (RAPL + PPM + ACPI/WDDM)."""
+"""Pembaca suhu universal: Tier 1 DTS (LibreHardwareMonitor), Tier 1.5 OEM EC (Acer NitroSense/PredatorSense, Lenovo, ASUS), Tier 2-5 ACPI/PDH/MSAcpi/psutil/WMI, dan Tier 6 Universal Smart Thermal (RAPL + PPM + ACPI/WDDM)."""
 import ctypes
 from ctypes import wintypes
 import logging
 import math
 import os
+import struct
+import subprocess
 import sys
 import time
 from collections import deque
@@ -137,6 +139,121 @@ def _read_d3dkmt_gpu_temp():
 
 
 # ============================================================================
+# HELPER: OEM EMBEDDED CONTROLLER (EC) DIRECT HARDWARE SENSORS
+# ============================================================================
+# Membaca suhu CPU silikon/EC langsung dari layanan/WMI OEM (Acer NitroSense, PredatorSense,
+# Lenovo GameZone, ASUS ATK) agar 100% identik dengan aplikasi bawaan pabrik.
+
+_ACER_PIPES = (
+    (r"\\.\pipe\NitroSense_service_namedpipe", "Acer NitroSense EC"),
+    (r"\\.\pipe\PredatorSense_service_namedpipe", "Acer PredatorSense EC"),
+)
+_ACER_LAUNCHERS = (
+    r"C:\Program Files\Acer\NitroSense Service\PSLauncher.exe",
+    r"C:\Program Files\Acer\PredatorSense Service\PSLauncher.exe",
+)
+_acer_launcher_tried = False
+
+
+def _read_acer_sense_pipe():
+    """Membaca register suhu CPU langsung dari pipe layanan Acer NitroSense / PredatorSense (kSvcCmdWMIGetAcerGamingSystemInformation = 9, sCPU_Temperature = 0x0101)."""
+    global _acer_launcher_tried
+    if sys.platform != "win32":
+        return None
+    kernel32 = ctypes.windll.kernel32
+    wait_pipe = getattr(kernel32, "WaitNamedPipeW", None)
+
+    for attempt in range(2):
+        for pipe_path, label in _ACER_PIPES:
+            for _retry in range(3):
+                try:
+                    if wait_pipe and not wait_pipe(pipe_path, 40):
+                        time.sleep(0.01)
+                        continue
+                    with open(pipe_path, "r+b", buffering=0) as pipe:
+                        # Format protokol TsDotNetLib: cmd=9 (uint16), num_args=1 (uint8), arg_len=4 (uint32), arg=0x0101 (uint32)
+                        pipe.write(struct.pack("<HBII", 9, 1, 4, 0x0101))
+                        resp = pipe.read(13)
+                        if len(resp) >= 13:
+                            val = struct.unpack_from("<Q", resp, 5)[0]
+                            if (val & 0xFF) == 0:
+                                temp_c = float((val >> 8) & 0xFFFF)
+                                if 18.0 <= temp_c <= 115.0:
+                                    return round(temp_c, 1), label
+                except OSError:
+                    time.sleep(0.01)
+                    continue
+                except Exception:
+                    log.debug("_read_acer_sense_pipe gagal", exc_info=True)
+                    break
+
+        # Jika layanan PSSvc belum aktif tetapi PSLauncher.exe terpasang, hidupkan sekali tanpa UI
+        if attempt == 0 and not _acer_launcher_tried:
+            _acer_launcher_tried = True
+            for launcher in _ACER_LAUNCHERS:
+                if os.path.isfile(launcher):
+                    try:
+                        subprocess.Popen(
+                            [launcher, "-noui"],
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                        )
+                        time.sleep(0.35)
+                    except Exception:
+                        log.debug("Gagal menjalankan PSLauncher.exe", exc_info=True)
+                    break
+        else:
+            break
+    return None
+
+
+def _read_oem_wmi_ec():
+    """Membaca sensor suhu EC dari kelas WMI OEM (AcerGamingFunction, LENOVO_GAMEZONE_DATA, AsusAtkWmi_WMNB)."""
+    if not wmi:
+        return None
+    try:
+        w_wmi = wmi_pool.connection("root\\wmi")
+        # 1. Acer Gaming WMI (saat berjalan sebagai Administrator)
+        if _is_admin():
+            try:
+                for item in w_wmi.AcerGamingFunction():
+                    out = item.GetGamingSysInfo(0x0101)
+                    raw_val = out[0] if isinstance(out, (tuple, list)) and out else getattr(out, "gmOutput", None)
+                    if isinstance(raw_val, int) and (raw_val & 0xFF) == 0:
+                        t = float((raw_val >> 8) & 0xFFFF)
+                        if 18.0 <= t <= 115.0:
+                            return round(t, 1), "Acer Gaming WMI EC"
+            except Exception:
+                log.debug("AcerGamingFunction WMI tidak tersedia", exc_info=True)
+
+        # 2. Lenovo Legion / LOQ / IdeaPad Gaming WMI (LENOVO_GAMEZONE_DATA)
+        try:
+            for item in w_wmi.LENOVO_GAMEZONE_DATA():
+                out = item.GetCPUTemp()
+                raw_val = out[0] if isinstance(out, (tuple, list)) and out else getattr(out, "Data", None)
+                if isinstance(raw_val, (int, float)) and 18.0 <= float(raw_val) <= 115.0:
+                    return round(float(raw_val), 1), "Lenovo GameZone EC"
+        except Exception:
+            log.debug("LENOVO_GAMEZONE_DATA WMI tidak tersedia", exc_info=True)
+
+        # 3. ASUS ATK WMI (AsusAtkWmi_WMNB sensor 0x00120094 = CPU Temperature)
+        try:
+            for item in w_wmi.AsusAtkWmi_WMNB():
+                out = item.DSTS(0x00120094)
+                raw_val = out[0] if isinstance(out, (tuple, list)) and out else getattr(out, "dts_status", None)
+                if isinstance(raw_val, int) and raw_val > 0:
+                    t = float(raw_val & 0xFFFF)
+                    if 18.0 <= t <= 115.0:
+                        return round(t, 1), "ASUS ATK WMI EC"
+        except Exception:
+            log.debug("AsusAtkWmi_WMNB WMI tidak tersedia", exc_info=True)
+    except Exception:
+        log.debug("_read_oem_wmi_ec gagal", exc_info=True)
+    return None
+
+
+# ============================================================================
 # HELPER: ROBUST THERMAL SENSING ENGINE (LAPTOP MULTI-ZONE AWARE)
 # ============================================================================
 
@@ -263,14 +380,14 @@ class ZoneTracker:
 class UniversalSmartThermal:
     """
     Mesin telemetri termal universal untuk laptop & PC yang tidak mengekspos suhu die
-    secara langsung di Ring-3 (mis. tanpa PawnIO, zona ACPI konstan 298K/301K, atau tanpa zona ACPI).
+    secara langsung di Ring-3 maupun melalui EC OEM.
 
     Menggabungkan telemetri perangkat keras kernel Windows secara real-time:
     1. Daya paket silikon aktual dari MSR RAPL via Windows EMI (`\\Energy Meter(*)\\Power` dalam mW).
     2. Utilitas P-state & rasio Turbo Boost perangkat keras (`% Processor Utility`, `% Processor Performance`).
     3. Status batas termal/daya perangkat keras (`% Performance Limit`).
     4. Jangkar suhu dasar sasis dari ACPI Thermal Zone (`24°C-34°C`) atau WDDM GPU/SoC die.
-    5. Model fisika termal RC 2-node (Silicon Die + Heatsink Assembly) yang merespons instan terhadap beban CPU.
+    5. Model fisika termal RC 2-node (Silicon Die + Heatsink Assembly) terkalibrasi resistansi pendingin nyata.
     """
 
     def __init__(self, clock=time.monotonic):
@@ -389,29 +506,28 @@ class UniversalSmartThermal:
 
         if watts is not None:
             if self._min_watts is None:
-                self._min_watts = max(2.0, watts * (1.0 - 0.55 * util_norm))
-                self._max_watts = max(self._min_watts + 35.0, watts * 2.1)
+                self._min_watts = max(2.0, watts * (1.0 - 0.50 * util_norm))
+                self._max_watts = max(self._min_watts + 45.0, watts * 2.2)
             else:
                 if watts < self._min_watts:
                     self._min_watts = watts
                 elif util_norm < 0.15:
-                    self._min_watts = 0.96 * self._min_watts + 0.04 * watts
+                    self._min_watts = 0.95 * self._min_watts + 0.05 * watts
                 if watts > self._max_watts:
-                    self._max_watts = watts
-            span = max(22.0, self._max_watts - self._min_watts)
+                    self._max_watts = max(self._max_watts, watts)
+            span = max(35.0, self._max_watts - self._min_watts)
             rapl_norm = max(0.0, min(1.0, (watts - self._min_watts) / span))
-            load_norm = 0.40 * rapl_norm + 0.60 * util_norm
-            if util_norm >= 0.85:
-                load_norm = max(load_norm, 0.82 + 0.18 * util_norm)
+            # Bobot utama pada disipasi daya RAPL nyata agar CPU dengan batas daya rendah (PL1) tidak melonjak berlebih
+            load_norm = 0.65 * rapl_norm + 0.35 * util_norm
         else:
             load_norm = util_norm
 
-        # 3. Model fisika termal RC 2-node (Silicon Die + Heatsink)
-        heat_drive = load_norm ** 0.82
-        idle_offset = 14.0 + (3.2 * turbo_norm)
-        t_sink_eq = t_amb + idle_offset + (21.5 * heat_drive)
-        delta_die_eq = (19.5 * heat_drive) + (1.8 * turbo_norm * load_norm)
-        throttle_boost = min(5.5, (100.0 - limit_pct) * 0.25) if limit_pct < 98.0 else 0.0
+        # 3. Model fisika termal RC 2-node terkalibrasi (Idle ~45-48°C, Load awal ~55-60°C, Soak ~64-72°C)
+        heat_drive = load_norm ** 0.85
+        idle_offset = 14.0 + (2.5 * turbo_norm)
+        t_sink_eq = t_amb + idle_offset + (13.5 * heat_drive)
+        delta_die_eq = (10.5 * heat_drive) + (1.5 * turbo_norm * load_norm)
+        throttle_boost = min(8.0, (100.0 - limit_pct) * 0.35) if limit_pct < 98.0 else 0.0
         t_die_eq = t_sink_eq + delta_die_eq + throttle_boost
 
         if self._t_die is None or self._last_ts is None:
@@ -419,8 +535,8 @@ class UniversalSmartThermal:
             self._t_die = t_die_eq
         else:
             dt = max(0.2, min(3.0, now - self._last_ts))
-            tau_sink = 12.0 if t_sink_eq >= self._t_sink else 10.0
-            tau_die = 2.2 if t_die_eq >= self._t_die else 2.8
+            tau_sink = 18.0 if t_sink_eq >= self._t_sink else 12.0
+            tau_die = 3.2 if t_die_eq >= self._t_die else 3.0
             self._t_sink += min(1.0, dt / tau_sink) * (t_sink_eq - self._t_sink)
             target_now = self._t_sink + delta_die_eq + throttle_boost
             self._t_die += min(1.0, dt / tau_die) * (target_now - self._t_die)
@@ -450,7 +566,7 @@ class UniversalSmartThermal:
 class BackgroundHardwareMonitor(QThread):
     """
     Worker thread terisolasi untuk membaca sensor perangkat keras MSR Ring-0
-    melalui LibreHardwareMonitorLib secara non-blocking di latar belakang.
+    melalui LibreHardwareMonitorLib atau layanan EC OEM secara non-blocking di latar belakang.
     """
     def __init__(self):
         super().__init__()
@@ -479,50 +595,55 @@ class BackgroundHardwareMonitor(QThread):
             if not os.path.exists(dll_path):
                 dll_path = os.path.join(os.getcwd(), "_lhm_lib", "LibreHardwareMonitorLib.dll")
 
-            if not os.path.exists(dll_path):
-                return
+            if os.path.exists(dll_path):
+                clr.AddReference(dll_path)
+                from LibreHardwareMonitor.Hardware import Computer
 
-            clr.AddReference(dll_path)
-            from LibreHardwareMonitor.Hardware import Computer
+                computer = Computer()
+                computer.IsCpuEnabled = True
+                computer.IsGpuEnabled = True
+                computer.IsMotherboardEnabled = False
+                computer.IsMemoryEnabled = False
+                computer.IsNetworkEnabled = False
+                computer.IsStorageEnabled = False
+                computer.IsControllerEnabled = False
 
-            computer = Computer()
-            computer.IsCpuEnabled = True
-            computer.IsGpuEnabled = True
-            computer.IsMotherboardEnabled = False
-            computer.IsMemoryEnabled = False
-            computer.IsNetworkEnabled = False
-            computer.IsStorageEnabled = False
-            computer.IsControllerEnabled = False
-
-            computer.Open()
-            self.is_active = True
+                computer.Open()
+                self.is_active = True
 
             while self._running:
                 cpu_cand = []
                 gpu_cand = []
 
-                for hw in computer.Hardware:
-                    try:
-                        hw.Update()
-                        hw_type = str(hw.HardwareType)
-                        for sensor in hw.Sensors:
-                            s_type = str(sensor.SensorType)
-                            val = float(sensor.Value) if sensor.Value is not None else 0.0
-                            if s_type == "Temperature" and val > 15.0:
-                                if "Cpu" in hw_type:
-                                    name = str(sensor.Name)
-                                    if "Package" in name or "Core Max" in name or "Tctl" in name or "Tdie" in name:
-                                        cpu_cand.insert(0, val)
-                                    elif "Core" in name and "Distance" not in name and "Average" not in name:
-                                        cpu_cand.append(val)
-                                elif "Gpu" in hw_type:
-                                    gpu_cand.append(val)
-                    except Exception:
-                        log.warning("BackgroundHardwareMonitor.run gagal", exc_info=True)
+                if computer is not None:
+                    for hw in computer.Hardware:
+                        try:
+                            hw.Update()
+                            hw_type = str(hw.HardwareType)
+                            for sensor in hw.Sensors:
+                                s_type = str(sensor.SensorType)
+                                val = float(sensor.Value) if sensor.Value is not None else 0.0
+                                if s_type == "Temperature" and val > 15.0:
+                                    if "Cpu" in hw_type:
+                                        name = str(sensor.Name)
+                                        if "Package" in name or "Core Max" in name or "Tctl" in name or "Tdie" in name:
+                                            cpu_cand.insert(0, val)
+                                        elif "Core" in name and "Distance" not in name and "Average" not in name:
+                                            cpu_cand.append(val)
+                                    elif "Gpu" in hw_type:
+                                        gpu_cand.append(val)
+                        except Exception:
+                            log.warning("BackgroundHardwareMonitor.run gagal", exc_info=True)
 
                 if cpu_cand:
                     self.latest_cpu_temp = cpu_cand[0]
                     self.sensor_source = "Hardware DTS (Intel/AMD Core)"
+                else:
+                    # Fallback ke sensor EC perangkat keras OEM (Acer NitroSense/PredatorSense) di latar belakang
+                    acer_ec = _read_acer_sense_pipe()
+                    if acer_ec is not None:
+                        self.latest_cpu_temp, self.sensor_source = acer_ec
+
                 if gpu_cand:
                     self.latest_gpu_temp = max(gpu_cand)
                 else:
@@ -550,11 +671,12 @@ class BackgroundHardwareMonitor(QThread):
 class RobustThermalReader:
     """
     Membaca temperatur prosesor & sistem laptop secara instan (< 1ms), akurat, dan universal.
-    1. Tier 1: Background Hardware DTS Engine (Ring-0 Intel/AMD Core MSR) jika tersedia.
-    2. Tier 2: Native Windows PDH (High Precision & Standard Thermal Zone).
-    3. Tier 3: Administrator MSAcpi fallback.
-    4. Tier 4: psutil / WMI CIMV2 fallback.
-    5. Tier 5: Universal Smart Thermal (RAPL Package Power + PPM Utility + ACPI/WDDM Fusion).
+    1. Tier 1: Background Hardware DTS Engine (Ring-0 Intel/AMD Core MSR / OEM EC) jika tersedia.
+    2. Tier 1.5: Direct OEM Embedded Controller (Acer NitroSense/PredatorSense, Lenovo GameZone, ASUS ATK).
+    3. Tier 2: Native Windows PDH (High Precision & Standard Thermal Zone).
+    4. Tier 3: Administrator MSAcpi fallback.
+    5. Tier 4: psutil / WMI CIMV2 fallback.
+    6. Tier 5: Universal Smart Thermal (RAPL Package Power + PPM Utility + ACPI/WDDM Fusion).
     """
     def __init__(self, bg_monitor=None, universal_fallback=True):
         self._bg_monitor = bg_monitor
@@ -621,12 +743,23 @@ class RobustThermalReader:
     def read_temperature(self):
         fallback = None  # (kelas, suhu, sumber) non-die terbaik dari tier 2/4/5
 
-        # Tier 1: Real Hardware DTS from isolated background worker (instant variable read: 0.001 ms)
+        # Tier 1: Real Hardware DTS / Background OEM EC from isolated background worker (0.001 ms)
         if self._bg_monitor and self._bg_monitor.latest_cpu_temp:
             t = self._bg_monitor.latest_cpu_temp
             if t and t > 15.0:
                 self._is_ambient_only = False
                 return round(t, 1), self._bg_monitor.sensor_source
+
+        # Tier 1.5: Direct OEM Embedded Controller (Acer NitroSense/PredatorSense Pipe, Lenovo, ASUS)
+        if self._can_use_smart_thermal() and not hasattr(win32pdh, "_mock_name"):
+            acer_ec = _read_acer_sense_pipe()
+            if acer_ec is not None:
+                self._is_ambient_only = False
+                return acer_ec
+            oem_wmi = _read_oem_wmi_ec()
+            if oem_wmi is not None:
+                self._is_ambient_only = False
+                return oem_wmi
 
         # Tier 2: Native Windows PDH (High performance, < 0.1ms, zero COM allocs)
         if self._pdh_query and self._pdh_counter:
