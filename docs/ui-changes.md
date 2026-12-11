@@ -79,6 +79,7 @@ luar area gulir) karena 16 tombol tidak muat di tinggi jendela minimum 520 px.
 | `docs/screenshots/driver-network-port/network-100.png`, `network-125.png` | Jaringan sebelum uji koneksi |
 | `docs/screenshots/driver-network-port/network-after-test-100.png` | Jaringan setelah uji koneksi nyata di laptop pengembang |
 | `docs/screenshots/driver-network-port/ports-100.png`, `ports-125.png` | Uji Port sebelum sesi dimulai |
+| `docs/screenshots/driver-network-port/network-nearby-100.png`, `network-nearby-125.png` | Kartu Wi-Fi di Sekitar setelah pindaian nyata (seluruh isi tab) |
 
 `tools/layout_check.py` pada skala 1.0 dan 1.25 tidak melaporkan masalah untuk ketiga tab maupun bilah samping.
 Header ketiga tab memakai selector `#TabHeader` pada stylesheet latar transparan; tanpa selector, aturan itu ikut

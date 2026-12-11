@@ -30,7 +30,7 @@ Hasil uji di perangkat nyata tercatat di [docs/release-v6.0.0.md](docs/release-v
 | TEST 24 JAM | Uji ketahanan dengan checkpoint tiap 5 detik dan deteksi penghentian abnormal |
 | Crash Analyzer | Membaca minidump dan Event Log, rekomendasi perbaikan, simulasi BSOD |
 | Driver & Perangkat | Perangkat Device Manager yang error, tanpa driver (dengan Hardware ID), atau dinonaktifkan, beserta ringkasan per kelas (Audio, Kamera, Jaringan, Bluetooth, USB, Display, Penyimpanan, Input) |
-| Jaringan | Adapter Wi-Fi/Ethernet dan kecepatan link, sinyal/pita/standar Wi-Fi, status Bluetooth, uji koneksi (ping router dan internet, jitter, paket hilang, DNS). Tanpa IP, MAC, atau SSID di laporan |
+| Jaringan | Adapter Wi-Fi/Ethernet dan kecepatan link, sinyal/pita/standar Wi-Fi, status Bluetooth, uji koneksi (ping router dan internet, jitter, paket hilang, DNS), daftar Wi-Fi di sekitar (sinyal %, dBm, pita) untuk menilai antena. Tanpa IP, MAC, atau SSID di laporan |
 | Uji Port | Sesi terpandu per port: USB (nama dan kecepatan 1.1/2.0/3.x), video keluar, jack audio (dengan nada uji), card reader; Lulus, Gagal, atau Dilewati |
 | Windows Update | Manajemen jeda 35 hari, Mode 1 (s/d 2077), Mode 2 (Total Lockdown), blokir driver, pembersih cache, dan cadangan JSON |
 | About Laptop | Identitas, serial number, CPU, RAM, GPU, storage, BIOS, OS, jaringan, cetak laporan PDF |

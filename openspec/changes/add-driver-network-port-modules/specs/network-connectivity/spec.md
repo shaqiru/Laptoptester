@@ -69,9 +69,32 @@ Sistem SHALL menampilkan apakah adapter Bluetooth ada, aktif atau dinonaktifkan,
 - **WHEN** tidak ada adapter Bluetooth
 - **THEN** status Bluetooth adalah "Tidak terdeteksi" dengan state idle
 
+### Requirement: Daftar Wi-Fi di Sekitar
+Sistem SHALL menampilkan daftar jaringan Wi-Fi yang tertangkap adapter, satu baris per nama jaringan (BSS terkuat) diurutkan dari sinyal terkuat, berisi nama atau "Jaringan tersembunyi", sinyal 0-100% dengan bilah, RSSI (dBm), pita, dan penanda jaringan yang terhubung. Pemindaian SHALL berjalan di thread sendiri dan dapat diulang lewat tombol.
+
+#### Scenario: Daftar tampil
+- **WHEN** tab Jaringan dibuka dan adapter Wi-Fi aktif
+- **THEN** daftar jaringan dari cache Windows tampil segera, lalu diperbarui setelah pemindaian baru selesai
+
+#### Scenario: Windows menolak akses daftar Wi-Fi
+- **WHEN** WLAN API menolak akses (izin lokasi untuk aplikasi desktop dimatikan)
+- **THEN** daftar diganti keterangan cara mengizinkan akses lokasi di Pengaturan Windows, tanpa galat
+
+#### Scenario: Panduan menilai antena
+- **WHEN** daftar Wi-Fi ditampilkan
+- **THEN** tab menyertakan panduan membandingkan sinyal jaringan yang sama dengan HP di posisi yang sama, tanpa memberi vonis antena rusak
+
+#### Scenario: Uji koneksi sedang berjalan
+- **WHEN** uji koneksi berjalan
+- **THEN** tombol pindai nonaktif dan pemindaian otomatis tidak dimulai, agar pemindaian tidak mengganggu hasil ping
+
 ### Requirement: Privasi Data Jaringan
 Sistem MUST NOT menampilkan alamat IP, alamat MAC, atau nama jaringan (SSID) di laporan PDF, dan MUST NOT mengirim data pengguna ke pihak luar. Lalu lintas keluar terbatas pada ICMP ke gateway dan dua alamat resolver publik serta satu kueri DNS.
 
 #### Scenario: Ekspor laporan setelah uji koneksi
 - **WHEN** laporan PDF diekspor setelah uji koneksi
 - **THEN** baris Jaringan memuat status adapter dan hasil uji tanpa alamat IP, MAC, atau SSID
+
+#### Scenario: Daftar Wi-Fi di sekitar
+- **WHEN** daftar Wi-Fi di sekitar ditampilkan
+- **THEN** nama jaringan hanya tampil di layar, tidak masuk laporan PDF maupun log, dan BSSID tidak ditampilkan

@@ -141,9 +141,21 @@ BSSID = bytes([1, 2, 3, 4, 5, 6])
 
 
 class FakeWlan:
-    def __init__(self, ifaces=(), conn=None, khz=None, open_error=None):
+    def __init__(self, ifaces=(), conn=None, khz=None, open_error=None, entries=(), bss_error=None, scan_error=None):
         self.ifaces, self.conn, self.khz, self.open_error = list(ifaces), conn, khz, open_error
+        self.entries, self.bss_error, self.scan_error = list(entries), bss_error, scan_error
         self.closed = False
+        self.scanned = []
+
+    def bss_entries(self, guid):
+        if self.bss_error is not None:
+            raise wlan.WlanError(self.bss_error, "WlanGetNetworkBssList")
+        return self.entries
+
+    def scan(self, guid):
+        self.scanned.append(guid)
+        if self.scan_error is not None:
+            raise wlan.WlanError(self.scan_error, "WlanScan")
 
     def open(self):
         if self.open_error is not None:
@@ -204,11 +216,12 @@ def test_report_html_never_contains_ip_mac_or_ssid():
     adapters = [{"name": "WiFi-RumahBudi", "kind": "Wi-Fi", "connected": True, "speed_mbps": 866,
                  "ip": "192.168.101.23", "mac": "AA:BB:CC:DD:EE:FF", "ssid": "RumahBudi_5G"}]
     result = _result(gateway="ok")
+    nearby = wlan.NearbyReading([wlan.NearbyNetwork("TetanggaSebelah", 90, -50, "5 GHz", False, 1)])
     tab = SimpleNamespace(adapters=adapters, network_result=result,
-                          wifi=SimpleNamespace(ssid="RumahBudi_5G"))
+                          wifi=SimpleNamespace(ssid="RumahBudi_5G"), nearby=nearby)
     item = rg.network_report_item(SimpleNamespace(tab_network=tab), {"devices": []})
     html_doc = rg.generate_report_html({}, [item])
-    for secret in ("192.168.101.23", "AA:BB:CC:DD:EE:FF", "RumahBudi", "WiFi-RumahBudi"):
+    for secret in ("192.168.101.23", "AA:BB:CC:DD:EE:FF", "RumahBudi", "WiFi-RumahBudi", "TetanggaSebelah"):
         assert secret not in html_doc
     assert "Koneksi normal" in html_doc and "Wi-Fi: terhubung (866 Mbps)" in html_doc
 
@@ -221,3 +234,75 @@ def test_report_row_before_device_scan_does_not_say_scanning():
     item = rg.network_report_item(SimpleNamespace(tab_network=SimpleNamespace(adapters=[], network_result=None)),
                                   rg.default_pnp_health())
     assert "Memindai" not in item["description"] and "Belum diuji" in item["description"]
+
+
+# --- Wi-Fi di sekitar (design D10) -------------------------------------------------------------
+def _bss(ssid, quality, rssi, khz=2_437_000, bssid=None):
+    return wlan.BssEntry(ssid.encode(), bssid or bytes([9] * 6), rssi, quality, khz)
+
+
+NEARBY = [
+    _bss("Kantor", 60, -70, 2_437_000, bytes([1] * 6)),
+    _bss("Kantor", 85, -55, 5_180_000, bytes([2] * 6)),
+    _bss("Tetangga", 30, -82),
+    _bss("", 70, -60),
+    _bss("Rumah", 97, -44, 2_412_000, BSSID),
+]
+
+
+def test_group_networks_strongest_ap_per_name_sorted_by_signal():
+    nets = wlan.group_networks(NEARBY, [BSSID])
+    assert [n.name for n in nets] == ["Rumah", "Kantor", wlan.HIDDEN_NETWORK, "Tetangga"]
+    kantor = nets[1]
+    assert (kantor.signal_pct, kantor.rssi_dbm, kantor.bands, kantor.ap_count) == (85, -55, "2,4 GHz, 5 GHz", 2)
+    assert nets[0].connected and not any(n.connected for n in nets[1:])
+
+
+def test_group_networks_ignores_empty_connected_bssid():
+    nets = wlan.group_networks([_bss("X", 50, -70, bssid=bytes(6))], [bytes(6)])
+    assert not nets[0].connected
+
+
+def test_read_nearby_reads_cache_without_scanning():
+    api = FakeWlan([("g", "AX201", True)], conn=(97, 7, 144000, BSSID), entries=NEARBY)
+    r = wlan.read_nearby(api, sleep=lambda s: None)
+    assert r.error is None and len(r.networks) == 4 and r.networks[0].connected
+    assert api.scanned == [] and api.closed
+
+
+def test_read_nearby_scan_waits_and_can_be_cancelled():
+    import threading
+
+    api = FakeWlan([("g", "AX201", False)], entries=NEARBY)
+    r = wlan.read_nearby(api, scan=True, wait_s=0.05, sleep=lambda s: None)
+    assert api.scanned == ["g"] and len(r.networks) == 4
+    cancel = threading.Event()
+    cancel.set()
+    assert wlan.read_nearby(FakeWlan([("g", "AX201", False)], entries=NEARBY), scan=True, cancel=cancel) is None
+
+
+def test_read_nearby_failed_scan_still_reads_cache():
+    api = FakeWlan([("g", "AX201", False)], entries=NEARBY, scan_error=21)
+    r = wlan.read_nearby(api, scan=True, wait_s=0, sleep=lambda s: None)
+    assert r.error is None and len(r.networks) == 4
+
+
+def test_read_nearby_location_denied_is_explained():
+    r = wlan.read_nearby(FakeWlan([("g", "AX201", True)], bss_error=wlan.ERROR_ACCESS_DENIED))
+    assert r.access_denied and "Lokasi" in r.error and r.networks == []
+
+
+def test_read_nearby_no_adapter_and_service_stopped():
+    assert wlan.read_nearby(FakeWlan([])).has_adapter is False
+    r = wlan.read_nearby(FakeWlan(open_error=wlan.ERROR_SERVICE_NOT_ACTIVE))
+    assert "WlanSvc" in r.error
+
+
+def test_read_nearby_never_logs_network_names(caplog):
+    import logging
+
+    caplog.set_level(logging.DEBUG)
+    wlan.read_nearby(FakeWlan([("g", "AX201", True)], conn=(97, 7, 1, BSSID), entries=NEARBY, scan_error=21),
+                     scan=True, wait_s=0, sleep=lambda s: None)
+    assert "Kantor" not in caplog.text and "Rumah" not in caplog.text
+

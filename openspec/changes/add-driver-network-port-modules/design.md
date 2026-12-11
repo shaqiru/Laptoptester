@@ -70,6 +70,17 @@ Setiap tab menyimpan hasil terakhir di atribut (`device_report`, `network_result
 ### D9. Kedua edisi
 Ketiga tab hanya membaca, jadi tampil di edisi Teknisi dan Publik tanpa percabangan. Edisi hanya memengaruhi tombol PDF yang sudah diatur `Edition.pdf_report`.
 
+### D10. Daftar Wi-Fi di sekitar dari cache BSS, pemindaian atas permintaan
+
+Daftar dibaca dari `WlanGetNetworkBssList` (yang sudah dipakai untuk pita), dikelompokkan per SSID dengan entri
+terkuat: `uLinkQuality` (persen, sama dengan bilah Windows), `lRssi` (dBm), dan `ulChCenterFrequency` (pita). Cache
+Windows dibaca segera saat tab dibuka; `WlanScan` dipicu sekali saat tab dibuka dan lewat tombol, lalu daftar dibaca
+ulang setelah 4 detik (batas waktu pindaian driver menurut dokumentasi WLAN API). Pemindaian membuat adapter
+berpindah kanal sesaat dan menaikkan latensi, jadi tidak dijalankan selama uji koneksi. Penolakan akses
+(`ERROR_ACCESS_DENIED`, izin lokasi di Windows 11 24H2+) dijelaskan di layar. Penilaian antena tidak diotomasi: tanpa
+pembanding, sinyal lemah tidak dapat dibedakan dari jarak ke router, jadi tab memberi panduan membandingkan dengan HP.
+Alternatif `netsh wlan show networks mode=bssid` ditolak karena keluarannya mengikuti bahasa Windows.
+
 ## Risks / Trade-offs
 
 - [IOCTL hub gagal di sebagian chipset atau butuh hak akses] → spike dulu; jalan keluar "Kecepatan tidak terbaca" sudah diatur spec; port tetap dapat dinilai.

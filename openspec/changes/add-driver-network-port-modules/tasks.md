@@ -45,6 +45,12 @@
 - [x] 7.2 Jalankan `pytest`, `ruff check`, dan `main.py --self-check` pada edisi Teknisi dan Publik; semuanya harus lulus 100%
 - [ ] 7.3 Uji manual di minimal satu laptop: perangkat error buatan (nonaktifkan satu perangkat), uji koneksi Wi-Fi, colok USB 2 dan USB 3, HDMI, headset, kartu SD; catat hasil di `docs/release-v6.5.0.md` dan ekspor satu PDF contoh
 
+## 8. Daftar Wi-Fi di sekitar
+
+- [x] 8.1 Tambah pembacaan daftar BSS dan `WlanScan` di `fixnow/core/wlan.py` (`read_nearby`): dikelompokkan per SSID, urut sinyal, jaringan tersembunyi, penolakan akses lokasi; verifikasi uji WLAN palsu dan pembacaan nyata yang cocok dengan daftar Wi-Fi Windows
+- [x] 8.2 Tambah kartu "Wi-Fi di Sekitar" di tab Jaringan: bilah sinyal per jaringan, dBm, pita, penanda terhubung, tombol pindai yang nonaktif selama uji koneksi, panduan pembanding HP; verifikasi `test_network_tab.py`, `test_ui_audit.py`, dan `tools/layout_check.py` pada skala 100% dan 125%
+- [x] 8.3 Pastikan SSID tidak masuk laporan PDF maupun log; verifikasi uji privasi diperluas
+
 ## Workflow follow-up
 
 - Arsipkan change setelah review pemilik produk dan rilis.

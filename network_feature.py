@@ -1,29 +1,39 @@
 """Tab Jaringan (spec network-connectivity).
 
 Kartu adapter (psutil, cepat), kartu Wi-Fi (WLAN API, disegarkan tiap 5 detik hanya saat tab terlihat), kartu
-Bluetooth (data ``devices`` dari SensorHub), dan uji koneksi atas permintaan di thread sendiri yang berhenti saat
-pindah tab atau aplikasi ditutup. Tidak ada alamat IP, MAC, atau SSID yang ditampilkan atau disimpan.
+Bluetooth (data ``devices`` dari SensorHub), uji koneksi atas permintaan di thread sendiri yang berhenti saat pindah
+tab atau aplikasi ditutup, dan daftar Wi-Fi di sekitar (design D10). Alamat IP dan MAC tidak pernah ditampilkan; nama
+jaringan hanya tampil di daftar Wi-Fi di sekitar dan tidak pernah dicatat ke log atau laporan.
 """
 from __future__ import annotations
 
 import logging
 import threading
+import time
 from typing import Callable, List, Optional
 
-from PySide6.QtCore import Qt, QThread, QTimer, Signal
+from PySide6.QtCore import Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSizePolicy,
                                QVBoxLayout, QWidget)
 
 from fixnow.core import network as net
 from fixnow.sensors.hub import default_hub
 from fixnow.ui.theme import tq
-from fixnow.ui.widgets import set_badge
+from fixnow.ui.widgets import set_badge, set_state
 
 log = logging.getLogger("fixnow.ui")
 
 WIFI_REFRESH_MS = 5000
 NOT_CONNECTED_TEXT = "Tidak terhubung ke jaringan Wi-Fi"
 NO_WIFI_TEXT = "Adapter Wi-Fi tidak terdeteksi"
+NEARBY_AUTO_SCAN_S = 60  # pindai otomatis saat tab dibuka bila pindaian terakhir lebih lama dari ini
+NEARBY_NAME_MAX_PX = 260
+NEARBY_EMPTY_TEXT = "Tidak ada jaringan Wi-Fi yang tertangkap. Pastikan Wi-Fi menyala dan mode pesawat mati."
+ANTENNA_GUIDE = ("Menilai antena: di posisi yang sama, bandingkan jaringan yang sama di HP. Bila HP menampilkan bar "
+                 "penuh sementara laptop di bawah 40%, atau HP menangkap jauh lebih banyak jaringan, antena atau kabel "
+                 "antena laptop patut diperiksa. Sinyal lemah di kedua perangkat berarti jarak atau penghalang.")
+LOCATION_SETTINGS_URL = "ms-settings:privacy-location"
 
 
 def _default_adapters() -> List[dict]:
@@ -36,6 +46,12 @@ def _default_wifi():
     from fixnow.core.wlan import read_wifi
 
     return read_wifi()
+
+
+def _default_nearby(scan, cancel):
+    from fixnow.core.wlan import read_nearby
+
+    return read_nearby(scan=scan, cancel=cancel)
 
 
 def _default_test(cancel, progress):
@@ -60,6 +76,30 @@ class _CallWorker(QThread):
             log.debug("Pembacaan jaringan gagal", exc_info=True)
             result = None
         self.done.emit(result)
+
+
+class NearbyScanWorker(QThread):
+    """Baca daftar Wi-Fi di sekitar (opsional dengan pindaian baru) di thread sendiri; dapat dibatalkan."""
+
+    done = Signal(object, bool)
+
+    def __init__(self, reader: Callable, scan: bool):
+        super().__init__()
+        self.cancel_event = threading.Event()
+        self.scan = scan
+        self._reader = reader
+
+    def cancel(self):
+        self.cancel_event.set()
+
+    def run(self):
+        try:
+            result = self._reader(self.scan, self.cancel_event)
+        except Exception:  # noqa: BLE001 - kegagalan ditampilkan sebagai "tidak terbaca"
+            log.debug("Daftar Wi-Fi gagal dibaca", exc_info=True)
+            result = None
+        if not self.cancel_event.is_set():
+            self.done.emit(result, self.scan)
 
 
 class ConnectionTestWorker(QThread):
@@ -110,12 +150,20 @@ def _muted(text: str = "") -> QLabel:
 
 class NetworkTab(QWidget):
     def __init__(self, sensor_hub=None, adapter_reader: Optional[Callable] = None,
-                 wifi_reader: Optional[Callable] = None, test_runner: Optional[Callable] = None, parent=None):
+                 wifi_reader: Optional[Callable] = None, test_runner: Optional[Callable] = None,
+                 nearby_reader: Optional[Callable] = None, clock: Callable[[], float] = time.monotonic, parent=None):
         super().__init__(parent)
         self.hub = sensor_hub or default_hub()
         self._adapter_reader = adapter_reader or _default_adapters
         self._wifi_reader = wifi_reader or _default_wifi
         self._test_runner = test_runner or _default_test
+        self._nearby_reader = nearby_reader or _default_nearby
+        self._clock = clock
+        self.nearby = None
+        self.nearby_worker: Optional[NearbyScanWorker] = None
+        self._last_scan: Optional[float] = None
+        self._last_scan_text = ""
+        self._scan_after_cache = False
         self.adapters: List[dict] = []
         self.wifi = None
         self.bluetooth = net.bluetooth_status(None)
@@ -214,6 +262,30 @@ class NetworkTab(QWidget):
         self.probe_grid.setVerticalSpacing(6)
         lay.addLayout(self.probe_grid)
         layout.addWidget(card)
+
+        # Wi-Fi di sekitar
+        card, lay = _card("Wi-Fi di Sekitar")
+        head = QHBoxLayout()
+        self.lbl_nearby_summary = _muted("Membaca daftar Wi-Fi...")
+        head.addWidget(self.lbl_nearby_summary, 1)
+        self.btn_scan = QPushButton("Pindai Ulang")
+        self.btn_scan.setProperty("class", "SecondaryBtn")
+        self.btn_scan.clicked.connect(lambda: self.refresh_nearby(scan=True))
+        head.addWidget(self.btn_scan, 0, Qt.AlignmentFlag.AlignTop)
+        lay.addLayout(head)
+        self.nearby_grid = QGridLayout()
+        self.nearby_grid.setHorizontalSpacing(16)
+        self.nearby_grid.setVerticalSpacing(6)
+        lay.addLayout(self.nearby_grid)
+        self.btn_location = QPushButton("Buka Pengaturan Lokasi")
+        self.btn_location.setProperty("class", "SecondaryBtn")
+        self.btn_location.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(LOCATION_SETTINGS_URL)))
+        self.btn_location.setVisible(False)
+        lay.addWidget(self.btn_location, 0, Qt.AlignmentFlag.AlignLeft)
+        lay.addSpacing(6)
+        self.lbl_antenna = _muted(ANTENNA_GUIDE)
+        lay.addWidget(self.lbl_antenna)
+        layout.addWidget(card)
         layout.addStretch()
 
     # --- adapter & Wi-Fi --------------------------------------------------------------------
@@ -292,10 +364,113 @@ class NetworkTab(QWidget):
             self.refresh_adapters()
             self.refresh_wifi()
             self.wifi_timer.start()
+            stale = self._last_scan is None or self._clock() - self._last_scan >= NEARBY_AUTO_SCAN_S
+            self._scan_after_cache = stale
+            self.refresh_nearby(scan=False)
 
     def hideEvent(self, event):
         super().hideEvent(event)
         self.wifi_timer.stop()
+        self._scan_after_cache = False
+        self.stop_nearby()
+
+    # --- Wi-Fi di sekitar -------------------------------------------------------------------
+    @property
+    def is_scanning(self) -> bool:
+        return self.nearby_worker is not None and self.nearby_worker.isRunning()
+
+    def refresh_nearby(self, scan: bool = False):
+        """Baca cache Windows (cepat) atau pindai ulang (sekitar 4 detik). Pindaian tidak jalan saat uji koneksi."""
+        if self._shutting_down or self.is_scanning:
+            return
+        if scan and self.is_testing:
+            return
+        self.nearby_worker = NearbyScanWorker(self._nearby_reader, scan)
+        self.nearby_worker.done.connect(self._on_nearby)
+        if scan:
+            self.btn_scan.setEnabled(False)
+            self.btn_scan.setText("Memindai...")
+        self.nearby_worker.start()
+
+    def stop_nearby(self, timeout_ms: int = 1500):
+        worker = self.nearby_worker
+        if worker is None or not worker.isRunning():
+            return
+        worker.cancel()
+        if not worker.wait(timeout_ms):
+            log.warning("NetworkTab: pindaian Wi-Fi belum berhenti setelah %d ms", timeout_ms)
+        self._scan_finished()
+
+    def _scan_finished(self):
+        self.btn_scan.setText("Pindai Ulang")
+        self.btn_scan.setEnabled(not self.is_testing)
+
+    def _on_nearby(self, reading, scanned: bool):
+        if self._shutting_down:
+            return
+        worker = self.nearby_worker
+        if worker is not None:
+            worker.wait(1000)  # sinyal dikirim tepat sebelum run() selesai; tunggu agar pindaian berikut bisa mulai
+        if scanned:
+            self._last_scan = self._clock()
+            self._last_scan_text = time.strftime("%H:%M:%S")
+        self._scan_finished()
+        if reading is not None:
+            self.nearby = reading
+            self._render_nearby()
+        if not scanned and self._scan_after_cache and not self.is_testing:
+            self._scan_after_cache = False
+            QTimer.singleShot(0, lambda: self.refresh_nearby(scan=True))
+
+    def _render_nearby(self):
+        reading = self.nearby
+        while self.nearby_grid.count():
+            item = self.nearby_grid.takeAt(0)
+            if item.widget() is not None:
+                item.widget().deleteLater()
+        self.btn_location.setVisible(bool(reading.access_denied))
+        if reading.error:
+            self.lbl_nearby_summary.setText(reading.error)
+            return
+        if not reading.has_adapter:
+            self.lbl_nearby_summary.setText(NO_WIFI_TEXT)
+            return
+        if not reading.networks:
+            self.lbl_nearby_summary.setText(NEARBY_EMPTY_TEXT)
+            return
+        good = sum(1 for n in reading.networks if n.signal_pct >= 40)
+        summary = f"{len(reading.networks)} jaringan tertangkap, {good} dengan sinyal 40% atau lebih."
+        if self._last_scan_text:
+            summary += f" Pindaian terakhir {self._last_scan_text}."
+        self.lbl_nearby_summary.setText(summary)
+        for r, n in enumerate(reading.networks):
+            name = QLabel()
+            name.setTextFormat(Qt.TextFormat.PlainText)  # nama jaringan berasal dari luar: jangan ditafsirkan
+            name.setStyleSheet(tq("font-weight: 600; color: $slate_700;"))
+            shown = name.fontMetrics().elidedText(n.name, Qt.TextElideMode.ElideRight, NEARBY_NAME_MAX_PX)
+            name.setText(shown)
+            if shown != n.name:
+                name.setToolTip(n.name)
+            category, state = net.signal_category(n.signal_pct)
+            bar = QProgressBar()
+            bar.setRange(0, 100)
+            bar.setValue(n.signal_pct)
+            bar.setTextVisible(False)
+            bar.setFixedSize(140, 12)
+            set_state(bar, state)
+            pct = QLabel(f"{n.signal_pct}%")
+            pct.setStyleSheet(tq("font-weight: 600; color: $slate_700;"))
+            detail = _muted(" | ".join(p for p in (f"{n.rssi_dbm} dBm", n.bands or None, category) if p))
+            detail.setWordWrap(False)
+            self.nearby_grid.addWidget(name, r, 0)
+            self.nearby_grid.addWidget(bar, r, 1)
+            self.nearby_grid.addWidget(pct, r, 2)
+            self.nearby_grid.addWidget(detail, r, 3)
+            if n.connected:
+                badge = QLabel()
+                set_badge(badge, "success", "Terhubung")
+                self.nearby_grid.addWidget(badge, r, 4)
+        self.nearby_grid.setColumnStretch(5, 1)
 
     # --- Bluetooth --------------------------------------------------------------------------
     def _on_snapshot(self, snap):
@@ -321,6 +496,9 @@ class NetworkTab(QWidget):
     def start_test(self):
         if self._shutting_down or self.is_testing:
             return
+        if self.is_scanning and self.nearby_worker.scan:
+            self.stop_nearby()  # pindaian membuat adapter berpindah kanal dan merusak hasil ping
+        self._scan_after_cache = False
         self.test_worker = ConnectionTestWorker(self._test_runner)
         self.test_worker.progress.connect(self._on_progress)
         self.test_worker.done.connect(self._on_test_done)
@@ -332,6 +510,7 @@ class NetworkTab(QWidget):
         self.lbl_progress.setText("Memulai...")
         set_badge(self.lbl_verdict, "info", "Menguji koneksi...")
         self.test_worker.start()
+        self.btn_scan.setEnabled(False)
 
     def stop_test(self, timeout_ms: int = 1500):
         """Hentikan uji yang berjalan (pindah tab atau tombol Hentikan). Hasil sebelumnya tetap dipakai."""
@@ -352,6 +531,7 @@ class NetworkTab(QWidget):
         self.btn_test.setText("Uji Koneksi")
         self.progress.setVisible(False)
         self.lbl_progress.setVisible(False)
+        self.btn_scan.setEnabled(not self.is_scanning)
 
     def _on_progress(self, text: str, pct: int):
         if self._shutting_down:
@@ -403,6 +583,7 @@ class NetworkTab(QWidget):
     # --- siklus hidup -----------------------------------------------------------------------
     def shutdown(self, timeout_ms: int = 1500):
         self.stop_test(timeout_ms)
+        self.stop_nearby(timeout_ms)
         self._shutting_down = True
         self.wifi_timer.stop()
         try:
