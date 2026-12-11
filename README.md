@@ -1,6 +1,6 @@
 # FixNow Diagnostics
 
-Aplikasi desktop Windows untuk menguji kondisi hardware laptop dan PC: 13 modul diagnostik & utilitas dalam satu jendela, ditambah laporan PDF A4 untuk pelanggan. Dibuat dengan Python dan PySide6 (Qt, LGPL).
+Aplikasi desktop Windows untuk menguji kondisi hardware laptop dan PC: 16 modul diagnostik & utilitas dalam satu jendela, ditambah laporan PDF A4 untuk pelanggan. Dibuat dengan Python dan PySide6 (Qt, LGPL).
 
 ## Kebutuhan minimum
 
@@ -14,7 +14,7 @@ Aplikasi desktop Windows untuk menguji kondisi hardware laptop dan PC: 13 modul 
 
 Hasil uji di perangkat nyata tercatat di [docs/release-v6.0.0.md](docs/release-v6.0.0.md).
 
-## 13 modul
+## 16 modul
 
 | Modul | Fungsi |
 |---|---|
@@ -29,6 +29,9 @@ Hasil uji di perangkat nyata tercatat di [docs/release-v6.0.0.md](docs/release-v
 | Storage Diagnostic | Status S.M.A.R.T., Percentage Used, Available Spare, benchmark baca/tulis |
 | TEST 24 JAM | Uji ketahanan dengan checkpoint tiap 5 detik dan deteksi penghentian abnormal |
 | Crash Analyzer | Membaca minidump dan Event Log, rekomendasi perbaikan, simulasi BSOD |
+| Driver & Perangkat | Perangkat Device Manager yang error, tanpa driver (dengan Hardware ID), atau dinonaktifkan, beserta ringkasan per kelas (Audio, Kamera, Jaringan, Bluetooth, USB, Display, Penyimpanan, Input) |
+| Jaringan | Adapter Wi-Fi/Ethernet dan kecepatan link, sinyal/pita/standar Wi-Fi, status Bluetooth, uji koneksi (ping router dan internet, jitter, paket hilang, DNS). Tanpa IP, MAC, atau SSID di laporan |
+| Uji Port | Sesi terpandu per port: USB (nama dan kecepatan 1.1/2.0/3.x), video keluar, jack audio (dengan nada uji), card reader; Lulus, Gagal, atau Dilewati |
 | Windows Update | Manajemen jeda 35 hari, Mode 1 (s/d 2077), Mode 2 (Total Lockdown), blokir driver, pembersih cache, dan cadangan JSON |
 | About Laptop | Identitas, serial number, CPU, RAM, GPU, storage, BIOS, OS, jaringan, cetak laporan PDF |
 
@@ -93,3 +96,4 @@ Teks lisensi semua komponen yang dibundel ada di [licenses/](licenses/THIRD_PART
 - [docs/parity-matrix.md](docs/parity-matrix.md): kesetaraan fitur terhadap spec
 - [docs/sensor-driver.md](docs/sensor-driver.md): keputusan driver sensor
 - [docs/compat-notes.md](docs/compat-notes.md): catatan kompatibilitas platform
+- [docs/release-v7.0.0.md](docs/release-v7.0.0.md): catatan rilis terbaru
