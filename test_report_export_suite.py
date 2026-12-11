@@ -206,6 +206,47 @@ class TestReportExportSuite(unittest.TestCase):
         else:
             print("  [PASS] Unit tanpa baterai / Desktop PC ditangani dengan aman.")
 
+    def test_07_display_panel_info_and_fallback_in_report(self):
+        """Memastikan tipe display dan kode/model panel LCD masuk ke specs dan HTML laporan tanpa error saat EDID kosong."""
+        from unittest import mock
+        from fixnow.core.display import DisplayPanelInfo
+
+        panel = DisplayPanelInfo(
+            pnp_id="LEN9125",
+            vendor_code="LEN",
+            vendor_name="Lenovo (OEM)",
+            panel_model="LEN140WUXGA",
+            is_oem_label=True,
+            is_internal=True,
+            connection_type="Internal eDP",
+            bit_depth="8-bit",
+            native_width=1920,
+            native_height=1200,
+            refresh_hz=60,
+            width_cm=30,
+            height_cm=19,
+            diagonal_inches=14.0,
+            aspect_ratio="16:10",
+        )
+        with mock.patch.object(report_generator, "read_active_displays", return_value=[panel]):
+            specs = report_generator.collect_system_specs()
+        self.assertIn("LEN9125", specs["display"])
+        self.assertIn("LEN140WUXGA", specs["display"])
+        html_doc = report_generator.generate_report_html(
+            specs=specs,
+            test_results=[{"component": "Panel Layar (LCD)", "description": "<span class='tag-success'>Normal</span>"}],
+        )
+        self.assertIn("Layar / Panel:", html_doc)
+        self.assertIn("LEN9125 / LEN140WUXGA", html_doc)
+
+        # Fallback saat EDID kosong
+        with mock.patch.object(report_generator, "read_active_displays", return_value=[]):
+            fallback_specs = report_generator.collect_system_specs()
+        self.assertIn("display", fallback_specs)
+        self.assertTrue(fallback_specs["display"])
+        html_fallback = report_generator.generate_report_html(specs=fallback_specs, test_results=[])
+        self.assertIn("Layar / Panel:", html_fallback)
+
 if __name__ == "__main__":
     suite = unittest.TestLoader().loadTestsFromTestCase(TestReportExportSuite)
     runner = unittest.TextTestRunner(verbosity=2)

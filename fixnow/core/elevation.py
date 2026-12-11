@@ -8,6 +8,7 @@ from dataclasses import dataclass
 log = logging.getLogger("fixnow.core")
 
 SHELLEXECUTE_SUCCESS_MIN = 33  # nilai kembali ShellExecuteW > 32 berarti berhasil
+SE_ERR_ACCESSDENIED = 5  # ShellExecuteW: akses ditolak, termasuk saat pengguna menolak UAC
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,18 @@ def is_admin() -> bool:
     except (OSError, AttributeError):
         log.debug("is_admin gagal", exc_info=True)
         return False
+
+
+def run_elevated(exe: str, params: str = "") -> int:
+    """Jalankan program lain lewat UAC (`ShellExecuteW` "runas") tanpa menunggu ia selesai.
+
+    Mengembalikan kode `ShellExecuteW`: > 32 berarti berhasil; 5 (SE_ERR_ACCESSDENIED) biasanya berarti
+    pengguna menolak UAC. Melempar OSError bila Shell API tidak tersedia.
+    """
+    try:
+        return int(ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params or None, None, 1))
+    except AttributeError as exc:
+        raise OSError("ShellExecuteW tidak tersedia") from exc
 
 
 def relaunch_as_admin() -> bool:

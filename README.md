@@ -28,10 +28,10 @@ Hasil uji di perangkat nyata tercatat di [docs/release-v6.0.0.md](docs/release-v
 | GPU Stress Test | Suhu, beban, FPS, VRAM, uji 3D (dinonaktifkan dengan penjelasan bila OpenGL tidak memadai) |
 | Storage Diagnostic | Status S.M.A.R.T., Percentage Used, Available Spare, benchmark baca/tulis |
 | TEST 24 JAM | Uji ketahanan dengan checkpoint tiap 5 detik dan deteksi penghentian abnormal |
-| Crash Analyzer | Membaca minidump dan Event Log, rekomendasi perbaikan, simulasi BSOD |
+| Crash Analyzer | Membaca minidump dan Event Log (termasuk `MemoryDiagnostics-Results`), rekomendasi perbaikan, uji RAM (`mdsched.exe`), simulasi BSOD |
 | Jaringan | Adapter Wi-Fi/Ethernet dan kecepatan link, sinyal/pita/standar Wi-Fi, status Bluetooth, uji koneksi (ping router dan internet, jitter, paket hilang, DNS), daftar Wi-Fi di sekitar (sinyal %, dBm, pita) untuk menilai antena. Tanpa IP, MAC, atau SSID di laporan |
 | Windows Update | Manajemen jeda 35 hari, Mode 1 (s/d 2077), Mode 2 (Total Lockdown), blokir driver, pembersih cache, dan cadangan JSON |
-| About Laptop | Identitas, serial number, CPU, RAM, GPU, storage, BIOS, OS, jaringan, cetak laporan PDF |
+| About Laptop | Identitas, serial number, layar & panel LCD (EDID/PNP ID), CPU, RAM, GPU, storage, BIOS, OS, jaringan, cetak laporan PDF |
 
 ## Menjalankan dari kode sumber
 
@@ -94,4 +94,4 @@ Teks lisensi semua komponen yang dibundel ada di [licenses/](licenses/THIRD_PART
 - [docs/parity-matrix.md](docs/parity-matrix.md): kesetaraan fitur terhadap spec
 - [docs/sensor-driver.md](docs/sensor-driver.md): keputusan driver sensor
 - [docs/compat-notes.md](docs/compat-notes.md): catatan kompatibilitas platform
-- [docs/release-v7.1.1.md](docs/release-v7.1.1.md): catatan rilis terbaru
+- [docs/release-v7.3.0.md](docs/release-v7.3.0.md): catatan rilis terbaru

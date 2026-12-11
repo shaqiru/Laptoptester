@@ -14,11 +14,11 @@ Sistem SHALL menampilkan header resmi pada dokumen PDF dengan logo maskot kucing
 - **THEN** header menampilkan logo kucing berplang `FixNow.id`, judul "LAPORAN LAPTOP", dan timestamp jam pengujian saat ini (WIB) tanpa mencantumkan nomor audit atau nama pemeriksa.
 
 ### Requirement: Identitas Perangkat Tanpa Data Pribadi
-Sistem SHALL mencantumkan identitas perangkat yang diuji hanya berupa merek, seri/model, nomor seri (S/N), prosesor, RAM terpasang, storage utama, dan sistem operasi, serta TIDAK mencantumkan data pribadi pelanggan.
+Sistem SHALL mencantumkan identitas perangkat yang diuji hanya berupa merek, seri/model, nomor seri (S/N), prosesor, RAM terpasang, storage utama, sistem operasi, serta tipe display dan kode panel LCD aktif, dan TIDAK mencantumkan data pribadi pelanggan.
 
 #### Scenario: Identitas spesifikasi laptop ditampilkan
 - **WHEN** dokumen PDF digenerate
-- **THEN** tabel spesifikasi menampilkan Merek, Model, S/N, CPU, RAM, Storage, dan OS secara rapi dalam card bersudut lengkung khas modern UI.
+- **THEN** tabel spesifikasi menampilkan Merek, Model, S/N, CPU, RAM, Storage, OS, dan ringkasan Layar / Panel LCD secara rapi dalam card bersudut lengkung khas modern UI.
 
 ### Requirement: Tabel Pengujian Dua Kolom Ringkas
 Sistem SHALL menampilkan tabel hasil diagnosa hardware laptop dalam 2 kolom bersih: Kolom Komponen dan Kolom Keterangan, tanpa kolom status terpisah dan tanpa pengelompokan kategori yang rumit, menyajikan data presisi untuk seluruh komponen termasuk kecepatan transfer storage serta kesehatan riil dan siklus baterai.
@@ -84,3 +84,25 @@ Sistem SHALL mencetak "Belum diuji" pada baris benchmark bila benchmark belum di
 #### Scenario: GPU tidak mendukung benchmark
 - **WHEN** benchmark GPU dinonaktifkan karena OpenGL tidak memadai
 - **THEN** baris GPU berisi "Tidak tersedia" beserta alasan singkat, bukan "Belum diuji".
+
+### Requirement: Informasi Tipe Display dan Kode Panel di Laporan PDF
+Sistem SHALL menampilkan ringkasan tipe display (ukuran fisik, resolusi native beserta refresh rate, dan tipe koneksi) beserta PNP ID dan model atau part number EDID panel utama pada laporan PDF, atau fallback informatif bila data EDID tidak tersedia.
+
+#### Scenario: Laporan PDF memuat informasi panel LCD aktif
+- **WHEN** laporan PDF diekspor pada laptop dengan data EDID panel aktif terbaca
+- **THEN** dokumen PDF mencantumkan ukuran, resolusi native, serta PNP ID dan model/part EDID panel utama (misalnya `14.0" 1920x1200 @ 60Hz • LEN9125 / LEN140WUXGA`) tanpa menyertakan nomor seri monitor eksternal maupun data pribadi
+
+#### Scenario: Laporan PDF diekspor saat EDID tidak tersedia
+- **WHEN** laporan PDF diekspor pada perangkat atau lingkungan uji yang tidak menyediakan data EDID
+- **THEN** dokumen PDF tetap terbit tanpa error dengan menampilkan resolusi aktif atau keterangan fallback yang aman pada bagian layar
+
+### Requirement: Baris Jaringan
+Sistem SHALL mencetak baris "Jaringan" yang berisi status adapter Wi-Fi, Ethernet, dan Bluetooth, serta hasil uji koneksi terakhir (latensi, paket hilang, kesimpulan) bila uji sudah dijalankan.
+
+#### Scenario: Uji koneksi belum dijalankan
+- **WHEN** PDF diekspor tanpa uji koneksi pada sesi ini
+- **THEN** baris Jaringan memuat status adapter dan menulis hasil uji koneksi sebagai "Belum diuji"
+
+#### Scenario: Uji koneksi menemukan masalah
+- **WHEN** uji koneksi terakhir menyimpulkan router tidak tersambung ke internet
+- **THEN** baris Jaringan berstatus peringatan dan memuat kesimpulan tersebut

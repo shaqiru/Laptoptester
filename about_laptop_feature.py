@@ -34,6 +34,7 @@ except ImportError:
     wmi = None
 
 from fixnow.__version__ import __version__
+from fixnow.core.display import DisplayPanelInfo, format_display_copy_text, read_active_displays
 from fixnow.edition import CURRENT as EDITION
 from fixnow.sensors.hub import default_hub
 from fixnow.sensors.pdh import add_counter
@@ -585,6 +586,8 @@ class LaptopSpecCollector:
             "motherboard_manufacturer": "-",
             "motherboard_product": "-",
             "gpus": [],
+            "displays": [],
+            "display_mode": "-",
             "ram_modules": [],
             "storage_drives": [],
             "network_adapters": get_network_adapters_fast(),
@@ -692,6 +695,7 @@ class LaptopSpecCollector:
 
             # 6. Baca Registry GPU Display (Fast-path)
             disp_mode = get_primary_display_mode()
+            specs["display_mode"] = disp_mode
             try:
                 with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}") as dkey:
                     subkeys, _, _ = winreg.QueryInfoKey(dkey)
@@ -779,6 +783,7 @@ class LaptopSpecCollector:
             "motherboard_manufacturer": "Unknown",
             "motherboard_product": "Unknown",
             "gpus": [],
+            "displays": [],
             "ram_modules": [],
             "storage_drives": [],
             "status": "tier2_loaded"
@@ -864,6 +869,14 @@ class LaptopSpecCollector:
                 except Exception:
                     log.warning("LaptopSpecCollector.get_tier2_deep_specs gagal (4)", exc_info=True)
 
+                # 3. Display & Panel LCD (EDID + WMI root\wmi)
+                try:
+                    panels = read_active_displays()
+                    if panels:
+                        deep_data["displays"] = [p.to_dict() if hasattr(p, "to_dict") else dict(p) for p in panels]
+                except Exception:
+                    log.warning("LaptopSpecCollector.get_tier2_deep_specs gagal (display)", exc_info=True)
+
             finally:
                 pythoncom.CoUninitialize()
 
@@ -934,6 +947,19 @@ def generate_clipboard_text(specs: Dict[str, Any]) -> str:
     else:
         gpu_lines.append("  - Standar Windows Display Adapter")
 
+    displays = specs.get("displays", [])
+    display_lines = []
+    if displays:
+        for idx, d in enumerate(displays, 1):
+            panel = d if isinstance(d, DisplayPanelInfo) else DisplayPanelInfo.from_dict(d)
+            role = "Panel Internal" if panel.is_internal else "Monitor Eksternal"
+            model_txt = panel.model_display_text if panel.model_display_text != "-" else "-"
+            display_lines.append(f"  [{idx}] {role}: {panel.pnp_id} | {model_txt} | {panel.vendor_name}")
+            display_lines.append(f"      {panel.size_text} | {panel.resolution_text} | {panel.signal_text}")
+    else:
+        mode = specs.get("display_mode") or (gpus[0].get("resolution") if gpus else "-") or "-"
+        display_lines.append(f"  - Mode Layar Aktif: {mode} (EDID panel tidak terbaca)")
+
     disks = specs.get("storage_drives", [])
     disk_lines = []
     if disks:
@@ -974,6 +1000,9 @@ PROSESOR & MEMORI:
 
 KARTU GRAFIS (VGA / GPU):
 {chr(10).join(gpu_lines)}
+
+LAYAR & PANEL LCD:
+{chr(10).join(display_lines)}
 
 MEDIA PENYIMPANAN (STORAGE):
 {chr(10).join(disk_lines)}
@@ -1125,6 +1154,11 @@ class AboutLaptopTab(QWidget):
         self.gpu_section_container = QVBoxLayout()
         self.gpu_section_container.setSpacing(12)
         self.content_layout.addLayout(self.gpu_section_container)
+
+        # 3b. KARTU LAYAR & PANEL LCD
+        self.card_display = self.create_display_card()
+        self.content_layout.addWidget(self.card_display)
+        self.all_hig_cards.append(self.card_display)
 
         # 3. GRID KOMPONEN (CPU, RAM, STORAGE, OS & BIOS)
         self.grid_container = QGridLayout()
@@ -1463,6 +1497,59 @@ class AboutLaptopTab(QWidget):
             "lbl_display": lbl_display
         }
 
+    def create_display_card(self) -> QFrame:
+        """Kartu informasi tipe display dan identitas EDID panel LCD aktif."""
+        card = self._create_hig_card_frame("layar display lcd panel monitor edid pnp part number")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(8)
+
+        self.lbl_display_badge = QLabel("Memuat...")
+        self.lbl_display_badge.setStyleSheet(tq("""
+            background-color: $info_bg;
+            color: $primary;
+            border: 1px solid $blue_100;
+            border-radius: 6px;
+            padding: 3px 10px;
+            font-size: 11px;
+            font-weight: 700;
+        """))
+        self._add_section_header(layout, "LAYAR & PANEL LCD", trailing_badge=self.lbl_display_badge)
+
+        self.btn_copy_panel = QPushButton("Salin")
+        self.btn_copy_panel.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_copy_panel.setStyleSheet(tq("""
+            QPushButton {
+                background-color: $surface;
+                color: $slate_900;
+                border: 1px solid $border_strong;
+                border-radius: 6px;
+                padding: 3px 10px;
+                font-size: 11px;
+                font-weight: 600;
+            }
+            QPushButton:hover { background-color: $slate_100; border-color: $slate_400; }
+            QPushButton:pressed { background-color: $border; }
+        """))
+        self.btn_copy_panel.clicked.connect(self.copy_panel_identity)
+
+        self.lbl_disp_pnp = self._add_key_value_row(
+            layout, "ID Panel (PNP ID)", "Membaca EDID...", is_mono=True, trailing_widget=self.btn_copy_panel
+        )
+        self.lbl_disp_vendor = self._add_key_value_row(layout, "Pabrikan Panel", "-")
+        self.lbl_disp_model = self._add_key_value_row(layout, "Model / Part EDID", "-", is_mono=True)
+        self.lbl_disp_size = self._add_key_value_row(layout, "Ukuran & Rasio", "-")
+        self.lbl_disp_res = self._add_key_value_row(layout, "Resolusi Native", "-")
+        self.lbl_disp_signal = self._add_key_value_row(layout, "Sinyal & Kedalaman Warna", "-", is_last=True)
+
+        self.lbl_disp_extra = QLabel("")
+        self.lbl_disp_extra.setWordWrap(True)
+        self.lbl_disp_extra.setStyleSheet(tq("font-size: 11px; color: $idle; padding-top: 4px; background: transparent; border: none;"))
+        self.lbl_disp_extra.setVisible(False)
+        layout.addWidget(self.lbl_disp_extra)
+
+        return card
+
     # ------------------------------------------------------------------------
     # SPEC LOADING & REFRESH LOGIC (ULTRA-LIGHTWEIGHT & CACHED)
     # ------------------------------------------------------------------------
@@ -1587,8 +1674,77 @@ class AboutLaptopTab(QWidget):
         gpus = self.specs.get("gpus", [])
         self.update_gpu_card_widgets(gpus)
 
+        # 8. Update Kartu Layar & Panel LCD
+        self.update_display_card()
+
         if self.search_input.text().strip():
             self.filter_cards(self.search_input.text())
+
+    def update_display_card(self):
+        """Memperbarui kartu Layar & Panel LCD dari data EDID layar aktif (tanpa blokir UI)."""
+        displays = self.specs.get("displays", [])
+        status = self.specs.get("status", "")
+        fallback_mode = self.specs.get("display_mode") or "-"
+        if fallback_mode == "-":
+            gpus = self.specs.get("gpus", [])
+            if gpus:
+                fallback_mode = gpus[0].get("resolution", "-")
+
+        if not displays:
+            is_loading = status not in ("tier2_loaded", "fully_loaded")
+            self.lbl_display_badge.setText("Memuat..." if is_loading else "EDID Tidak Tersedia")
+            self.lbl_disp_pnp.setText("Membaca EDID..." if is_loading else "Tidak tersedia")
+            self.lbl_disp_vendor.setText("-")
+            self.lbl_disp_model.setText("Membaca EDID..." if is_loading else "Tidak terbaca")
+            self.lbl_disp_size.setText("-")
+            self.lbl_disp_res.setText(fallback_mode)
+            self.lbl_disp_signal.setText("-")
+            self.lbl_disp_extra.setVisible(False)
+            self.card_display.setProperty("search_text", f"layar display lcd panel monitor edid {fallback_mode}".lower())
+            return
+
+        panels = [d if isinstance(d, DisplayPanelInfo) else DisplayPanelInfo.from_dict(d) for d in displays]
+        primary = panels[0]
+        badge_label = primary.connection_type or ("Panel Internal" if primary.is_internal else "Layar Eksternal")
+        if primary.is_internal and "internal" not in badge_label.lower():
+            badge_label = f"Internal ({badge_label})"
+        elif not primary.is_internal and "eksternal" not in badge_label.lower():
+            badge_label = f"Eksternal ({badge_label})"
+
+        self.lbl_display_badge.setText(badge_label)
+        self.lbl_disp_pnp.setText(primary.pnp_id)
+        self.lbl_disp_vendor.setText(primary.vendor_name)
+        self.lbl_disp_model.setText(primary.model_display_text)
+        self.lbl_disp_size.setText(primary.size_text)
+        self.lbl_disp_res.setText(primary.resolution_text if primary.resolution_text != "-" else fallback_mode)
+        self.lbl_disp_signal.setText(primary.signal_text)
+
+        if len(panels) > 1:
+            extra_lines = []
+            for ext in panels[1:]:
+                role = "Internal" if ext.is_internal else "Eksternal"
+                ext_model = f" ({ext.panel_model})" if ext.panel_model else ""
+                extra_bits = [b for b in (ext.size_text if ext.size_text != "-" else "", ext.resolution_text if ext.resolution_text != "-" else "", ext.connection_type) if b]
+                extra_lines.append(f"[{role}] {ext.pnp_id}{ext_model} - {' | '.join(extra_bits)}")
+            self.lbl_disp_extra.setText("Layar aktif lain: " + "; ".join(extra_lines))
+            self.lbl_disp_extra.setVisible(True)
+        else:
+            self.lbl_disp_extra.setVisible(False)
+
+        search_tokens = " ".join(
+            f"{p.pnp_id} {p.vendor_name} {p.panel_model} {p.resolution_text} {p.connection_type}"
+            for p in panels
+        )
+        self.card_display.setProperty("search_text", f"layar display lcd panel monitor edid part {search_tokens}".lower())
+
+    def copy_panel_identity(self):
+        """Menyalin ringkasan ID dan model panel LCD ke clipboard."""
+        displays = self.specs.get("displays", [])
+        if not displays:
+            show_toast(self, "Identitas Panel LCD belum siap disalin", "warning")
+            return
+        panel_text = format_display_copy_text(displays[0])
+        self.copy_single_field(panel_text, "Identitas Panel LCD")
 
     def update_gpu_card_widgets(self, gpus: List[Dict[str, Any]]):
         """Memperbarui atau menginstansiasi kartu GPU sesuai jumlah adapter yang terdeteksi."""

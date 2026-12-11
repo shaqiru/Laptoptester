@@ -4,6 +4,7 @@ Menghasilkan dokumen resmi A4 "LAPORAN LAPTOP" berlogo FIXNOW.id Bandung
 dengan format ringkas 2-kolom, timestamp presisi jam:menit WIB, dan bukti visual.
 """
 
+import html
 import os
 import sys
 import base64
@@ -19,6 +20,7 @@ from PySide6.QtCore import Qt, QMarginsF, QTimer
 from PySide6.QtPrintSupport import QPrinter
 import logging
 
+from fixnow.core.display import format_display_summary, read_active_displays
 from fixnow.core.platform_info import clean_cpu_name, read_cpu_name  # noqa: F401 - clean_cpu_name dipakai uji
 from fixnow.sensors import wmi_pool
 from fixnow.sensors.battery import read_battery_wmi
@@ -248,6 +250,7 @@ def default_system_specs() -> dict:
         "cpu": read_cpu_name(),
         "ram": "-",
         "storage": "-",
+        "display": "-",
         "os": f"{platform.system()} {platform.release()} 64-bit"
     }
 
@@ -285,6 +288,21 @@ def collect_system_specs():
                     specs["storage"] = str(getattr(d, 'Model', 'Storage') or 'Storage')
         except Exception:
             log.warning("collect_system_specs gagal (2)", exc_info=True)
+
+    try:
+        displays = read_active_displays()
+    except Exception:
+        log.warning("collect_system_specs gagal (display)", exc_info=True)
+        displays = []
+    fallback_mode = ""
+    if not displays or all(getattr(d, "resolution_text", "-") == "-" for d in displays):
+        try:
+            from about_laptop_feature import get_primary_display_mode
+
+            fallback_mode = get_primary_display_mode()
+        except Exception:
+            log.debug("collect_system_specs: fallback display mode gagal", exc_info=True)
+    specs["display"] = format_display_summary(displays, fallback_mode=fallback_mode)
 
     return specs
 
@@ -696,6 +714,10 @@ def generate_report_html(
       <td class="spec-k">Sistem Operasi:</td>
       <td class="spec-v">{specs.get('os', '-')}</td>
     </tr>
+    <tr>
+      <td class="spec-k">Layar / Panel:</td>
+      <td class="spec-v" colspan="3">{html.escape(str(specs.get('display') or '-'))}</td>
+    </tr>
   </table>
 </div>
 
@@ -1066,9 +1088,11 @@ class DiagnosticReportExportDialog(QDialog):
             })
 
         # 5. Layar LCD
+        disp_summary = str(self.specs.get("display") or "").strip()
+        disp_line = f"<br>&bull; Tipe Panel: <b>{html.escape(disp_summary)}</b>" if disp_summary and disp_summary != "-" else ""
         items.append({
             "component": "Panel Layar (LCD)",
-            "description": "<span class='tag-success'>Panel Layar Bersih & Normal</span><br>Bebas dead pixel, whitespot, dan garis horizontal."
+            "description": f"<span class='tag-success'>Panel Layar Bersih & Normal</span>{disp_line}<br>Bebas dead pixel, whitespot, dan garis horizontal."
         })
 
         # 6. Speaker Stereo & Audio Driver

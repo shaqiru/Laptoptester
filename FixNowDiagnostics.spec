@@ -46,6 +46,7 @@ a = Analysis(
         "crash_analyzer_feature",
         "windows_update_feature",
         "network_feature",
+        "fixnow.core.display",
         "fixnow.core.wlan",
         "fixnow.core.netprobe",
         "experimental_thermal",

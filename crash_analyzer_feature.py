@@ -4,6 +4,7 @@ Modul analisis crash dump Windows, decoding minidump biner, korelasi Event Log,
 database heuristik BugCheck BSOD berbahasa Indonesia, dan simulator pengujian crash.
 """
 
+from html import escape as html_escape
 import os
 import sys
 import time
@@ -29,7 +30,13 @@ from PySide6.QtWidgets import (
 )
 import logging
 
-from fixnow.core.elevation import Availability, is_admin
+from fixnow.core.elevation import (
+    SE_ERR_ACCESSDENIED,
+    SHELLEXECUTE_SUCCESS_MIN,
+    Availability,
+    is_admin,
+    run_elevated,
+)
 from fixnow.edition import CURRENT as EDITION
 from fixnow.ui.admin_banner import AdminNeededBanner
 from fixnow.ui.theme import tq
@@ -67,6 +74,20 @@ class BugCheckDatabase:
     ke penjelasan teknis dan rekomendasi perbaikan dalam Bahasa Indonesia.
     """
 
+    # Kode BugCheck yang secara langsung mengindikasikan masalah RAM / manajemen memori fisik.
+    RAM_RELATED_BUGCHECKS = frozenset({
+        0x0000000A,  # IRQL_NOT_LESS_OR_EQUAL
+        0x0000001A,  # MEMORY_MANAGEMENT
+        0x0000004E,  # PFN_LIST_CORRUPT
+        0x00000050,  # PAGE_FAULT_IN_NONPAGED_AREA
+        0x0000007F,  # UNEXPECTED_KERNEL_MODE_TRAP
+        0x000000C2,  # BAD_POOL_CALLER
+        0x000000C5,  # DRIVER_CORRUPTED_EXPOOL
+        0x00000109,  # CRITICAL_STRUCTURE_CORRUPTION
+        0x00000124,  # WHEA_UNCORRECTABLE_ERROR
+        0x0000012B,  # FAULTY_HARDWARE_CORRUPTED_PAGE
+    })
+
     BUGCHECK_CODES: Dict[int, Dict[str, Any]] = {
         0x0000000A: {
             "name": "IRQL_NOT_LESS_OR_EQUAL",
@@ -80,7 +101,7 @@ class BugCheckDatabase:
             ),
             "recommendations": [
                 "Periksa modul driver (.sys) yang dilaporkan dalam dump crash.",
-                "Uji kestabilan memori dengan Windows Memory Diagnostic atau MemTest86.",
+                "Uji kestabilan memori dengan Windows Memory Diagnostic (mdsched.exe) atau MemTest86.",
                 "Nonaktifkan profil XMP/DOCP/EXPO sementara jika RAM dioverclock.",
                 "Jalankan 'sfc /scannow' dan 'DISM /Online /Cleanup-Image /RestoreHealth'."
             ]
@@ -96,7 +117,7 @@ class BugCheckDatabase:
             ),
             "recommendations": [
                 "Lepas dan bersihkan pin emas modul RAM menggunakan karet penghapus pensil halus.",
-                "Jalankan pengujian RAM per slot/keping secara bergantian untuk mengisolasi keping yang rusak.",
+                "Jalankan Windows Memory Diagnostic (mdsched.exe) per slot/keping secara bergantian untuk mengisolasi keping yang rusak.",
                 "Periksa apakah kapasitas paging file dikelola otomatis oleh sistem (System Managed).",
                 "Periksa kesehatan SSD/HDD penyimpanan tempat berkas pagefile.sys berada."
             ]
@@ -152,7 +173,7 @@ class BugCheckDatabase:
                 "Kerap dipicu oleh kegagalan hardware RAM fisik, cache L2/L3 CPU, atau driver antivirus/VPN."
             ),
             "recommendations": [
-                "Lakukan pengujian modul RAM dengan MemTest86 minimal 2 pass.",
+                "Lakukan pengujian modul RAM dengan Windows Memory Diagnostic (mdsched.exe) atau MemTest86 minimal 2 pass.",
                 "Jika baru menambah modul RAM, pastikan timing, latensi, dan voltase cocok.",
                 "Uninstall sementara software antivirus pihak ketiga atau driver virtual network adapter."
             ]
@@ -756,10 +777,19 @@ class BugCheckDatabase:
         """
         info = cls.get_bugcheck_info(bugcheck_code)
         driver_info = cls.lookup_driver(driver_name) if driver_name else None
+        norm_code = int(info.get("code_int", 0))
 
         # Evaluasi kecurigaan hardware
         hw_suspect = info.get("hardware_suspect", "Sedang")
         category = info.get("category", "Kernel / Driver")
+
+        # Indikasi keterkaitan RAM / memori fisik untuk kontekstualisasi uji mdsched.exe
+        category_lower = category.lower()
+        ram_related = (
+            norm_code in cls.RAM_RELATED_BUGCHECKS
+            or "ram" in category_lower
+            or "memori" in category_lower
+        )
 
         # Jika driver diketahui berasal dari GPU, sesuaikan kesimpulan
         if driver_info and "GPU" in driver_info.get("category", ""):
@@ -772,6 +802,13 @@ class BugCheckDatabase:
         if driver_info and driver_info.get("advice"):
             if driver_info["advice"] not in recommendations:
                 recommendations.insert(0, driver_info["advice"])
+
+        if ram_related and not any("mdsched" in str(rec).lower() for rec in recommendations):
+            recommendations.insert(
+                0,
+                "Jalankan Windows Memory Diagnostic (mdsched.exe) melalui tombol 'Uji RAM (mdsched.exe)' "
+                "di tab Crash Analyzer, lalu periksa hasil MemoryDiagnostics-Results setelah Windows menyala kembali."
+            )
 
         # Parameter string
         param_strs = []
@@ -794,6 +831,7 @@ class BugCheckDatabase:
             "bugcheck_name": info["name"],
             "category": category,
             "hardware_suspect": hw_suspect,
+            "ram_related": ram_related,
             "faulting_driver": driver_info["filename"] if driver_info else (driver_name or "Tidak Diketahui"),
             "driver_info": driver_info,
             "description": info["description"],
@@ -816,6 +854,15 @@ class MinidumpDecoder:
     STREAM_MODULE_LIST = 4
     STREAM_EXCEPTION = 6
     STREAM_SYSTEM_INFO = 7
+
+    MEMORY_DIAG_PROVIDER = "Microsoft-Windows-MemoryDiagnostics-Results"
+
+    MEMORY_DIAG_STATUS_LABELS: Dict[str, str] = {
+        "passed": "Lolos",
+        "error_detected": "Terdeteksi Error",
+        "not_run": "Belum Pernah Dijalankan",
+        "unavailable": "Tidak Terbaca",
+    }
 
     @staticmethod
     def get_crash_control_status() -> Dict[str, Any]:
@@ -1339,6 +1386,209 @@ $list | ConvertTo-Json -Compress
         return events
 
     @classmethod
+    def read_memory_diagnostics_results(cls, max_events: int = 5) -> Dict[str, Any]:
+        """
+        Membaca hasil Windows Memory Diagnostic (`mdsched.exe`) dari System Event Log
+        provider `Microsoft-Windows-MemoryDiagnostics-Results`.
+
+        Mengembalikan dict terstandar dengan kunci `status` (`passed`, `error_detected`,
+        `not_run`, `unavailable`), `timestamp`, `event_id`, `summary`, dan `raw_message`.
+        """
+        result: Dict[str, Any] = {
+            "status": "not_run",
+            "timestamp": None,
+            "event_id": None,
+            "summary": (
+                "Windows Memory Diagnostic (mdsched.exe) belum pernah dijalankan "
+                "atau riwayatnya tidak tersedia."
+            ),
+            "raw_message": "",
+        }
+
+        ps_script = f"""
+$events = Get-WinEvent -FilterHashtable @{{LogName='System'; ProviderName='{cls.MEMORY_DIAG_PROVIDER}'}} -MaxEvents {max_events} -ErrorAction SilentlyContinue
+$list = @()
+foreach ($e in $events) {{
+    $list += [PSCustomObject]@{{
+        TimeCreated = $e.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')
+        Id = $e.Id
+        ProviderName = $e.ProviderName
+        Level = $e.Level
+        LevelDisplayName = $e.LevelDisplayName
+        Message = $e.Message
+    }}
+}}
+$list | ConvertTo-Json -Compress
+"""
+        try:
+            encoded_bytes = ps_script.encode("utf-16le")
+            encoded_str = base64.b64encode(encoded_bytes).decode("ascii")
+
+            proc = subprocess.run(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded_str],
+                capture_output=True,
+                text=True,
+                timeout=8,
+                creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+            )
+
+            stdout = proc.stdout.strip()
+            if not stdout:
+                if proc.returncode not in (0, None):
+                    result["status"] = "unavailable"
+                    result["summary"] = (
+                        "Status Windows Memory Diagnostic tidak dapat dibaca dari Event Log "
+                        "pada saat ini (butuh akses Event Log atau PowerShell)."
+                    )
+                return result
+
+            import json
+            raw_data = json.loads(stdout)
+            raw_list = raw_data if isinstance(raw_data, list) else [raw_data]
+
+            # Get-WinEvent mengembalikan entri terbaru lebih dahulu; lewati event data biner mentah (2001).
+            fallback_classified: Optional[Dict[str, Any]] = None
+            for item in raw_list:
+                if not item:
+                    continue
+                classified = cls.classify_memory_diagnostics_result(item)
+                if classified["event_id"] == 2001:
+                    if fallback_classified is None:
+                        fallback_classified = classified
+                    continue
+                return classified
+            return fallback_classified or result
+        except Exception:
+            log.warning("MinidumpDecoder.read_memory_diagnostics_results gagal", exc_info=True)
+            result["status"] = "unavailable"
+            result["summary"] = (
+                "Status Windows Memory Diagnostic tidak dapat dibaca dari Event Log "
+                "pada saat ini (butuh akses Event Log atau PowerShell)."
+            )
+            return result
+
+    @classmethod
+    def classify_memory_diagnostics_result(cls, event: Dict[str, Any]) -> Dict[str, Any]:
+        """Mengklasifikasikan satu entri Event Log `MemoryDiagnostics-Results` ke status terstandar."""
+        try:
+            event_id = int(event.get("Id") or event.get("event_id") or 0)
+        except (TypeError, ValueError):
+            event_id = 0
+
+        timestamp = event.get("TimeCreated") or event.get("timestamp") or None
+        message = str(event.get("Message") or event.get("raw_message") or "")
+        level = event.get("Level")
+        message_lower = message.lower()
+
+        negative_markers = (
+            "no errors", "no error", "without errors", "no problems",
+            "tidak ada kesalahan", "tidak ditemukan kesalahan", "tidak ada masalah",
+        )
+        positive_markers = (
+            "detected hardware problems", "hardware problems were detected",
+            "hardware problems detected", "detected errors", "errors were detected",
+            "error was detected", "mendeteksi kesalahan", "kesalahan perangkat keras",
+            "masalah perangkat keras",
+        )
+
+        has_negative = any(marker in message_lower for marker in negative_markers)
+        has_positive = any(marker in message_lower for marker in positive_markers)
+
+        # Event ID resmi menentukan hasil; teks pesan (bisa terlokalisasi, mis. "tidak mendeteksi
+        # kesalahan") dan Level (0 = LogAlways, bukan error) hanya dipakai untuk event yang tidak dikenal.
+        if event_id in (1102, 1202):
+            status = "error_detected"
+        elif event_id in (1101, 1201):
+            status = "passed"
+        elif event_id in (1103, 1104):
+            status = "unavailable"
+        elif has_positive and not has_negative:
+            status = "error_detected"
+        elif isinstance(level, int) and level in (1, 2):
+            status = "error_detected"
+        elif has_negative:
+            status = "passed"
+        else:
+            status = "unavailable"
+
+        time_label = timestamp or "waktu tidak diketahui"
+        if status == "passed":
+            summary = f"Windows Memory Diagnostic terakhir LOLOS (tidak ada error) pada {time_label}."
+        elif status == "error_detected":
+            summary = (
+                f"PERINGATAN: Windows Memory Diagnostic mendeteksi kerusakan hardware memori pada {time_label}. "
+                "Isolasi lalu ganti keping RAM yang bermasalah."
+            )
+        elif event_id == 1103:
+            summary = f"Windows Memory Diagnostic dibatalkan sebelum selesai pada {time_label}."
+        elif event_id == 1104:
+            summary = f"Windows Memory Diagnostic tidak dapat menyelesaikan pengujian pada {time_label}."
+        else:
+            summary = (
+                "Entri Windows Memory Diagnostic ditemukan, tetapi hasilnya tidak dapat "
+                "diklasifikasikan sebagai lolos atau error."
+            )
+
+        return {
+            "status": status,
+            "timestamp": timestamp,
+            "event_id": event_id or None,
+            "summary": summary,
+            "raw_message": message,
+        }
+
+    @staticmethod
+    def resolve_memory_diagnostic_path() -> str:
+        """Mengembalikan path `mdsched.exe` bawaan Windows (fallback ke nama perintah)."""
+        system_root = os.environ.get("SystemRoot") or os.environ.get("windir") or r"C:\Windows"
+        candidate = os.path.join(system_root, "System32", "mdsched.exe")
+        return candidate if os.path.exists(candidate) else "mdsched.exe"
+
+    @classmethod
+    def launch_memory_diagnostic(cls) -> Dict[str, Any]:
+        """
+        Meluncurkan Windows Memory Diagnostic (`mdsched.exe`) secara non-blocking
+        agar UI tidak membeku menunggu dialog Windows.
+        """
+        if sys.platform != "win32":
+            return {
+                "status": "error",
+                "message": "Windows Memory Diagnostic hanya tersedia pada sistem operasi Windows."
+            }
+
+        try:
+            exe_path = cls.resolve_memory_diagnostic_path()
+            if is_admin():
+                subprocess.Popen([exe_path])
+            else:
+                # mdsched.exe ber-manifest requireAdministrator: CreateProcess dari proses non-admin
+                # gagal dengan WinError 740, jadi minta elevasi lewat UAC.
+                rc = run_elevated(exe_path)
+                if rc < SHELLEXECUTE_SUCCESS_MIN:
+                    if rc == SE_ERR_ACCESSDENIED:
+                        return {
+                            "status": "cancelled",
+                            "message": "Izin Administrator (UAC) ditolak; Windows Memory Diagnostic tidak dijalankan.",
+                        }
+                    return {
+                        "status": "error",
+                        "message": f"Gagal meluncurkan mdsched.exe (kode ShellExecute {rc}).",
+                    }
+            return {
+                "status": "launched",
+                "message": (
+                    "Windows Memory Diagnostic diluncurkan. Pilih jadwal restart pada dialog Windows, "
+                    "lalu baca hasilnya di tab Crash Analyzer setelah masuk Windows kembali."
+                )
+            }
+        except OSError as exc:
+            log.warning("MinidumpDecoder.launch_memory_diagnostic gagal", exc_info=True)
+            return {
+                "status": "error",
+                "message": f"Gagal meluncurkan mdsched.exe: {exc}"
+            }
+
+    @classmethod
     def get_all_crashes(cls, minidump_dir: Optional[str] = None, max_events: int = 15) -> List[Dict[str, Any]]:
         """
         Menggabungkan berkas minidump biner (.dmp) dan rekaman Event Log Windows
@@ -1530,8 +1780,8 @@ class CrashSimulator:
 
 
 class CrashScanWorker(QThread):
-    """Worker thread untuk memindai berkas minidump dan Event Log secara asinkron."""
-    finished_signal = Signal(list, dict)
+    """Worker thread untuk memindai berkas minidump, Event Log, dan hasil Memory Diagnostic secara asinkron."""
+    finished_signal = Signal(list, dict, dict)
 
     def __init__(self, minidump_dir: Optional[str] = None):
         super().__init__()
@@ -1540,7 +1790,8 @@ class CrashScanWorker(QThread):
     def run(self):
         records = MinidumpDecoder.get_all_crashes(self.minidump_dir)
         status = MinidumpDecoder.get_crash_control_status()
-        self.finished_signal.emit(records, status)
+        memory_diag = MinidumpDecoder.read_memory_diagnostics_results()
+        self.finished_signal.emit(records, status, memory_diag)
 
 
 class CrashAnalyzerTab(QWidget):
@@ -1555,6 +1806,16 @@ class CrashAnalyzerTab(QWidget):
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.crash_records: List[Dict[str, Any]] = []
+        self.memory_diag_result: Dict[str, Any] = {
+            "status": "not_run",
+            "timestamp": None,
+            "event_id": None,
+            "summary": (
+                "Windows Memory Diagnostic (mdsched.exe) belum pernah dijalankan "
+                "atau riwayatnya belum diperiksa. Tekan 'Scan & Analisis Dump'."
+            ),
+            "raw_message": "",
+        }
         self.scan_worker: Optional[CrashScanWorker] = None
         self.init_ui()
         self.refresh_dump_status()
@@ -1667,6 +1928,12 @@ class CrashAnalyzerTab(QWidget):
 
         status_layout.addLayout(info_row)
 
+        # Status hasil Windows Memory Diagnostic terakhir (mdsched.exe)
+        self.lbl_memory_diag = QLabel("Status Uji RAM: belum diperiksa.")
+        self.lbl_memory_diag.setWordWrap(True)
+        self.lbl_memory_diag.setStyleSheet(tq("font-size: 11px; font-weight: 600; color: $slate_600;"))
+        status_layout.addWidget(self.lbl_memory_diag)
+
         # Baris Tombol Aksi
         btn_row = QHBoxLayout()
         btn_row.setSpacing(10)
@@ -1707,6 +1974,27 @@ class CrashAnalyzerTab(QWidget):
         """))
         self.btn_enable_dump.clicked.connect(self.on_enable_minidump_clicked)
         btn_row.addWidget(self.btn_enable_dump)
+
+        self.btn_run_memory_diag = QPushButton("Uji RAM (mdsched.exe)")
+        self.btn_run_memory_diag.setProperty("class", "SecondaryBtn")
+        self.btn_run_memory_diag.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_run_memory_diag.setToolTip(
+            "Meluncurkan Windows Memory Diagnostic (mdsched.exe) yang berjalan sebelum Windows menyala."
+        )
+        self.btn_run_memory_diag.setStyleSheet(tq("""
+            QPushButton {
+                background-color: $surface;
+                color: $slate_900;
+                border: 1px solid $border_strong;
+                border-radius: 6px;
+                padding: 8px 14px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            QPushButton:hover { background-color: $idle_bg; border-color: $slate_400; }
+        """))
+        self.btn_run_memory_diag.clicked.connect(self.on_run_memory_diag_clicked)
+        btn_row.addWidget(self.btn_run_memory_diag)
 
         btn_row.addStretch()
 
@@ -1893,10 +2181,31 @@ class CrashAnalyzerTab(QWidget):
             self.lbl_status_desc.setText(f"Folder Minidump Belum Ada ({minidump_dir})")
             self.lbl_dir_info.setText("Sistem belum pernah membuat berkas crash dump pertama.")
 
+        self.update_memory_diag_display()
+
     def availability(self) -> Availability:
         """Dump yang tidak terbaca akun ini (tanpa Administrator) ditandai butuh admin; modul tetap berfungsi."""
         denied = not is_admin() and bool(MinidumpDecoder.get_crash_control_status().get("access_denied"))
         return Availability(needs_admin=denied, reason="Berkas dump butuh hak Administrator" if denied else "")
+
+    def update_memory_diag_display(self, diag: Optional[Dict[str, Any]] = None) -> None:
+        """Memperbarui label status hasil Windows Memory Diagnostic (mdsched.exe) terakhir."""
+        if diag is not None:
+            self.memory_diag_result = diag
+
+        info = self.memory_diag_result or {}
+        status = str(info.get("status") or "not_run")
+        summary = str(info.get("summary") or "Status Windows Memory Diagnostic belum tersedia.")
+        label = MinidumpDecoder.MEMORY_DIAG_STATUS_LABELS.get(status, "Tidak Diketahui")
+        color = {
+            "passed": "$emerald_600",
+            "error_detected": "$danger",
+            "not_run": "$slate_600",
+            "unavailable": "$warning",
+        }.get(status, "$slate_600")
+
+        self.lbl_memory_diag.setText(f"Status Uji RAM Terakhir: {label} — {summary}")
+        self.lbl_memory_diag.setStyleSheet(tq(f"font-size: 11px; font-weight: 700; color: {color};"))
 
     def start_scan(self) -> None:
         """Memulai proses pemindaian berkas minidump dan Event Log secara asinkron."""
@@ -1908,14 +2217,20 @@ class CrashAnalyzerTab(QWidget):
         self.scan_worker.finished_signal.connect(self.on_scan_finished)
         self.scan_worker.start()
 
-    def on_scan_finished(self, records: List[Dict[str, Any]], status: Dict[str, Any]) -> None:
-        """Dipanggil setelah worker selesai membaca dump dan event log."""
+    def on_scan_finished(
+        self,
+        records: List[Dict[str, Any]],
+        status: Dict[str, Any],
+        memory_diag: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Dipanggil setelah worker selesai membaca dump, event log, dan hasil Memory Diagnostic."""
         self.btn_scan.setEnabled(True)
         self.btn_scan.setText("🔍 Scan && Analisis Dump")
         self.progress_bar.hide()
 
         self.crash_records = records
         self.refresh_dump_status()
+        self.update_memory_diag_display(memory_diag)
         self.populate_table(records)
 
     def populate_table(self, records: List[Dict[str, Any]]) -> None:
@@ -2020,6 +2335,24 @@ class CrashAnalyzerTab(QWidget):
             </div>
             """)
 
+        if analysis.get("ram_related"):
+            diag = self.memory_diag_result or {}
+            diag_status = str(diag.get("status") or "not_run")
+            diag_summary = html_escape(str(diag.get("summary") or "Status Windows Memory Diagnostic belum tersedia."))
+            if diag_status == "error_detected":
+                bg, border, title_color = "$danger_bg", "$danger", "$danger"
+            elif diag_status == "passed":
+                bg, border, title_color = "$emerald_50", "$emerald_600", "$emerald_800"
+            else:
+                bg, border, title_color = "$warning_bg", "$warning", "$amber_800"
+            html += tq(f"""
+            <div style='background-color: {bg}; border-left: 3px solid {border}; padding: 8px 10px; margin-bottom: 8px; border-radius: 4px;'>
+                <b style='color: {title_color};'>Konteks Uji RAM Fisik (Windows Memory Diagnostic):</b><br>
+                <span style='color: $slate_700;'>{diag_summary}</span><br>
+                <span style='color: $slate_600; font-size: 11px;'>Jalankan tombol "Uji RAM (mdsched.exe)" untuk menguji RAM di luar Windows, lalu pindai ulang setelah restart.</span>
+            </div>
+            """)
+
         html += tq(f"""
             <div style='margin-bottom: 8px;'>
                 <b style='color: $slate_900;'>Penjelasan Masalah:</b><br>
@@ -2058,6 +2391,33 @@ class CrashAnalyzerTab(QWidget):
                 "Pastikan FixNow dijalankan dengan hak akses Administrator (Run as Administrator)."
             )
         self.refresh_dump_status()
+
+    def on_run_memory_diag_clicked(self) -> None:
+        """Meluncurkan Windows Memory Diagnostic (mdsched.exe) setelah konfirmasi teknisi."""
+        reply = QMessageBox.warning(
+            self,
+            "Konfirmasi Uji RAM (mdsched.exe)",
+            "Windows Memory Diagnostic (mdsched.exe) akan dijalankan.\n\n"
+            "Pengujian RAM berjalan di luar Windows (pre-boot) setelah restart, sehingga semua "
+            "pekerjaan yang belum disimpan akan hilang bila memilih restart sekarang.\n\n"
+            "Pada dialog Windows, pilih 'Restart now and check for problems' atau "
+            "'Check for problems the next time I start my computer'. Hasilnya dapat dibaca kembali "
+            "di tab Crash Analyzer setelah masuk Windows.\n\n"
+            "Lanjutkan meluncurkan Windows Memory Diagnostic?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        result = MinidumpDecoder.launch_memory_diagnostic()
+        if result.get("status") == "error":
+            QMessageBox.critical(
+                self,
+                "Uji RAM Gagal Diluncurkan",
+                f"{result.get('message', 'Gagal meluncurkan mdsched.exe.')}\n"
+                "Jalankan FixNow sebagai Administrator atau buka mdsched.exe secara manual."
+            )
 
     def on_simulate_crash_clicked(self) -> None:
         """
