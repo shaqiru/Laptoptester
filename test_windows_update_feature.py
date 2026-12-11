@@ -248,5 +248,5 @@ def test_windows_update_nav_hidden_in_publik(qtbot):
         qtbot.addWidget(win)
         assert win.tab_windows_update is None
         assert win.nav_buttons[11].isHidden()
-        assert win.stack.count() == 13
+        assert win.stack.count() == main.TAB_COUNT
         win.close()

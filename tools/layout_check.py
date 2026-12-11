@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCREEN = (1366, 768)
 TASKBAR = 40  # px fisik
 
-TAB_SLUGS = ["keyboard", "speaker", "lcd", "webcam", "mic", "battery", "thermal", "gpu", "storage", "endurance", "crash", "winupdate", "about"]
+TAB_SLUGS = ["keyboard", "speaker", "lcd", "webcam", "mic", "battery", "thermal", "gpu", "storage", "endurance", "crash", "winupdate", "about", "driver", "network", "ports"]
 
 
 def _inspect(app, win, tab_index):

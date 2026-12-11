@@ -476,7 +476,7 @@ class _FakeWmi:
     def Win32_SoundDevice(self):
         return [_Dev(Name="Realtek Audio", ConfigManagerErrorCode=0)]
 
-    def Win32_PnPEntity(self):
+    def Win32_PnPEntity(self, fields=()):
         return self._cams
 
 

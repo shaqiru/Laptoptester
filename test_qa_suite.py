@@ -197,18 +197,18 @@ class TestStabilityQA(unittest.TestCase):
         win = main.MainWindow()
         self.assertIsNotNone(win)
 
-        # Verifikasi jumlah tab dan tombol navigasi (13 tab termasuk About Laptop)
-        self.assertEqual(win.stack.count(), 13, "MainWindow harus memuat tepat 13 tab")
-        self.assertEqual(len(win.nav_buttons), 13, "MainWindow harus memuat tepat 13 tombol navigasi di sidebar")
+        # Verifikasi jumlah tab dan tombol navigasi (16 tab termasuk About Laptop dan tiga tab di indeks 13-15)
+        self.assertEqual(win.stack.count(), main.TAB_COUNT, "MainWindow harus memuat tepat 16 tab")
+        self.assertEqual(len(win.nav_buttons), main.TAB_COUNT, "Setiap tab harus punya satu tombol navigasi")
 
-        # Uji peralihan ke setiap tab dari 0 sampai 12
-        for idx in range(13):
+        # Uji peralihan ke setiap tab dari 0 sampai indeks terakhir
+        for idx in range(main.TAB_COUNT):
             win.switch_tab(idx)
             self.assertEqual(win.stack.currentIndex(), idx)
             self.assertTrue(win.nav_buttons[idx].isChecked())
 
-        # Uji peralihan terbalik dari 12 ke 0
-        for idx in reversed(range(13)):
+        # Uji peralihan terbalik dari indeks terakhir ke 0
+        for idx in reversed(range(main.TAB_COUNT)):
             win.switch_tab(idx)
             self.assertEqual(win.stack.currentIndex(), idx)
             self.assertTrue(win.nav_buttons[idx].isChecked())

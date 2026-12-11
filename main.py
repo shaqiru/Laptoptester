@@ -325,8 +325,18 @@ def get_system_specs():
     }
 
 
+# Indeks stack tab yang ditambahkan setelah About Laptop (12). Indeks lama tidak boleh bergeser:
+# uji dan tools/parity_probe.py memakai 0-12 secara langsung.
+TAB_DRIVER = 13
+TAB_NETWORK = 14
+TAB_PORTS = 15
+TAB_COUNT = 16
+
 # Lucide-style Modern Vector Outline Icons for Navigation
 NAV_ICONS_SVG = {
+    TAB_DRIVER: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',  # Driver & Perangkat (chip)
+    TAB_NETWORK: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>',  # Jaringan (wifi)
+    TAB_PORTS: '<circle cx="10" cy="7" r="1"/><circle cx="4" cy="20" r="1"/><path d="M4.7 19.3 19 5"/><path d="m21 3-3 1 2 2Z"/><path d="M9.26 7.68 5 12l2 5"/><path d="m10 14 5 2 3.5-3.5"/><path d="m18 12 1-1 1 1-1 1Z"/>',  # Uji Port (usb)
     0: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/>', # Keyboard
     1: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>', # Speaker
     2: '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>', # LCD
@@ -6278,6 +6288,9 @@ from endurance_feature import EnduranceTestTab
 from crash_analyzer_feature import CrashAnalyzerTab
 from windows_update_feature import WindowsUpdateTab
 from about_laptop_feature import AboutLaptopTab
+from driver_feature import DriverDeviceTab
+from network_feature import NetworkTab
+from port_test_feature import PortTestTab
 
 
 # ============================================================================
@@ -6381,8 +6394,9 @@ class MainWindow(QMainWindow):
         side_layout.addLayout(brand_row)
         side_layout.addSpacing(12)
 
-        # Nav Buttons (8 Main Diagnostic Categories with Outline SVG Icons + Beta Features)
-        self.nav_buttons = []
+        # Tombol navigasi modul. Urutan di sidebar bebas, tetapi `nav_buttons[i]` harus sejajar dengan indeks
+        # stack i (switch_tab). Tab baru ditambah di indeks belakang agar indeks lama tidak bergeser.
+        nav_buttons_by_index = {}
         nav_items = [
             ("Keyboard Tester", 0),
             ("Speaker Tester", 1),
@@ -6395,8 +6409,27 @@ class MainWindow(QMainWindow):
             ("Storage Diagnostic", 8),
             ("TEST 24 JAM", 9),
             ("Crash Analyzer", 10),
+            ("Driver && Perangkat", TAB_DRIVER),
+            ("Jaringan", TAB_NETWORK),
+            ("Uji Port", TAB_PORTS),
             ("Windows Update", 11),
         ]
+
+        # Daftar modul dapat digulir: 15 modul tidak muat di tinggi jendela minimum.
+        nav_container = QWidget()
+        nav_container.setObjectName("NavContainer")
+        nav_container.setStyleSheet("#NavContainer { background: transparent; }")
+        nav_list = QVBoxLayout(nav_container)
+        nav_list.setContentsMargins(0, 0, 0, 0)
+        nav_list.setSpacing(side_layout.spacing())
+        nav_scroll = QScrollArea()
+        nav_scroll.setObjectName("NavScroll")
+        nav_scroll.setWidgetResizable(True)
+        nav_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        nav_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        nav_scroll.setStyleSheet("QScrollArea#NavScroll { background: transparent; border: none; }")
+        nav_scroll.viewport().setAutoFillBackground(False)
+        nav_scroll.setWidget(nav_container)
 
         for text, index in nav_items:
             btn = QPushButton(f"  {text}")
@@ -6410,10 +6443,11 @@ class MainWindow(QMainWindow):
             # Tombol tetap ada di daftar agar indeks nav_buttons sejajar dengan indeks stack.
             if index == 11 and not EDITION.is_teknisi:
                 btn.setVisible(False)
-            side_layout.addWidget(btn)
-            self.nav_buttons.append(btn)
+            nav_list.addWidget(btn)
+            nav_buttons_by_index[index] = btn
 
-        side_layout.addStretch()
+        nav_list.addStretch()
+        side_layout.addWidget(nav_scroll, 1)
 
         # Thin divider line before permanent About Laptop tab
         nav_sep = QFrame()
@@ -6430,7 +6464,8 @@ class MainWindow(QMainWindow):
             btn_about_laptop.setIconSize(QSize(18, 18))
         btn_about_laptop.clicked.connect(lambda checked, idx=12: self.switch_tab(idx))
         side_layout.addWidget(btn_about_laptop)
-        self.nav_buttons.append(btn_about_laptop)
+        nav_buttons_by_index[12] = btn_about_laptop
+        self.nav_buttons = [nav_buttons_by_index[i] for i in range(len(nav_buttons_by_index))]
 
         # Sidebar Footer
         lbl_ver = QLabel(f"FixNow v{__version__} Enterprise\nJl. Cikutra 290 Bandung")
@@ -6486,6 +6521,14 @@ class MainWindow(QMainWindow):
         # Edisi Publik: penampung kosong agar indeks About Laptop tetap 12
         self.stack.addWidget(self._scrollable(self.tab_windows_update) if self.tab_windows_update else QWidget())
         self.stack.addWidget(self._scrollable(self.tab_about_laptop))
+        # Indeks 13-15 (TAB_DRIVER, TAB_NETWORK, TAB_PORTS): urutan addWidget harus sama dengan konstanta.
+        self.tab_driver = DriverDeviceTab(sensor_hub=self.hub)
+        self.tab_network = NetworkTab(sensor_hub=self.hub)
+        self.tab_ports = PortTestTab(sound_engine=getattr(self.tab_speaker, 'sound_engine', None))
+        self.stack.addWidget(self._scrollable(self.tab_driver))
+        self.stack.addWidget(self._scrollable(self.tab_network))
+        self.stack.addWidget(self._scrollable(self.tab_ports))
+        assert self.stack.count() == TAB_COUNT == len(self.nav_buttons)
 
         right_layout.addWidget(self.stack)
         main_layout.addWidget(right_panel)
@@ -6513,6 +6556,10 @@ class MainWindow(QMainWindow):
             self.tab_endurance.pause_view()
         elif hasattr(self, 'tab_endurance') and index == 9:
             self.tab_endurance.resume_view()
+        if self.stack.currentIndex() == TAB_NETWORK and index != TAB_NETWORK:
+            self.tab_network.stop_test()
+        if self.stack.currentIndex() == TAB_PORTS and index != TAB_PORTS:
+            self.tab_ports.stop_monitoring()
 
         self.stack.setCurrentIndex(index)
         for i, btn in enumerate(self.nav_buttons):
@@ -6585,6 +6632,10 @@ class MainWindow(QMainWindow):
                 self.tab_crash_analyzer.scan_worker.wait(1000)
         if hasattr(self, 'tab_about_laptop') and self.tab_about_laptop:
             self.tab_about_laptop.stop_worker()
+        for name in ('tab_driver', 'tab_network', 'tab_ports'):
+            tab = getattr(self, name, None)
+            if hasattr(tab, 'shutdown'):
+                tab.shutdown()
         self.hub.stop()
         super().closeEvent(event)
 

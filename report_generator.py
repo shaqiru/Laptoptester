@@ -75,6 +75,43 @@ def benchmark_report_items(main_window) -> list:
     ]
 
 
+def device_report_item(main_window, pnp_info) -> dict:
+    """Baris "Driver & Perangkat": hasil tab bila sudah ada, kalau tidak data hub; "Belum diuji" bila keduanya kosong."""
+    from fixnow.core import devices as dv
+
+    report = getattr(getattr(main_window, "tab_driver", None), "device_report", None)
+    if report is None:
+        rows = (pnp_info or {}).get("devices")
+        report = dv.DeviceReport.from_dicts(rows) if rows is not None else None
+    return dv.report_row(report)
+
+
+def network_report_item(main_window, pnp_info) -> dict:
+    """Baris "Jaringan": adapter, Bluetooth, dan uji koneksi terakhir dari tab; tanpa IP, MAC, atau SSID."""
+    from fixnow.core import network as net
+
+    tab = getattr(main_window, "tab_network", None)
+    adapters = getattr(tab, "adapters", None)
+    if adapters is None:
+        try:
+            from about_laptop_feature import get_network_adapters_fast
+
+            adapters = get_network_adapters_fast()
+        except Exception:  # noqa: BLE001
+            adapters = []
+    bluetooth = net.bluetooth_status((pnp_info or {}).get("devices"))
+    if bluetooth[1] == "info":  # perangkat belum dipindai: jangan cetak teks "Memindai" di laporan
+        bluetooth = ("Belum dipindai", "idle")
+    return net.report_row(adapters, bluetooth, getattr(tab, "network_result", None))
+
+
+def port_report_item(main_window) -> dict:
+    """Baris "Port & Konektor" dari sesi uji port tab; "Belum diuji" bila sesi belum dijalankan."""
+    from fixnow.core import port_session as ps
+
+    return ps.report_row(getattr(getattr(main_window, "tab_ports", None), "port_session", None))
+
+
 def default_pnp_health() -> dict:
     """Status PnP bila WMI belum/tidak dapat dibaca."""
     return {
@@ -85,7 +122,9 @@ def default_pnp_health() -> dict:
         "camera_status": "Terdeteksi Normal",
         "camera_device": "-",
         "has_pnp_errors": False,
-        "pnp_errors": []
+        "pnp_errors": [],
+        # Daftar lengkap perangkat (fixnow.core.devices); None = belum/gagal dipindai, bukan "semua normal".
+        "devices": None,
     }
 
 
@@ -116,12 +155,18 @@ def scan_device_manager_health():
         else:
             results["audio_status"] = "Audio Controller Tidak Ditemukan"
 
+        # Satu enumerasi Win32_PnPEntity untuk kamera, daftar error, dan tab Driver & Perangkat.
+        from fixnow.core.devices import read_pnp_devices
+
+        pnp = read_pnp_devices(c)
+        results["devices"] = pnp
+
         # 2. Camera Devices
-        cameras = [d for d in c.Win32_PnPEntity() if getattr(d, 'PNPClass', '') in ['Camera', 'Image']]
+        cameras = [d for d in pnp if d["pnp_class"] in ("Camera", "Image")]
         if cameras:
             cam = cameras[0]
-            results["camera_device"] = getattr(cam, 'Name', 'Webcam')
-            err = getattr(cam, 'ConfigManagerErrorCode', 0)
+            results["camera_device"] = cam["name"] or "Webcam"
+            err = cam["code"]
             if err == 45:
                 results["camera_status"] = "Kamera Terputus (Code 45 / Fleksibel Putus)"
                 results["has_pnp_errors"] = True
@@ -133,11 +178,9 @@ def scan_device_manager_health():
             results["camera_status"] = "Kamera Tidak Terdeteksi (Kabel / Modul Rusak)"
 
         # 3. Overall Device Manager Warnings
-        for pnp in c.Win32_PnPEntity():
-            err = getattr(pnp, 'ConfigManagerErrorCode', 0)
-            if err and err != 0:
-                p_name = getattr(pnp, 'Name', 'Perangkat')
-                results["pnp_errors"].append(f"{p_name} (Code {err})")
+        for dev in pnp:
+            if dev["code"]:
+                results["pnp_errors"].append(f"{dev['name']} (Code {dev['code']})")
 
     except Exception:
         log.warning("scan_device_manager_health gagal", exc_info=True)
@@ -577,6 +620,10 @@ def generate_report_html(
   }}
   .tag-success {{
     color: $green_700;
+    font-weight: 700;
+  }}
+  .tag-warning {{
+    color: $warning_text;
     font-weight: 700;
   }}
   
@@ -1069,6 +1116,11 @@ class DiagnosticReportExportDialog(QDialog):
                 "component": "Webcam & Mikrofon",
                 "description": f"<span class='tag-success'>Kamera & Mic Terdeteksi Normal ({cam_dev})</span>"
             })
+
+        # 7b. Driver & Perangkat (Device Manager)
+        items.append(device_report_item(mw, self.pnp_info))
+        items.append(network_report_item(mw, self.pnp_info))
+        items.append(port_report_item(mw))
 
         # 8. Kestabilan Sistem
         if hasattr(mw, 'tab_crash_analyzer'):

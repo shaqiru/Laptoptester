@@ -70,3 +70,22 @@ Waktu pembuatan tab di mesin ini kecil (Speaker dan Webcam masing-masing sekitar
 - Penyumbang terbesar adalah kanvas OpenGL (+124 MB RSS) dan QtMultimedia (+32 MB RSS); keduanya dibuat hanya saat tab GPU atau Webcam pertama dibuka.
 - Waktu start ikut turun karena 11 tab tidak dibangun saat jendela pertama tampil.
 - Setelah 5.2 selesai, ukur ulang dengan prosedur yang sama dan perbarui tabel ini. Pengukuran di AMD E1 dengan RAM 2 GB dan HDD tetap perlu dilakukan di perangkat itu.
+
+## Kecepatan USB lewat IOCTL hub (change add-driver-network-port-modules, tugas 5.1)
+
+Spike `tools/usb_speed_spike.py` dijalankan 11 Des 2026 di Lenovo 82R7 (i5-1235U, Windows 11 26300), **tanpa hak
+Administrator**. Host controller: Intel USB 3.10 dan 3.20 eXtensible Host Controller, serta USB4 Host Router.
+
+| Perangkat | Kecepatan terbaca | Waktu baca |
+|---|---|---|
+| Logitech receiver (VID_046D&PID_C542) | USB 1.1 (Full Speed) | 4,2 ms |
+| Intel Wireless Bluetooth (internal) | USB 1.1 (Full Speed) | 0,9 ms |
+| Goodix fingerprint (internal) | USB 2.0 | 1,0 ms |
+| Integrated Camera, perangkat komposit | USB 2.0 (juga terbaca dari antarmuka `MI_00`) | 0,9 ms |
+
+Hasil: 4 dari 4 perangkat terbaca. Jalur `CM_Get_Parent` -> `CM_DRP_ADDRESS` -> `GUID_DEVINTERFACE_USB_HUB` ->
+`IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX` dan `_EX_V2` berhasil dibuka dengan `CreateFileW(GENERIC_WRITE)`
+oleh pengguna biasa. ID yang tidak ada menghasilkan "Kecepatan tidak terbaca" tanpa error.
+
+Belum terverifikasi di perangkat nyata: perangkat SuperSpeed (flashdisk USB 3) dan peringatan "USB 3 di kecepatan
+USB 2.0". Keduanya diuji dengan struktur tiruan di `test_usb_speed.py` dan masuk daftar uji manual tugas 7.3.

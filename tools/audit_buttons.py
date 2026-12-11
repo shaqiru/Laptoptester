@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 PRIMARY_CLASSES = ("PrimaryBtn", "DangerBtn")
-TAB_SLUGS = ["keyboard", "speaker", "lcd", "webcam", "mic", "battery", "thermal", "gpu", "storage", "endurance", "crash", "winupdate", "about"]
+TAB_SLUGS = ["keyboard", "speaker", "lcd", "webcam", "mic", "battery", "thermal", "gpu", "storage", "endurance", "crash", "winupdate", "about", "driver", "network", "ports"]
 
 
 def card_of(widget):
