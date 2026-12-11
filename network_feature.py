@@ -316,8 +316,8 @@ class NetworkTab(QWidget):
             badge = QLabel()
             set_badge(badge, "danger", NO_WIFI_TEXT)
             self.adapter_grid.addWidget(badge, len(self.adapters), 0, 1, 2)
-            self.lbl_adapter_hint.setText("Periksa tab Driver & Perangkat: adapter mungkin dinonaktifkan atau "
-                                          "drivernya belum terpasang.")
+            self.lbl_adapter_hint.setText("Adapter mungkin dinonaktifkan atau drivernya belum terpasang; "
+                                          "periksa di Device Manager.")
         else:
             self.lbl_adapter_hint.setText("")
 

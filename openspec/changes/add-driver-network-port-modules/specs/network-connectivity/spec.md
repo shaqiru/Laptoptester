@@ -15,7 +15,7 @@ Sistem SHALL menampilkan setiap adapter Wi-Fi dan Ethernet fisik dengan status t
 
 #### Scenario: Tidak ada adapter Wi-Fi
 - **WHEN** tidak ada adapter Wi-Fi fisik yang terdeteksi
-- **THEN** tab menampilkan "Adapter Wi-Fi tidak terdeteksi" dengan state bahaya dan menyarankan memeriksa tab Driver & Perangkat
+- **THEN** tab menampilkan "Adapter Wi-Fi tidak terdeteksi" dengan state bahaya dan menyarankan memeriksa adapter di Device Manager
 
 ### Requirement: Kualitas Sinyal Wi-Fi
 Sistem SHALL menampilkan kuat sinyal (persen dan kategori Sangat baik / Baik / Lemah / Sangat lemah), pita frekuensi (2,4 / 5 / 6 GHz), dan standar Wi-Fi saat adapter Wi-Fi terhubung, dan menyegarkannya secara berkala.

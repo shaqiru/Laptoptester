@@ -75,17 +75,6 @@ def benchmark_report_items(main_window) -> list:
     ]
 
 
-def device_report_item(main_window, pnp_info) -> dict:
-    """Baris "Driver & Perangkat": hasil tab bila sudah ada, kalau tidak data hub; "Belum diuji" bila keduanya kosong."""
-    from fixnow.core import devices as dv
-
-    report = getattr(getattr(main_window, "tab_driver", None), "device_report", None)
-    if report is None:
-        rows = (pnp_info or {}).get("devices")
-        report = dv.DeviceReport.from_dicts(rows) if rows is not None else None
-    return dv.report_row(report)
-
-
 def network_report_item(main_window, pnp_info) -> dict:
     """Baris "Jaringan": adapter, Bluetooth, dan uji koneksi terakhir dari tab; tanpa IP, MAC, atau SSID."""
     from fixnow.core import network as net
@@ -105,13 +94,6 @@ def network_report_item(main_window, pnp_info) -> dict:
     return net.report_row(adapters, bluetooth, getattr(tab, "network_result", None))
 
 
-def port_report_item(main_window) -> dict:
-    """Baris "Port & Konektor" dari sesi uji port tab; "Belum diuji" bila sesi belum dijalankan."""
-    from fixnow.core import port_session as ps
-
-    return ps.report_row(getattr(getattr(main_window, "tab_ports", None), "port_session", None))
-
-
 def default_pnp_health() -> dict:
     """Status PnP bila WMI belum/tidak dapat dibaca."""
     return {
@@ -123,7 +105,7 @@ def default_pnp_health() -> dict:
         "camera_device": "-",
         "has_pnp_errors": False,
         "pnp_errors": [],
-        # Daftar lengkap perangkat (fixnow.core.devices); None = belum/gagal dipindai, bukan "semua normal".
+        # Daftar lengkap perangkat (fixnow.core.devices); None = belum/gagal dipindai. Dipakai status Bluetooth di laporan.
         "devices": None,
     }
 
@@ -155,7 +137,7 @@ def scan_device_manager_health():
         else:
             results["audio_status"] = "Audio Controller Tidak Ditemukan"
 
-        # Satu enumerasi Win32_PnPEntity untuk kamera, daftar error, dan tab Driver & Perangkat.
+        # Satu enumerasi Win32_PnPEntity untuk kamera dan daftar error.
         from fixnow.core.devices import read_pnp_devices
 
         pnp = read_pnp_devices(c)
@@ -1117,10 +1099,8 @@ class DiagnosticReportExportDialog(QDialog):
                 "description": f"<span class='tag-success'>Kamera & Mic Terdeteksi Normal ({cam_dev})</span>"
             })
 
-        # 7b. Driver & Perangkat (Device Manager)
-        items.append(device_report_item(mw, self.pnp_info))
+        # 7b. Jaringan
         items.append(network_report_item(mw, self.pnp_info))
-        items.append(port_report_item(mw))
 
         # 8. Kestabilan Sistem
         if hasattr(mw, 'tab_crash_analyzer'):

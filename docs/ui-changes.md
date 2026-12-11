@@ -67,21 +67,23 @@ Tetap modal: kegagalan simulasi crash, kegagalan membuka dialog laporan, kegagal
 
 Tugas 6.7 meminta persetujuan pemilik produk atas perbandingan sebelum/sesudah. Pada 13 Okt 2026 pemilik produk meminta keputusan diambil tanpa menunggu persetujuannya ("pilih pendapat yang terbaik"). Perubahan diterapkan atas dasar itu, dengan bukti di atas. Pemilik produk belum meninjau tangkapan layar. Menolak sebagian perubahan cukup dengan `git revert` pada commit kelompok 6.
 
-## Tab Driver & Perangkat, Jaringan, dan Uji Port (change `add-driver-network-port-modules`)
+## Tab Jaringan (change `add-driver-network-port-modules`)
 
-Tiga tab baru disisipkan di sidebar setelah Crash Analyzer dan sebelum Windows Update; indeks stack-nya 13, 14, 15
-sehingga indeks tab lama tidak bergeser. Daftar modul di sidebar kini dapat digulir (About Laptop tetap di bawah, di
-luar area gulir) karena 16 tombol tidak muat di tinggi jendela minimum 520 px.
+Tab Jaringan disisipkan di sidebar setelah Crash Analyzer dan sebelum Windows Update pada indeks stack 13
+sehingga indeks tab lama tidak bergeser. Daftar modul di sidebar dapat digulir (About Laptop tetap di bawah, di
+luar area gulir) karena 14 tombol tidak muat di tinggi jendela minimum 520 px.
+
+Tab Driver & Perangkat (indeks 13) dan Uji Port (indeks 15) pernah dirilis di v7.0.0, lalu dihapus di v7.1.1
+karena tidak terpakai; Jaringan pindah dari indeks 14 ke 13 dan total tab menjadi 14. Tangkapan layar tab
+tersebut ikut dihapus.
 
 | Berkas | Isi |
 |---|---|
-| `docs/screenshots/driver-network-port/driver-100.png`, `driver-125.png` | Driver & Perangkat, 1366x768 skala 100% dan 125% |
 | `docs/screenshots/driver-network-port/network-100.png`, `network-125.png` | Jaringan sebelum uji koneksi |
 | `docs/screenshots/driver-network-port/network-after-test-100.png` | Jaringan setelah uji koneksi nyata di laptop pengembang |
-| `docs/screenshots/driver-network-port/ports-100.png`, `ports-125.png` | Uji Port sebelum sesi dimulai |
 | `docs/screenshots/driver-network-port/network-nearby-100.png`, `network-nearby-125.png` | Kartu Wi-Fi di Sekitar setelah pindaian nyata (seluruh isi tab) |
 
-`tools/layout_check.py` pada skala 1.0 dan 1.25 tidak melaporkan masalah untuk ketiga tab maupun bilah samping.
-Header ketiga tab memakai selector `#TabHeader` pada stylesheet latar transparan; tanpa selector, aturan itu ikut
+`tools/layout_check.py` pada skala 1.0 dan 1.25 tidak melaporkan masalah untuk tab Jaringan maupun bilah samping.
+Header tab memakai selector `#TabHeader` pada stylesheet latar transparan; tanpa selector, aturan itu ikut
 menimpa latar tombol `PrimaryBtn` sehingga tombol tampil putih di atas putih.
 

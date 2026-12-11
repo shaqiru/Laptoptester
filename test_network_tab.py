@@ -93,11 +93,11 @@ def test_connected_adapter_shows_link_speed(qtbot):
     assert tab.lbl_adapter_hint.text() == ""
 
 
-def test_missing_wifi_adapter_is_danger_and_points_to_driver_tab(qtbot):
+def test_missing_wifi_adapter_is_danger_and_points_to_device_manager(qtbot):
     eth = [{"name": "Ethernet", "kind": "Ethernet", "connected": True, "speed_mbps": 1000}]
     tab = _tab(qtbot, adapters=eth)
     assert any(nf.NO_WIFI_TEXT in t for t in _texts(tab))
-    assert "Driver & Perangkat" in tab.lbl_adapter_hint.text()
+    assert "Device Manager" in tab.lbl_adapter_hint.text()
 
 
 def test_weak_signal_is_warning_with_distance_note(qtbot):

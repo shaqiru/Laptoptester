@@ -1,8 +1,8 @@
-"""Status driver dan perangkat Device Manager (spec device-driver-health).
+"""Pembaca status perangkat Device Manager.
 
-Logika murni tanpa Qt: tabel arti kode ConfigManager, pemetaan kelas PnP ke kelas ringkasan, klasifikasi, dan
-ringkasan per kelas. `read_pnp_devices()` satu-satunya fungsi yang menyentuh WMI; data yang dikembalikan berupa
-dict biasa agar dapat disimpan di snapshot SensorHub dan diuji tanpa hardware.
+Logika murni tanpa Qt: tabel arti kode ConfigManager dan klasifikasi status. Hasilnya dipakai deteksi kamera di
+laporan PDF dan status Bluetooth di tab Jaringan. `read_pnp_devices()` satu-satunya fungsi yang menyentuh WMI;
+data yang dikembalikan berupa dict biasa agar dapat disimpan di snapshot SensorHub dan diuji tanpa hardware.
 """
 from __future__ import annotations
 
@@ -63,23 +63,6 @@ ERROR = "error"
 DISABLED = "disabled"
 NO_DRIVER = "no_driver"
 
-# Kelas ringkasan (urutan tampilan) dan kelas PnP yang termasuk di dalamnya.
-SUMMARY_CLASSES = (
-    ("Audio", ("MEDIA", "AudioEndpoint")),
-    ("Kamera", ("Camera", "Image")),
-    ("Jaringan", ("Net",)),
-    ("Bluetooth", ("Bluetooth",)),
-    ("USB", ("USB", "USBDevice")),
-    ("Display", ("Display", "Monitor")),
-    ("Penyimpanan", ("DiskDrive", "SCSIAdapter", "HDC", "SDHost")),
-    ("Input", ("Keyboard", "Mouse", "HIDClass")),
-)
-
-# Status kelas ringkasan
-CLASS_NORMAL = "Normal"
-CLASS_PROBLEM = "Bermasalah"
-CLASS_MISSING = "Tidak ditemukan"
-
 
 def code_meaning(code: int) -> str:
     return CODE_MEANINGS.get(int(code), UNKNOWN_CODE)
@@ -95,13 +78,6 @@ def classify(code: Optional[int]) -> str:
     if code in NO_DRIVER_CODES:
         return NO_DRIVER
     return ERROR
-
-
-def summary_class_of(pnp_class: Optional[str]) -> Optional[str]:
-    for label, members in SUMMARY_CLASSES:
-        if pnp_class in members:
-            return label
-    return None
 
 
 @dataclass(frozen=True)
@@ -133,42 +109,6 @@ class Device:
     def to_dict(self) -> dict:
         return {"name": self.name, "pnp_class": self.pnp_class, "code": self.code,
                 "device_id": self.device_id, "hardware_ids": list(self.hardware_ids)}
-
-
-@dataclass(frozen=True)
-class ClassSummary:
-    label: str
-    total: int
-    problems: int
-    disabled: int
-
-    @property
-    def status(self) -> str:
-        if self.total == 0:
-            return CLASS_MISSING
-        return CLASS_PROBLEM if (self.problems or self.disabled) else CLASS_NORMAL
-
-    @property
-    def state(self) -> str:
-        """State semantik (fixnow.ui.theme): kelas kosong idle, hanya nonaktif warning, error danger."""
-        if self.total == 0:
-            return "idle"
-        if self.problems:
-            return "danger"
-        if self.disabled:
-            return "warning"
-        return "success"
-
-    @property
-    def detail(self) -> str:
-        if self.total == 0:
-            return CLASS_MISSING
-        parts = []
-        if self.problems:
-            parts.append(f"{self.problems} dari {self.total} perangkat bermasalah")
-        if self.disabled:
-            parts.append(f"{self.disabled} dinonaktifkan")
-        return ", ".join(parts) if parts else f"{self.total} perangkat normal"
 
 
 @dataclass
@@ -207,54 +147,6 @@ class DeviceReport:
     def all_ok(self) -> bool:
         return not self.problems
 
-    def class_summaries(self) -> List[ClassSummary]:
-        out = []
-        for label, members in SUMMARY_CLASSES:
-            members_ = [d for d in self.devices if d.pnp_class in members]
-            out.append(ClassSummary(
-                label=label,
-                total=len(members_),
-                problems=sum(1 for d in members_ if d.status in (ERROR, NO_DRIVER)),
-                disabled=sum(1 for d in members_ if d.status == DISABLED),
-            ))
-        return out
-
-    def by_summary_class(self, label: str) -> List[Device]:
-        members = dict(SUMMARY_CLASSES).get(label, ())
-        return [d for d in self.devices if d.pnp_class in members]
-
-
-REPORT_COMPONENT = "Driver & Perangkat"
-REPORT_MAX_LISTED = 5
-
-
-def report_row(report: Optional[DeviceReport]) -> dict:
-    """Baris tabel PDF "Driver & Perangkat" (spec diagnostic-report-pdf). `None` = belum dipindai."""
-    import html
-
-    from fixnow.core.benchmark import NOT_TESTED
-
-    if report is None:
-        return {"component": REPORT_COMPONENT, "description": f"<span style='font-weight:600'>{NOT_TESTED}</span>"}
-    checked = f"&bull; {report.total} perangkat diperiksa di Device Manager."
-    if report.all_ok:
-        return {"component": REPORT_COMPONENT,
-                "description": f"<span class='tag-success'>Semua Perangkat Normal</span><br>{checked}"}
-
-    broken = report.errors + report.no_driver
-    if broken:
-        head = f"<span class='tag-danger'>{len(broken)} Perangkat Bermasalah</span>"
-    else:
-        head = f"<span class='tag-warning'>{len(report.disabled)} Perangkat Dinonaktifkan</span>"
-    problems = report.problems
-    lines = [head]
-    for d in problems[:REPORT_MAX_LISTED]:
-        lines.append(f"&bull; {html.escape(d.name)} (Code {d.code}: {html.escape(d.meaning)})")
-    if len(problems) > REPORT_MAX_LISTED:
-        lines.append(f"&bull; dan {len(problems) - REPORT_MAX_LISTED} perangkat lain")
-    lines.append(checked)
-    return {"component": REPORT_COMPONENT, "description": "<br>".join(lines)}
-
 
 PNP_FIELDS = ("Name", "PNPClass", "ConfigManagerErrorCode", "PNPDeviceID", "HardwareID")
 _PNP_WQL = f"SELECT {', '.join(PNP_FIELDS)} FROM Win32_PnPEntity"
@@ -264,7 +156,7 @@ _SEMISYNC_FLAGS = 0x10 | 0x20
 
 
 class ScanCancelled(Exception):
-    """Pemindaian perangkat dibatalkan (tab ditutup atau aplikasi keluar)."""
+    """Pemindaian perangkat dibatalkan (aplikasi keluar)."""
 
 
 def _device_from_values(name, pnp_class, code, device_id, hardware_ids) -> dict:

@@ -29,9 +29,7 @@ CORE_MODULES = (
     "endurance_feature",
     "report_generator",
     "experimental_thermal",
-    "driver_feature",
     "network_feature",
-    "port_test_feature",
 )
 # Paket yang seluruh submodulnya harus bisa diimpor bila ada (struktur paket `fixnow`).
 PACKAGES = ("fixnow.tabs", "fixnow.reporting", "fixnow.sensors", "fixnow.ui", "fixnow.core")

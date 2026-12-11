@@ -73,6 +73,10 @@ Waktu pembuatan tab di mesin ini kecil (Speaker dan Webcam masing-masing sekitar
 
 ## Kecepatan USB lewat IOCTL hub (change add-driver-network-port-modules, tugas 5.1)
 
+Catatan historis: tab Uji Port beserta `tools/usb_speed_spike.py`, `fixnow/core/usb_speed.py`, dan `test_usb_speed.py`
+dihapus di v7.1.1 karena fiturnya tidak terpakai. Temuan di bawah tetap dicatat sebagai bukti bahwa jalur ini
+pernah terbukti bekerja tanpa hak Administrator.
+
 Spike `tools/usb_speed_spike.py` dijalankan 11 Des 2026 di Lenovo 82R7 (i5-1235U, Windows 11 26300), **tanpa hak
 Administrator**. Host controller: Intel USB 3.10 dan 3.20 eXtensible Host Controller, serta USB4 Host Router.
 

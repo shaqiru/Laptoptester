@@ -1,5 +1,7 @@
 # Proposal: Modul Cek Driver, Jaringan, dan Uji Port
 
+> **Diperbarui di v7.1.1:** tab Driver & Perangkat dan Uji Port dihapus karena tidak terpakai (lihat bagian 9 di tasks.md). Hanya tab Jaringan dan baris laporan Jaringan yang tetap ada.
+
 ## Why
 
 Keluhan yang paling sering dibawa pelanggan ke teknisi adalah "internet lemot/WiFi hilang", "port USB/HDMI tidak jalan", dan "suara/kamera hilang setelah instal ulang". FixNow saat ini belum bisa menguji ketiganya: tidak ada modul jaringan, tidak ada uji port, dan hasil pemindaian Device Manager yang sudah dikumpulkan SensorHub (`pnp_errors`) tidak pernah ditampilkan, baik di layar maupun di PDF. Akibatnya laporan untuk laptop bekas atau pasca-servis melewatkan komponen yang paling sering rusak.

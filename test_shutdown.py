@@ -41,36 +41,24 @@ class TestShutdownRaces(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 3.0)
         tab.deleteLater()
 
-    def test_close_stops_network_test_port_monitoring_and_driver_rescan_quickly(self):
+    def test_close_stops_network_test_quickly(self):
         from fixnow.core.netprobe import Cancelled
-
-        def slow_scan(cancel):
-            from fixnow.core.devices import ScanCancelled
-            if cancel.wait(10):
-                raise ScanCancelled()
-            return []
 
         def slow_test(cancel, progress):
             if cancel.wait(10):
                 raise Cancelled()
 
         win = main.MainWindow(sensor_hub=SensorHub(sources=[]))
-        win.tab_driver._scanner = slow_scan
-        win.tab_driver.rescan()
         win.tab_network._test_runner = slow_test
         win.tab_network.start_test()
-        win.switch_tab(main.TAB_PORTS)
-        win.tab_ports.start_session()
-        self.assertTrue(win.tab_ports.monitor.active and win.tab_network.is_testing and win.tab_driver.is_scanning)
+        self.assertTrue(win.tab_network.is_testing)
         started = time.monotonic()
         win.close()
         self.assertLess(time.monotonic() - started, 3.0)
-        self.assertFalse(win.tab_ports.monitor.active or win.tab_ports.timer.isActive())
         self.assertFalse(win.tab_network.test_worker.isRunning())
-        self.assertFalse(win.tab_driver.scan_worker.isRunning())
         win.deleteLater()
 
-    def test_leaving_the_tab_stops_network_test_and_port_monitoring(self):
+    def test_leaving_the_tab_stops_network_test(self):
         from fixnow.core.netprobe import Cancelled
 
         def slow_test(cancel, progress):
@@ -81,11 +69,8 @@ class TestShutdownRaces(unittest.TestCase):
         win.switch_tab(main.TAB_NETWORK)
         win.tab_network._test_runner = slow_test
         win.tab_network.start_test()
-        win.switch_tab(main.TAB_PORTS)
-        self.assertFalse(win.tab_network.is_testing)
-        win.tab_ports.start_session()
         win.switch_tab(0)
-        self.assertFalse(win.tab_ports.monitor.active or win.tab_ports.running)
+        self.assertFalse(win.tab_network.is_testing)
         win.close()
         win.deleteLater()
 

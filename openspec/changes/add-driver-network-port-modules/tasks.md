@@ -51,6 +51,15 @@
 - [x] 8.2 Tambah kartu "Wi-Fi di Sekitar" di tab Jaringan: bilah sinyal per jaringan, dBm, pita, penanda terhubung, tombol pindai yang nonaktif selama uji koneksi, panduan pembanding HP; verifikasi `test_network_tab.py`, `test_ui_audit.py`, dan `tools/layout_check.py` pada skala 100% dan 125%
 - [x] 8.3 Pastikan SSID tidak masuk laporan PDF maupun log; verifikasi uji privasi diperluas
 
+## 9. Penghapusan Driver & Perangkat dan Uji Port (v7.1.1)
+
+Keduanya dihapus karena tidak terpakai. Anggota kelompok 2, 4, 5, dan 6 yang masih terbuka menjadi batal; grup 6.3 dan 7.1 di bawah berlaku untuk tab Jaringan saja.
+
+- [x] 9.1 Hapus tab Driver & Perangkat dan Uji Port dari MainWindow (driver_feature.py, port_test_feature.py, tombol sidebar, ikon, switch_tab, closeEvent); Jaringan pindah ke indeks 13 dan TAB_COUNT menjadi 14; verifikasi 	est_nav_layout.py, 	est_qa_suite.py, dan 	est_shutdown.py
+- [x] 9.2 Hapus logika khusus Uji Port (fixnow/core/port_session.py, port_probes.py, usb_speed.py, fixnow/ui/device_events.py, tools/usb_speed_spike.py) beserta ujinya; verifikasi main.py --self-check keluar 0
+- [x] 9.3 Hapus baris laporan PDF "Driver & Perangkat" dan "Port & Konektor" beserta ringkasan per kelas di fixnow/core/devices.py; deteksi kamera di laporan dan status Bluetooth di tab Jaringan tetap memakai ead_pnp_devices; verifikasi 	est_report_export_suite.py dan 	est_network_logic.py
+- [x] 9.4 Hapus spec delta device-driver-health dan port-testing, dua requirement laporan terkait, serta tangkapan layar kedua tab; perbarui README dan docs/ui-changes.md
+- [x] 9.5 Jalankan pytest, uff check, dan main.py --self-check; semuanya lulus
 ## Workflow follow-up
 
 - Arsipkan change setelah review pemilik produk dan rilis.

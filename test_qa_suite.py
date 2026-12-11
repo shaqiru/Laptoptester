@@ -197,8 +197,8 @@ class TestStabilityQA(unittest.TestCase):
         win = main.MainWindow()
         self.assertIsNotNone(win)
 
-        # Verifikasi jumlah tab dan tombol navigasi (16 tab termasuk About Laptop dan tiga tab di indeks 13-15)
-        self.assertEqual(win.stack.count(), main.TAB_COUNT, "MainWindow harus memuat tepat 16 tab")
+        # Verifikasi jumlah tab dan tombol navigasi (14 tab termasuk About Laptop dan tab Jaringan di indeks 13)
+        self.assertEqual(win.stack.count(), main.TAB_COUNT, "MainWindow harus memuat tepat 14 tab")
         self.assertEqual(len(win.nav_buttons), main.TAB_COUNT, "Setiap tab harus punya satu tombol navigasi")
 
         # Uji peralihan ke setiap tab dari 0 sampai indeks terakhir
