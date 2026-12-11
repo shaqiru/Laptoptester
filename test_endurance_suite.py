@@ -104,6 +104,26 @@ class TestEnduranceFeature(unittest.TestCase):
         txt = tab.val_cpu_temp.text()
         self.assertTrue("°C" in txt or txt != "")
 
+    def test_prior_session_check_skips_the_running_session(self):
+        """Timer 250 ms check_prior_session tidak boleh menganggap sesi yang baru dimulai sebagai sesi terputus."""
+        import os
+        import tempfile
+        from unittest import mock
+
+        tab = EnduranceTestTab()
+        tab.session_mgr = SessionCheckpointManager()
+        tab.session_mgr.filepath = os.path.join(tempfile.mkdtemp(prefix="endurance_"), "session.json")
+        with mock.patch.object(CrashDiagnosticService, "inspect_prior_session") as inspect:
+            tab.start_test()
+            try:
+                self.assertIsNotNone(tab.session_mgr.read_checkpoint())  # checkpoint RUNNING sudah ditulis
+                tab.check_prior_session()
+            finally:
+                tab.stop_test(manual=True)
+                tab.session_mgr.clear_checkpoint()
+        inspect.assert_not_called()
+        self.assertFalse(tab.crash_banner.isVisibleTo(tab))
+
 
 if __name__ == "__main__":
     unittest.main()

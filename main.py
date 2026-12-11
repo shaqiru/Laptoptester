@@ -4067,10 +4067,39 @@ kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 # ============================================================================
 # 1. STORAGE DETECTOR & SMART READER
 # ============================================================================
+class ScanCancelled(Exception):
+    """Pemindaian drive dibatalkan (aplikasi ditutup); hasil parsial dibuang."""
+
+
+def _run_cancellable(cmd, timeout: float, cancel=None, startupinfo=None) -> str:
+    """Jalankan perintah dan kembalikan stdout; proses dibunuh bila `cancel` (threading.Event) diset.
+
+    `subprocess.run` tidak bisa diinterupsi, sehingga penutupan aplikasi harus menunggu PowerShell
+    selesai (hingga `timeout` detik). Di sini status batal diperiksa tiap 100 ms.
+    """
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, startupinfo=startupinfo)
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            out, _err = proc.communicate(timeout=0.1)
+            return out or ""
+        except subprocess.TimeoutExpired:
+            if cancel is not None and cancel.is_set():
+                proc.kill()
+                proc.communicate()
+                raise ScanCancelled() from None
+            if time.monotonic() >= deadline:
+                proc.kill()
+                proc.communicate()
+                raise
+
+
 class StorageDetector:
     """Mendeteksi seluruh drive fisik yang terpasang pada laptop dan mengevaluasi telemetri S.M.A.R.T."""
     @staticmethod
-    def get_all_drives():
+    def get_all_drives(cancel=None):
+        """Daftar drive fisik. `cancel` (threading.Event, opsional) menghentikan pemindaian lebih awal dan
+        mengembalikan daftar kosong."""
         ps_script = """
 $ErrorActionPreference = 'SilentlyContinue'
 $disks = Get-PhysicalDisk
@@ -4111,21 +4140,29 @@ $results | ConvertTo-Json -Depth 3
                 startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 startupinfo.wShowWindow = subprocess.SW_HIDE
 
-            res = subprocess.run(
+            stdout = _run_cancellable(
                 ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
-                capture_output=True, text=True, timeout=8, startupinfo=startupinfo
+                timeout=8, cancel=cancel, startupinfo=startupinfo,
             )
-            if res.stdout.strip():
-                data = json.loads(res.stdout)
+            if stdout.strip():
+                data = json.loads(stdout)
                 if isinstance(data, dict):
                     data = [data]
                 for item in data:
+                    if cancel is not None and cancel.is_set():
+                        raise ScanCancelled()
                     parsed = StorageDetector._parse_drive_item(item)
                     if parsed:
                         drives.append(parsed)
+        except ScanCancelled:
+            log.info("StorageDetector.get_all_drives dibatalkan")
+            return []
         except Exception as e:
             log.warning("StorageDetector.get_all_drives gagal", exc_info=True)
             print(f"[StorageDetector] Query error: {e}")
+
+        if cancel is not None and cancel.is_set():
+            return []
 
         # Fallback via WMI
         if not drives:
@@ -6028,15 +6065,26 @@ class StorageDiagnosticTab(QWidget):
 
         class ScanWorker(QThread):
             done_signal = Signal(list)
+
+            def __init__(self):
+                super().__init__()
+                self.cancel_event = threading.Event()
+
+            def cancel(self):
+                self.cancel_event.set()
+
             def run(self):
-                d = StorageDetector.get_all_drives()
-                self.done_signal.emit(d)
+                d = StorageDetector.get_all_drives(cancel=self.cancel_event)
+                if not self.cancel_event.is_set():
+                    self.done_signal.emit(d)
 
         self.scan_worker = ScanWorker()
         self.scan_worker.done_signal.connect(self._on_drives_loaded)
         self.scan_worker.start()
 
     def _on_drives_loaded(self, drives):
+        if self._shutting_down:  # hasil yang sudah antre saat jendela ditutup
+            return
         self.btn_refresh.setEnabled(True)
         self.btn_refresh.setText("↻ Pindai Ulang Drive")
         self.drives = drives
@@ -6174,7 +6222,10 @@ class StorageDiagnosticTab(QWidget):
         self.stop_benchmark()
         scan = getattr(self, 'scan_worker', None)
         if scan is not None and scan.isRunning():
-            scan.wait(timeout_ms)
+            # Pemindaian (PowerShell, hingga 8 detik) dibatalkan agar penutupan tidak menunggu sampai selesai.
+            scan.cancel()
+            if not scan.wait(timeout_ms):
+                log.warning("StorageDiagnosticTab.shutdown: pemindai drive belum berhenti setelah %d ms", timeout_ms)
 
     def copy_diagnostic_report(self):
         if not self.current_drive:

@@ -544,6 +544,10 @@ class EnduranceTestTab(QWidget):
             self._update_countdown_display(self.target_seconds)
 
     def check_prior_session(self):
+        # Checkpoint milik sesi yang sedang berjalan bukan sesi terputus; memeriksanya akan memicu
+        # pemindaian Event Log (PowerShell, hingga 4 detik) di thread GUI dan salah melapor BSOD.
+        if self.is_running:
+            return
         checkpoint = self.session_mgr.read_checkpoint()
         crash_data = CrashDiagnosticService.inspect_prior_session(checkpoint)
         if crash_data:
