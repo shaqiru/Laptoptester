@@ -94,4 +94,4 @@ Teks lisensi semua komponen yang dibundel ada di [licenses/](licenses/THIRD_PART
 - [docs/parity-matrix.md](docs/parity-matrix.md): kesetaraan fitur terhadap spec
 - [docs/sensor-driver.md](docs/sensor-driver.md): keputusan driver sensor
 - [docs/compat-notes.md](docs/compat-notes.md): catatan kompatibilitas platform
-- [docs/release-v7.1.0.md](docs/release-v7.1.0.md): catatan rilis terbaru
+- [docs/release-v7.1.1.md](docs/release-v7.1.1.md): catatan rilis terbaru
