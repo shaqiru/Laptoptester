@@ -12,7 +12,7 @@ if "--bench-worker" in sys.argv:
     from fixnow.core.bench_worker import run_cli
     sys.exit(run_cli())
 
-from fixnow.__version__ import __version__, APP_ID
+from fixnow.__version__ import __version__
 from fixnow.edition import CURRENT as EDITION
 from fixnow.core.logging_setup import ErrorReporter, install_excepthooks, setup_logging
 from fixnow.core.platform_info import log_platform_info
@@ -29,6 +29,7 @@ from fixnow.ui.qss import build_stylesheet
 from fixnow.ui.status import battery_level_state, drive_temp_state, health_state, percent_state, temp_state, temp_unavailable
 from fixnow.ui.toast import show_toast
 from fixnow.ui.widgets import set_class, set_state
+from fixnow.ui.win_icon import apply_process_app_id, apply_window_taskbar_icon
 from fixnow.core.paths import logs_dir
 from fixnow.sensors.hub import BATTERY, CPU_FREQ, THERMAL, default_hub
 from fixnow.sensors.thermal import BackgroundHardwareMonitor, RobustThermalReader, _is_admin, _try_msacpi_admin  # noqa: F401
@@ -6342,6 +6343,8 @@ class MainWindow(QMainWindow):
         if app:
             app.installEventFilter(self)
 
+        apply_window_taskbar_icon(self, resource_path("app_icon.ico"))
+
     def init_ui(self):
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
@@ -6648,11 +6651,7 @@ def main():
         log.debug("main gagal", exc_info=True)
 
     # Set explicit Windows AppUserModelID so Taskbar uses the application icon instead of python/generic host
-    try:
-        import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID if not EDITION.is_teknisi else APP_ID + ".teknisi")
-    except Exception:
-        log.debug("main gagal (2)", exc_info=True)
+    apply_process_app_id()
 
     # Configure global OpenGL surface format to disable VSync (swapInterval 0)
     gl_format = QSurfaceFormat()
